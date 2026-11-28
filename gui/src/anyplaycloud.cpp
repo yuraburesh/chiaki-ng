@@ -490,6 +490,7 @@ void AnyPlayCloud::applySession(const QJsonObject &o)
 	{
 		QJsonObject console = o.value("console").toObject();
 		console_ = console.value("label").toString();
+		backend->setAnyPlayRelay(console.value("relay").toString());   // 158: проміжний сервер, якщо тунель працює
 		if(!admin_)
 		{
 			// прив'язка PS5 і токен PSN живуть лише в пам'яті й лише на час броні

@@ -917,7 +917,8 @@ void QmlBackend::checkPsnConnection(const ChiakiErrorCode &err)
     // на зовнішню адресу, яку приставка назвала через PSN (працює, коли на її роутері прокинуто порти)
     if(err != CHIAKI_ERR_SUCCESS && session && !psn_direct_tried && psn_direct_regist.size() == 0x10 && psn_direct_morning.size() == 0x10)
     {
-        const QString addr = session->PsnConsoleAddr();
+        // 158: є проміжний сервер — напряму туди (PSN тим часом уже розбудив приставку)
+        const QString addr = anyplay_relay.isEmpty() ? session->PsnConsoleAddr() : anyplay_relay;
         if(!addr.isEmpty())
         {
             psn_direct_tried = true;
@@ -1016,6 +1017,25 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
 
     if (session) {
         qCWarning(chiakiGui) << "Another session is already active";
+        return;
+    }
+
+    // AnyPlay 158: гра через інтернет і є проміжний сервер — спершу напряму туди; не вийде — PSN, як і раніше
+    if(!connect_info.duid.isEmpty() && !anyplay_relay.isEmpty() && !relay_tried
+        && psn_direct_regist.size() == 0x10 && psn_direct_morning.size() == 0x10)
+    {
+        relay_tried = true;
+        relay_psn_pending = true;
+        relay_psn_info = connect_info;
+        qCInfo(chiakiGui) << "AnyPlay: connecting via relay" << anyplay_relay << "(PSN is the fallback)";
+        StreamSessionConnectInfo info = connect_info;
+        info.host = anyplay_relay;
+        info.duid.clear();
+        info.psn_token.clear();
+        info.regist_key = psn_direct_regist;
+        info.morning = psn_direct_morning;
+        wakeup_nickname.clear();
+        createSession(info);
         return;
     }
 
@@ -1217,6 +1237,20 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         if (session != session_for_connections)
             return;
 
+        if (relay_psn_pending && !session_for_connections->IsConnected()) {
+            // AnyPlay 158: через проміжний сервер не вийшло (приставка спить або тунель не працює) — через PSN
+            relay_psn_pending = false;
+            qCInfo(chiakiGui) << "AnyPlay: relay failed (" << chiaki_quit_reason_string(reason) << reason_str << "), falling back to PSN";
+            chiaki_log_mutex.lock();
+            chiaki_log_ctx = nullptr;
+            chiaki_log_mutex.unlock();
+            teardownSession();
+            const StreamSessionConnectInfo psn_info = relay_psn_info;
+            QTimer::singleShot(0, this, [this, psn_info]() { createSession(psn_info); });
+            return;
+        }
+        relay_psn_pending = false;
+
         if (chiaki_quit_reason_is_error(reason)) {
             QString m = tr("Сеанс завершено") + ":\n" + chiaki_quit_reason_string(reason);
             if (!reason_str.isEmpty())
@@ -1272,8 +1306,10 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         if (session != session_for_connections)
             return;
 
-        if (session_for_connections->IsConnected())
+        if (session_for_connections->IsConnected()) {
+            relay_psn_pending = false;
             setDiscoveryEnabled(false);
+        }
     });
     chiaki_log_mutex.lock();
     chiaki_log_ctx = session->GetChiakiLog();
@@ -1677,6 +1713,8 @@ void QmlBackend::connectToHost(int index, QString nickname)
         psn_direct_regist = server.registered_host.GetRPRegistKey();
         psn_direct_morning = server.registered_host.GetRPKey();
         psn_direct_tried = false;
+        relay_tried = false;
+        relay_psn_pending = false;
         StreamSessionConnectInfo info(
                 settings,
                 server.psn_host.GetTarget(),

@@ -61,6 +61,9 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 	// 155: перехід з PSN на пряме підключення: якщо й напряму не вийде, показуємо справжню причину (помилку PSN)
 	@Volatile private var psnFallback: StreamStatePsnFailed? = null
 	@Volatile private var everConnected = false
+	// 158: спроба через проміжний сервер; якщо не вийде (приставка спить, тунель упав) — повертаємось до PSN
+	@Volatile private var relayPsn: ConnectInfo? = null
+	@Volatile private var relayTried = false
 	private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 	private val psnAbandoned = HashSet<Session>()
 
@@ -108,6 +111,14 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 			{
 				psnFallback = null   // нова спроба через PSN — і запасний шлях напряму знову можливий
 				everConnected = false
+				val relay = connectInfo.relay
+				if(!relayTried && !relay.isNullOrEmpty() && haveKeys(connectInfo))
+				{
+					relayTried = true
+					relayPsn = connectInfo
+					AnyPlayDiag.i("Підключення через проміжний сервер $relay (PSN — запасний шлях)")
+					connectInfo = connectInfo.copy(host = relay, psnToken = null, psnAccountId = null, psnDuid = null)
+				}
 			}
 			val session = Session(connectInfo, logManager.createNewFile().file.absolutePath, logVerbose)
 			_state.value = StreamStateConnecting
@@ -138,9 +149,17 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 							AnyPlayDiag.e("PSN connect failed: step $step, error ${err.value} ($err), HTTP ${diag.http}, curl ${diag.curl}: ${diag.line}")
 							val failed = StreamStatePsnFailed(err, step, diag)
 							// 155: приставка назвала свою зовнішню адресу — пробуємо напряму (працює, коли на її роутері прокинуто порти)
-							val addr = if(step >= 5 && psnFallback == null) session.psnConsoleAddr() else ""
+							// 158: є проміжний сервер — напряму туди (PSN тим часом уже розбудив приставку)
 							val ci = connectInfo
-							if(addr.isNotEmpty() && ci.registKey.any { it != 0.toByte() } && ci.morning.any { it != 0.toByte() })
+							val relayAddr = ci.relay
+							val addr = when
+							{
+								psnFallback != null -> ""
+								!relayAddr.isNullOrEmpty() -> relayAddr
+								step >= 5 -> session.psnConsoleAddr()
+								else -> ""
+							}
+							if(addr.isNotEmpty() && haveKeys(ci))
 							{
 								AnyPlayDiag.i("PSN: «пробити» не вдалось (крок $step), пробуємо напряму на зовнішню адресу приставки")
 								psnFallback = failed
@@ -173,13 +192,35 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 		}
 	}
 
+	private fun haveKeys(ci: ConnectInfo) = ci.registKey.any { it != 0.toByte() } && ci.morning.any { it != 0.toByte() }
+
 	private fun eventCallback(event: Event)
 	{
 		when(event)
 		{
-			is ConnectedEvent -> { everConnected = true; _state.postValue(StreamStateConnected) }
+			is ConnectedEvent -> { everConnected = true; relayPsn = null; _state.postValue(StreamStateConnected) }
 			is QuitEvent ->
 			{
+				val viaPsn = relayPsn
+				if(viaPsn != null && !everConnected)
+				{
+					// 158: через проміжний сервер не вийшло — як і раніше, через PSN (він і розбудить приставку)
+					relayPsn = null
+					AnyPlayDiag.i("Через проміжний сервер не вийшло (${event.reason}), пробуємо через PSN")
+					val failedSession = session
+					mainHandler.post {
+						if(failedSession == null || this.session !== failedSession)
+							return@post
+						failedSession.eventCallback = null
+						failedSession.setSurface(null)
+						failedSession.dispose()
+						this.session = null
+						connectInfo = viaPsn
+						resume()
+					}
+					return
+				}
+				relayPsn = null
 				val fb = psnFallback
 				if(fb != null && !everConnected)
 				{

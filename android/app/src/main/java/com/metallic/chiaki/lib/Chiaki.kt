@@ -73,7 +73,9 @@ data class ConnectInfo(
 	// AnyPlay: гра через інтернет (PSN). Якщо psnToken заданий, host/registKey/morning не використовуються.
 	val psnToken: String? = null,
 	val psnAccountId: ByteArray? = null,
-	val psnDuid: String? = null
+	val psnDuid: String? = null,
+	// AnyPlay 158: проміжний сервер (WireGuard до домашнього роутера): спершу напряму туди, PSN — запасний шлях
+	val relay: String? = null
 ): Parcelable
 
 private class ChiakiNative

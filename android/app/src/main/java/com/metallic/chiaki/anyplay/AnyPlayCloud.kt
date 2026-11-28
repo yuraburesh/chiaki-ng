@@ -434,7 +434,8 @@ object AnyPlayCloud
 			videoProfile = AnyPlayQuality.videoProfile(context),   // 118: H.264, якщо H.265 на цьому телефоні не показує картинку
 			psnToken = token,
 			psnAccountId = account,
-			psnDuid = device.duid)
+			psnDuid = device.duid,
+			relay = console.optString("relay").takeIf { it.isNotEmpty() })
 		return PlayReady(info, session.optBoolean("guest"))
 	}
 

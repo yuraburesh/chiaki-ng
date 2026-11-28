@@ -10,6 +10,10 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	// 155: «пробити» через PSN не вдалось — пробуємо напряму на зовнішню адресу приставки (працює, коли на її роутері прокинуто порти)
 	private var directFromPsn = false
 	private var psnFailNote = ""
+	// 158: спроба через проміжний сервер; якщо не вийде — повертаємось до PSN (він і розбудить приставку)
+	private var relayTried = false
+	private var relayPsnTarget: PlayReady?
+	private var viaRelay = false
 	private let admin: Bool
 	private let videoView = VideoView()
 	private let pad = GamepadOverlay()
@@ -308,6 +312,14 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	// ── з'єднання ──
 	private func connect()
 	{
+		if target.lanAddr == nil, !relayTried, let relay = target.relay, target.registKey.count == 16, target.morning.count == 16
+		{
+			relayTried = true
+			relayPsnTarget = target
+			viaRelay = true
+			Log.add(2, "Підключення через проміжний сервер \(relay) (PSN — запасний шлях)")
+			target.lanAddr = relay
+		}
 		let s = Session(video: videoView)
 		s.delegate = self
 		session = s
@@ -322,7 +334,8 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		if target.lanAddr != nil
 		{
 			// 136: домашня мережа — без PSN, одразу гра
-			loadingText.text = directFromPsn ? "Підключаємось до приставки напряму через інтернет…" : "Приставка поруч, підключаємось напряму…"
+			loadingText.text = viaRelay ? "Підключаємось до приставки через сервер AnyPlay…"
+				: directFromPsn ? "Підключаємось до приставки напряму через інтернет…" : "Приставка поруч, підключаємось напряму…"
 			if s.start() != 0 { end("Не вдалося почати гру. Спробуй ще раз.") }
 			return
 		}
@@ -345,8 +358,11 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 						? "Не вдалося з'єднатися з приставкою через цю мережу (крок \(step), помилка \(r)). Так буває з мобільним інтернетом: оператор не пропускає пряме з'єднання з приставкою. Спробуй через Wi-Fi або іншу мережу, а якщо не допоможе, напиши в підтримку через бота."
 						: "Не вдалося з'єднатися з приставкою (крок \(step), помилка \(r)). Перевір інтернет і спробуй ще раз."
 					// 155: приставка назвала свою зовнішню адресу — пробуємо напряму (якщо на її роутері прокинуто порти)
-					if step >= 5, !self.directFromPsn, let addr = s.consoleAddr, self.target.registKey.count == 16, self.target.morning.count == 16
+					// 158: є проміжний сервер — напряму туди (PSN тим часом уже розбудив приставку)
+					let fallback = self.target.relay ?? (step >= 5 ? s.consoleAddr : nil)
+					if !self.directFromPsn, let addr = fallback, self.target.registKey.count == 16, self.target.morning.count == 16
 					{
+						self.viaRelay = addr == self.target.relay
 						Log.add(2, "PSN: «пробити» не вдалось (крок \(step), помилка \(r)), пробуємо напряму на зовнішню адресу приставки")
 						self.directFromPsn = true
 						s.close()
@@ -367,6 +383,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	func sessionConnected()
 	{
 		connected = true
+		relayPsnTarget = nil
 		if switchView != nil { switchFrames = videoView.shownCount; finishSwitch() }
 		askHomeButtonOnce()
 		watchAt = Date(); watchShown = false
@@ -395,6 +412,17 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			session?.close(); session = nil; connected = false
 			setLoading("Приставка ще закриває попередню гру. Пробуємо ще раз…")
 			DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.reconnectFresh() }
+			return
+		}
+		if !connected, let psn = relayPsnTarget
+		{
+			// 158: через проміжний сервер не вийшло (приставка спить або тунель не працює) — через PSN
+			Log.add(2, "Через проміжний сервер не вийшло (\(why)), пробуємо через PSN")
+			relayPsnTarget = nil
+			viaRelay = false
+			session?.close(); session = nil
+			target = psn
+			connect()
 			return
 		}
 		if why.lowercased().contains("shutting down")

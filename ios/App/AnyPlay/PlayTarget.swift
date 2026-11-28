@@ -13,6 +13,8 @@ struct PlayReady
 	var lanAddr: String? = nil
 	var registKey: [UInt8] = []
 	var morning: [UInt8] = []
+	// 158: проміжний сервер (WireGuard до домашнього роутера): з мобільного інтернету спершу напряму туди
+	var relay: String? = nil
 }
 
 enum PlayTarget
@@ -48,8 +50,9 @@ enum PlayTarget
 		// 155: ключі прив'язки й для гри через PSN — щоб підключитися напряму до зовнішньої адреси, якщо «пробити» не вдасться
 		let host = console["host"] as? [String: Any] ?? [:]
 		func b64(_ k: String) -> [UInt8] { Data(base64Encoded: host[k] as? String ?? "").map { [UInt8]($0) } ?? [] }
+		let relay = (console["relay"] as? String).flatMap { $0.isEmpty ? nil : $0 }
 		return .ready(PlayReady(token: token, accountId: account, duid: dev.duid, guest: session["guest"] as? Bool ?? false,
-			registKey: b64("rp_regist_key"), morning: b64("rp_key")))
+			registKey: b64("rp_regist_key"), morning: b64("rp_key"), relay: relay))
 	}
 
 	/** 136: телефон у тій самій мережі, що й приставка — підключення напряму, як на комп'ютері (за секунди) */

@@ -282,6 +282,11 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 	/** Кнопка «Оновити» на картці «Потрібна нова версія» і в рядку «Доступна версія» */
 	fun updateNow(fallback: () -> Unit)
 	{
+		if(BuildConfig.PLAY_STORE)
+		{
+			openPlayStore()
+			return
+		}
 		if(phase != Phase.IDLE)
 		{
 			// уже качаємо або чекаємо дозволу: просто показати вікно з ходом, якщо його закрили
@@ -300,6 +305,20 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 				start(found)
 			else
 				fallback()
+		}
+	}
+
+	/** Версія з Google Play: «Оновити» відкриває сторінку застосунку в Google Play */
+	private fun openPlayStore()
+	{
+		val id = activity.packageName
+		try
+		{
+			activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+		}
+		catch(e: Exception)
+		{
+			try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$id"))) } catch(e2: Exception) {}
 		}
 	}
 
@@ -325,6 +344,12 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 
 	private fun check(force: Boolean = false, done: ((AnyPlayUpdate?) -> Unit)? = null)
 	{
+		// Google Play оновлює застосунок сам: файлів з GitHub не пропонуємо й не качаємо
+		if(BuildConfig.PLAY_STORE)
+		{
+			done?.invoke(null)
+			return
+		}
 		if(checking || (!force && phase != Phase.IDLE))
 			return
 		checking = true

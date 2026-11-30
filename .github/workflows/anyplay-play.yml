@@ -1,7 +1,7 @@
 name: AnyPlay Google Play
 
-# AAB для Google Play (пакет колишнього застосунку Pulse). Підпис ключем завантаження робиться на Mac власника,
-# тож тут файл без підпису. Запуск вручну (workflow_dispatch) або коміт з міткою [play].
+# AAB для Google Play (пакет колишнього застосунку Pulse), підписаний ключем AnyPlay: цей самий ключ зареєстровано
+# в Play Console як ключ завантаження. Запуск вручну (workflow_dispatch) або коміт з міткою [play].
 on:
   workflow_dispatch:
   push:
@@ -71,9 +71,28 @@ jobs:
           grep -q 'targetSdkVersion="36"' "$RUNNER_TEMP/manifest.xml"
           if grep -q 'REQUEST_INSTALL_PACKAGES\|android:debuggable="true"' "$RUNNER_TEMP/manifest.xml"; then echo "::error::зайвий дозвіл або debuggable"; exit 1; fi
           mkdir -p dist
-          cp "$AAB" "dist/AnyPlay-GooglePlay-$BUILD-unsigned.aab"
+          cp "$AAB" "dist/AnyPlay-GooglePlay-$BUILD.aab"
+      - name: Підпис ключем AnyPlay (ключ завантаження в Google Play)
+        env:
+          BUILD: ${{ steps.build.outputs.build }}
+          ANYPLAY_KS: ${{ secrets.ANYPLAY_ANDROID_KEYSTORE }}
+          ANYPLAY_KS_PW: ${{ secrets.ANYPLAY_ANDROID_KEYSTORE_PW }}
+        run: |
+          set -e
+          [ -n "$ANYPLAY_KS" ] && [ -n "$ANYPLAY_KS_PW" ] || { echo "::error::Немає секретів ключа AnyPlay"; exit 1; }
+          KS="$RUNNER_TEMP/anyplay.jks"
+          echo "$ANYPLAY_KS" | base64 -d > "$KS"
+          OUT="dist/AnyPlay-GooglePlay-$BUILD.aab"
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$KS" -storepass:env ANYPLAY_KS_PW -keypass:env ANYPLAY_KS_PW "$OUT" anyplay > /dev/null
+          jarsigner -verify "$OUT" | grep -q "jar verified"
+          # сертифікат для «Скинути ключ завантаження» в Play Console (публічна частина ключа, без секретів)
+          keytool -export -rfc -keystore "$KS" -alias anyplay -storepass:env ANYPLAY_KS_PW -file dist/upload_certificate.pem
+          rm -f "$KS"
+          keytool -printcert -file dist/upload_certificate.pem | grep -E "SHA1:|SHA256:"
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
           name: anyplay-google-play
-          path: dist/*.aab
+          path: |
+            dist/*.aab
+            dist/*.pem

@@ -87,6 +87,11 @@ jobs:
           jarsigner -verify "$OUT" | grep -q "jar verified"
           # сертифікат для «Скинути ключ завантаження» в Play Console (публічна частина ключа, без секретів)
           keytool -export -rfc -keystore "$KS" -alias anyplay -storepass:env ANYPLAY_KS_PW -file dist/upload_certificate.pem
+          # 161: APK для перевірки на телефоні перед відправкою в Google Play (той самий код, що в AAB, з R8)
+          java -jar "$RUNNER_TEMP/bundletool.jar" build-apks --mode=universal --bundle="$OUT" --output="$RUNNER_TEMP/u.apks" \
+            --ks="$KS" --ks-key-alias=anyplay --ks-pass=pass:"$ANYPLAY_KS_PW" --key-pass=pass:"$ANYPLAY_KS_PW"
+          unzip -o -q "$RUNNER_TEMP/u.apks" universal.apk -d "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/universal.apk" "dist/AnyPlay-GooglePlay-$BUILD-test.apk"
           rm -f "$KS"
           keytool -printcert -file dist/upload_certificate.pem | grep -E "SHA1:|SHA256:"
           ls -la dist
@@ -96,3 +101,4 @@ jobs:
           path: |
             dist/*.aab
             dist/*.pem
+            dist/*.apk

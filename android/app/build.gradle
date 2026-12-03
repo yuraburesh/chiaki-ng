@@ -110,9 +110,14 @@ android {
 
     buildTypes {
         release {
-            // Google Play: без R8 — рідна частина шукає класи й поля за назвами (так само, як у збірках з сайту)
-            minifyEnabled !anyplayPlay
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // R8 для всіх збірок. Рідна частина шукає за назвами лише класи com.metallic.chiaki (їх proguard-rules.pro
+            // тримає цілими), тож у Google Play решта коду (бібліотеки) обфускується: Play вимагає обфускацію
+            // DEX-коду не нижче 25 %. Збірки з сайту — як раніше, без перейменування.
+            minifyEnabled true
+            if(anyplayPlay)
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            else
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'proguard-noobfuscate.pro'
             externalNativeBuild {
                 cmake {
                     arguments "-DCMAKE_BUILD_TYPE=Release"

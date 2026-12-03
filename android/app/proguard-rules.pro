@@ -20,7 +20,7 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
--dontobfuscate
+# -dontobfuscate — лише для збірок з сайту (proguard-noobfuscate.pro); у Google Play бібліотеки обфускуються
 -keep class com.metallic.chiaki.** { *; }
 
 

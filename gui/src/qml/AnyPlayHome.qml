@@ -83,6 +83,20 @@ Rectangle {
     // 116: друзі, трансляція, передана гра (усе з C++ через один адаптер)
     AnyPlayLiveApi { id: homeLive }
     readonly property bool friendsOn: !home.isAdmin && (homeLive.friendsAvailable || (homeLive.available && (homeLive.featFriends || homeLive.featGifts)))
+    // 159: друзі, які зараз транслюють і показують ефір тобі (сервер віддає live лише тим, кому видно)
+    readonly property var liveFriends: home.friendsOn ? homeLive.friends.filter(f => !!f.live && f.canWatch !== false) : []
+    property bool wantWatch: false
+    property var watchFriend: null
+    function watchLive(f) {
+        home.watchFriend = f; home.wantWatch = true;
+        home.view = "friends";
+        if (friendsLoader.item) { friendsLoader.item.watch(f); home.wantWatch = false; }
+    }
+    Timer {   // список друзів (хто в ефірі) оновлюється і на головній, не лише у вкладці «Друзі»
+        interval: 30000; repeat: true; triggeredOnStart: true
+        running: home.friendsOn && home.visible && !home.overGame && home.view === "home"
+        onTriggered: homeLive.loadFriends()
+    }
     readonly property bool lentAway: homeLive.handoff === "away" || homeLive.handoff === "preparing" || homeLive.handoff === "returning"
     // overGame: це вікно відкрите з меню гри поверх трансляції: гра йде далі, «Грати» повертає в неї
     property bool overGame: false
@@ -871,6 +885,39 @@ Rectangle {
                             }
                         }
                     }
+                    // 159: друг почав трансляцію і показує її тобі — «Дивитись» одразу тут, без посилань
+                    ApCard {
+                        visible: home.liveFriends.length > 0 && !home.overGame && !homeLive.incoming && !home.lentAway
+                        Layout.columnSpan: home.twoCol ? 2 : 1
+                        Layout.topMargin: 8
+                        Layout.bottomMargin: -14
+                        accentEdge: ap.cyan
+                        padding: 18
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 18
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                ApText { role: "cap"; color: ap.cyan; text: qsTr("Друзі в ефірі") }
+                                ApText {
+                                    Layout.fillWidth: true
+                                    role: "body"
+                                    text: home.liveFriends.length === 1
+                                        ? qsTr("%1 транслює свою гру. Дивись, говори в голосовому чаті й підказуй.").arg(home.liveFriends[0].name)
+                                        : qsTr("Зараз транслюють: %1.").arg(home.liveFriends.map(f => f.name).join(", "))
+                                }
+                            }
+                            Repeater {
+                                model: home.liveFriends.slice(0, 3)
+                                ApButton {
+                                    required property var modelData
+                                    text: home.liveFriends.length === 1 ? qsTr("Дивитись") : modelData.name
+                                    onClicked: home.watchLive(modelData)
+                                }
+                            }
+                        }
+                    }
                     // ліворуч: таймер і головна кнопка
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
                         id: hero
@@ -1278,6 +1325,7 @@ Rectangle {
                 anchors.fill: parent
                 active: wanted && home.friendsOn
                 visible: home.friendsOn && !home.gated && home.view === "friends"
+                onLoaded: if (home.wantWatch && home.watchFriend) { item.watch(home.watchFriend); home.wantWatch = false; }
                 sourceComponent: AnyPlayFriends {
                     visible: friendsLoader.visible
                     api: homeLive

@@ -70,6 +70,10 @@ QtObject {
     readonly property string reason: (state === "reconnecting" || state === "error" || state === "checking") && f("statusText")
         ? String(f("statusText")) : ""
     readonly property bool gameAudio: f("gameAudio") !== false
+    // 159: хто бачить трансляцію: "friends" (друзі: усі або вибрані) | "link" (усі, в кого є посилання)
+    readonly property string access: String(f("access") || "friends")
+    readonly property var allowedFriends: f("allowedFriends") || []          // id вибраних друзів; [] — усі друзі
+    readonly property bool canAudience: has("setAudience")
     function mbps(kbps) { return (Number(kbps || 0) / 1000).toFixed(1).replace(".", ","); }
     // гра зараз: що саме піде глядачам (кодек, потік) і скільки вихідного інтернету на це треба
     readonly property string gameCodec: String(f("gameCodec") || "")
@@ -182,6 +186,7 @@ QtObject {
     // гра зараз перепідключиться за згодою гравця: ефір не вимикати, глядачі чекають
     function holdForReconnect(sec) { if (has("holdForReconnect")) src.holdForReconnect(sec || 120); }
     function setGameAudio(on) { return call("setGameAudio", on); }
+    function setAudience(acc, ids) { return call("setAudience", acc, ids || []); }
     function setMic(on) { return call2("setMicOn", "setMic", on); }
     function setMicVolume(v) { return call("setMicVolume", v); }
     function setVoices(on) { return call2("setVoicesOn", "setVoices", on); }
@@ -244,6 +249,8 @@ QtObject {
                                    : qsTr("Трансляція йде")
         property string quality: "game"
         property bool gameAudio: true
+        property string access: "friends"
+        property var allowedFriends: [7, 10]
         property string encoderName: ""
         property string gameCodec: ds === "h265" || ds === "off" || ds === "weak" || ds === "pending" ? "H.265" : "H.264"
         property int gameKbps: 14600
@@ -303,6 +310,7 @@ QtObject {
         function setCompatVideo(on) { compatVideo = on; compatPending = on && gameCodec === "H.265"; }
         function holdForReconnect(sec) {}
         function setGameAudio(a) { gameAudio = a; }
+        function setAudience(a, ids) { access = a; allowedFriends = ids; }
         function setMicOn(on) { micOn = on; }
         function setVoicesOn(on) { voicesOn = on; }
         function setVoiceVolume(v) { voiceVolume = v; }

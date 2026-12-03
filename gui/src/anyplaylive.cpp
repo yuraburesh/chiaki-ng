@@ -161,6 +161,9 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 	quality_ = QStringLiteral("game");
 	compat_video_ = st.value(QStringLiteral("anyplay/live_compat_h264"), true).toBool();
 	game_audio_ = st.value(QStringLiteral("anyplay/live_game_audio"), true).toBool();
+	access_ = st.value(QStringLiteral("anyplay/live_access"), QStringLiteral("friends")).toString() == QLatin1String("link")
+		? QStringLiteral("link") : QStringLiteral("friends");
+	allowed_ = st.value(QStringLiteral("anyplay/live_allowed")).toList();
 	mic_on_ = st.value(QStringLiteral("anyplay/live_mic"), false).toBool();
 	voices_on_ = st.value(QStringLiteral("anyplay/live_voices"), true).toBool();
 	voice_volume_ = qBound(0, st.value(QStringLiteral("anyplay/live_voice_volume"), 80).toInt(), 100);
@@ -785,7 +788,9 @@ void AnyPlayLive::beginServer()
 	// сервер знає лише 720p/540p (контракт.md, п. 2.1); глядачі однаково отримують гру як є
 	body["quality"] = QStringLiteral("720p");
 	body["gameAudio"] = game_audio_;
-	body["access"] = QStringLiteral("link");
+	body["access"] = hidden_ ? QStringLiteral("link") : access_;
+	if(!hidden_ && access_ == QLatin1String("friends"))
+		body["allowed"] = QJsonArray::fromVariantList(allowed_);
 	body["hidden"] = hidden_;
 	const quint32 gen = generation_;
 	api(kApiStart, body, [this, gen](bool ok, int status, const QJsonObject &o) {
@@ -1486,6 +1491,20 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 	setStr(web_link_, room.value(QStringLiteral("webLink")).toString());
 	setStr(bot_link_, room.value(QStringLiteral("botLink")).toString());
 	setStr(qr_, room.value(QStringLiteral("qr")).toString());
+	// 159: хто бачить — як каже сервер (для прихованої трансляції адміна не чіпаємо вибір гравця)
+	const QString acc = room.value(QStringLiteral("access")).toString();
+	if(!hidden_ && (acc == QLatin1String("link") || acc == QLatin1String("friends")))
+	{
+		setStr(access_, acc);
+		QVariantList al;
+		for(const QJsonValue &v : room.value(QStringLiteral("allowed")).toArray())
+			al << QVariant(static_cast<qlonglong>(v.toDouble()));
+		if(room.contains(QStringLiteral("allowed")) && al != allowed_)
+		{
+			allowed_ = al;
+			any = true;
+		}
+	}
 	const int limit = room.value(QStringLiteral("maxViewers")).toInt(viewer_limit_);
 	if(limit != viewer_limit_)
 	{
@@ -2250,6 +2269,31 @@ void AnyPlayLive::setGameAudio(bool on)
 	QJsonObject st;
 	st["gameAudio"] = on;
 	pushState(st);
+	emit changed();
+}
+
+void AnyPlayLive::setAudience(const QString &access, const QVariantList &allowed)
+{
+	const QString a = access == QLatin1String("link") ? QStringLiteral("link") : QStringLiteral("friends");
+	QVariantList ids;
+	if(a == QLatin1String("friends"))
+		for(const QVariant &v : allowed)
+			if(v.toLongLong() > 0 && !ids.contains(QVariant(v.toLongLong())))
+				ids << QVariant(v.toLongLong());
+	if(a == access_ && ids == allowed_)
+		return;
+	access_ = a;
+	allowed_ = ids;
+	QSettings st;
+	st.setValue(QStringLiteral("anyplay/live_access"), access_);
+	st.setValue(QStringLiteral("anyplay/live_allowed"), allowed_);
+	if(!hidden_ && !token_.isEmpty())
+	{
+		QJsonObject o;
+		o["access"] = access_;
+		o["allowed"] = QJsonArray::fromVariantList(allowed_);
+		pushState(o);
+	}
 	emit changed();
 }
 

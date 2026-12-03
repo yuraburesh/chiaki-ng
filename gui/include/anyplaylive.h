@@ -40,6 +40,8 @@ class AnyPlayLive : public QObject
 	Q_PROPERTY(QString statusText READ statusText NOTIFY changed)
 	Q_PROPERTY(QString quality READ quality NOTIFY changed)           // "game": глядачі бачать гру такою ж, як гравець
 	Q_PROPERTY(bool gameAudio READ gameAudio NOTIFY changed)
+	Q_PROPERTY(QString access READ access NOTIFY changed)             // 159: хто бачить: friends (друзі) | link (усі з посиланням)
+	Q_PROPERTY(QVariantList allowedFriends READ allowedFriends NOTIFY changed)      // 159: для friends — id вибраних друзів; порожньо — усі друзі
 	Q_PROPERTY(bool micOn READ micOn NOTIFY changed)
 	Q_PROPERTY(int micVolume READ micVolume NOTIFY changed)           // 0…200, 100 — як є
 	Q_PROPERTY(bool voicesOn READ voicesOn NOTIFY changed)
@@ -109,6 +111,8 @@ public:
 	QString statusText() const { return status_text_; }
 	QString quality() const { return quality_; }
 	bool gameAudio() const { return game_audio_; }
+	QString access() const { return access_; }
+	QVariantList allowedFriends() const { return allowed_; }
 	bool micOn() const { return mic_on_; }
 	int micVolume() const { return mic_volume_; }
 	bool voicesOn() const { return voices_on_; }
@@ -153,6 +157,7 @@ public:
 	void adminWatch(bool on);
 	Q_INVOKABLE void setQuality(const QString &quality);
 	Q_INVOKABLE void setGameAudio(bool on);
+	Q_INVOKABLE void setAudience(const QString &access, const QVariantList &allowed);   // 159: до старту й під час ефіру
 	Q_INVOKABLE void setMicOn(bool on);
 	Q_INVOKABLE void setMicVolume(int volume);
 	Q_INVOKABLE void setVoicesOn(bool on);
@@ -251,6 +256,8 @@ private:
 	QString unsupported_text_;
 	QString quality_ = QStringLiteral("720p");
 	bool game_audio_ = true;
+	QString access_ = QStringLiteral("friends");
+	QVariantList allowed_;
 	bool mic_on_ = false;
 	int mic_volume_ = 100;
 	bool voices_on_ = true;

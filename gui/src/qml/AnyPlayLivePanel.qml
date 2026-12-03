@@ -265,10 +265,13 @@ FocusScope {
                                 role: "small"
                                 text: qsTr("Твоїй грі це не заважає: програма нічого не перекодовує, а пересилає глядачам ті самі кадри й звук, що приходять з приставки. Тому глядачі бачять гру в тій самій якості, що й ти.")
                             }
-                            Feature { Layout.topMargin: 6; title: qsTr("Відео твоєї гри"); sub: qsTr("та сама якість і кадри, що в тебе; звук гри — за бажанням") }
-                            Feature { title: qsTr("Голос, як у Discord"); sub: qsTr("ти говориш, друзі коментують і підказують") }
-                            Feature { title: qsTr("Чат"); sub: qsTr("повідомлення видно в чорній смузі під картинкою, гру не закривають") }
-                            Feature { title: qsTr("Допомога друга"); sub: qsTr("друг може пройти складну місію за тебе"); hairline: false }
+                            // 159: замість переліку можливостей (вони є у вкладках вище) — вибір, хто бачить; без нього
+                            // (стара збірка без setAudience) — перелік, як раніше
+                            Audience {}
+                            Feature { visible: !lp.api || !lp.api.canAudience; Layout.topMargin: 6; title: qsTr("Відео твоєї гри"); sub: qsTr("та сама якість і кадри, що в тебе; звук гри — за бажанням") }
+                            Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Голос, як у Discord"); sub: qsTr("ти говориш, друзі коментують і підказують") }
+                            Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Чат"); sub: qsTr("повідомлення видно в чорній смузі під картинкою, гру не закривають") }
+                            Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Допомога друга"); sub: qsTr("друг може пройти складну місію за тебе"); hairline: false }
                         }
                         ColumnLayout {
                             Layout.preferredWidth: lp.colW
@@ -487,6 +490,7 @@ FocusScope {
                                 role: "small"
                                 text: lp.api ? lp.api.browserNote : ""
                             }
+                            Audience { compact: true }
                             ApOpt {
                                 Layout.topMargin: 8
                                 radio: false
@@ -844,6 +848,88 @@ FocusScope {
     }
 
     // ── «Відео для всіх браузерів»: гра в H.264, щоб відео відкривалось будь-де (діє з наступного підключення гри) ──
+    // ── 159: хто бачить трансляцію: усі друзі, вибрані друзі або всі з посиланням ──
+    // Друзям, яким видно ефір, він сам з'являється в програмі (вкладка «Друзі», «Дивитись») і приходить повідомленням у боті.
+    component Audience: ColumnLayout {
+        id: au
+        visible: !!lp.api && lp.api.canAudience
+        Layout.fillWidth: true
+        Layout.topMargin: 8
+        spacing: 0
+        readonly property string acc: lp.api ? lp.api.access : "friends"
+        readonly property var ids: lp.api ? lp.api.allowedFriends : []
+        // «вибрані» — коли список не порожній, або людина щойно обрала цей варіант (ще нікого не позначила)
+        property bool picking: false
+        property bool compact: false     // в ефірі: три вибори кнопками в один рядок (місця менше)
+        readonly property bool chosen: acc === "friends" && (ids.length > 0 || picking)
+        function has(id) { for (let i = 0; i < ids.length; i++) if (Number(ids[i]) === Number(id)) return true; return false; }
+        function toggle(id) {
+            const out = [];
+            for (let i = 0; i < ids.length; i++) if (Number(ids[i]) !== Number(id)) out.push(Number(ids[i]));
+            if (!has(id)) out.push(Number(id));
+            lp.api.setAudience("friends", out);
+            if (!out.length) picking = true;
+        }
+        ApText { role: "cap"; text: qsTr("Хто бачить"); Layout.topMargin: 6; Layout.bottomMargin: 4 }
+        Flow {
+            visible: au.compact
+            Layout.fillWidth: true
+            spacing: 8
+            ApButton { small: true; ghost: !(au.acc === "friends" && !au.chosen); focusPolicy: Qt.StrongFocus; text: qsTr("Усі друзі")
+                       onClicked: { au.picking = false; lp.api.setAudience("friends", []); } }
+            ApButton { small: true; ghost: !au.chosen; focusPolicy: Qt.StrongFocus; text: qsTr("Вибрані друзі")
+                       onClicked: { au.picking = true; if (au.acc !== "friends") lp.api.setAudience("friends", au.ids); } }
+            ApButton { small: true; ghost: au.acc !== "link"; focusPolicy: Qt.StrongFocus; text: qsTr("За посиланням")
+                       onClicked: { au.picking = false; lp.api.setAudience("link", []); } }
+        }
+        ApOpt {
+            visible: !au.compact
+            text: qsTr("Усі друзі")
+            sub: qsTr("ефір з'явиться в них у програмі й прийде в боті")
+            checked: au.acc === "friends" && !au.chosen
+            onClicked: { au.picking = false; lp.api.setAudience("friends", []); }
+        }
+        ApOpt {
+            visible: !au.compact
+            text: qsTr("Вибрані друзі")
+            sub: au.chosen && au.ids.length ? qsTr("бачать: %1").arg(au.ids.map(x => lp.api.nameOf(Number(x))).filter(n => n).join(", "))
+                                            : qsTr("познач, кому показувати")
+            checked: au.chosen
+            onClicked: { au.picking = true; if (au.acc !== "friends") lp.api.setAudience("friends", au.ids); }
+        }
+        Flow {
+            visible: au.chosen
+            Layout.fillWidth: true
+            Layout.leftMargin: au.compact ? 0 : 12
+            Layout.topMargin: au.compact ? 8 : 4
+            Layout.bottomMargin: 6
+            spacing: 8
+            Repeater {
+                model: au.chosen && lp.api ? lp.api.friends : []
+                ApButton {
+                    required property var modelData
+                    small: true
+                    ghost: !au.has(modelData.id)
+                    focusPolicy: Qt.StrongFocus
+                    text: (au.has(modelData.id) ? "✓ " : "+ ") + modelData.name
+                    onClicked: au.toggle(modelData.id)
+                }
+            }
+            ApText {
+                visible: !!lp.api && lp.api.friends.length === 0
+                role: "small"
+                text: qsTr("Друзів ще немає: додай їх у головному вікні, вкладка «Друзі».")
+            }
+        }
+        ApOpt {
+            visible: !au.compact
+            text: qsTr("Усі, в кого є посилання")
+            sub: qsTr("відкривається в будь-якому браузері, навіть без програми")
+            checked: au.acc === "link"
+            onClicked: { au.picking = false; lp.api.setAudience("link", []); }
+        }
+    }
+
     component CompatOpt: ColumnLayout {
         visible: !!lp.api && lp.api.canCompat
         Layout.fillWidth: true

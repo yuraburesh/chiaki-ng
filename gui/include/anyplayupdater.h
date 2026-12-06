@@ -74,6 +74,7 @@ public:
 	Q_INVOKABLE void openManual();        // «Завантажити вручну»
 	Q_INVOKABLE void later();             // «Пізніше»: не показувати до наступної перевірки
 	Q_INVOKABLE void show();              // відкрити вікно оновлення самому (кнопка на головному екрані)
+	Q_INVOKABLE void checkNow();          // клік на номер версії: перевірити зараз і сказати, що знайшли
 	Q_INVOKABLE void moveToApplications(); // Mac: «Перенести в Програми»
 	Q_INVOKABLE void revealNew();         // Mac: показати нову версію у Finder
 
@@ -114,7 +115,8 @@ private:
 
 	bool available_ = false, mandatory_ = false, prompt_ = false, dismissed_ = false;
 	bool start_after_check_ = false, canceled_ = false, needs_move_ = false, moving_ = false;
-	bool range_sent_ = false, forced_ = false, may_play_ = false;
+	bool range_sent_ = false, forced_ = false, may_play_ = false, manual_check_ = false;
+	qint64 dismissed_ms_ = 0;
 	int build_ = 0, min_build_ = 0;
 	QString version_, notes_, manual_, url_, sha256_;
 	qint64 size_ = 0, received_ = 0, total_ = 0, offset_ = 0;

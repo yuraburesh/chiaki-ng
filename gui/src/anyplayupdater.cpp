@@ -18,7 +18,8 @@
 #include <QUrlQuery>
 #include <QtConcurrent/QtConcurrentRun>
 
-static const int CHECK_EVERY_MS = 6 * 60 * 60 * 1000;   // перевірка раз на 6 годин
+static const int CHECK_EVERY_MS = 30 * 60 * 1000;       // запасна перевірка раз на 30 хв (головна: сервер у кожній відповіді каже номер новітньої збірки)
+static const qint64 LATER_MS = 3LL * 60 * 60 * 1000;    // «Пізніше» ховає вікно на 3 години (кнопка на головній лишається)
 static const int FIRST_CHECK_MS = 4000;                  // і невдовзі після запуску
 static const char *ATTEMPT_KEY = "anyplay/update_attempt";
 static const char *MOVE_KEY = "anyplay/update_move";
@@ -55,7 +56,8 @@ AnyPlayUpdater::AnyPlayUpdater(AnyPlayCloud *cloud, QmlBackend *backend, QObject
 
 	check_timer.setInterval(CHECK_EVERY_MS);
 	connect(&check_timer, &QTimer::timeout, this, [this]() {
-		dismissed_ = false;   // «Пізніше» діє до наступної перевірки
+		if(dismissed_ && QDateTime::currentMSecsSinceEpoch() - dismissed_ms_ > LATER_MS)
+			dismissed_ = false;   // «Пізніше» минуло — покажемо знову
 		check();
 	});
 	speed_timer.setInterval(500);
@@ -94,6 +96,14 @@ AnyPlayUpdater::AnyPlayUpdater(AnyPlayCloud *cloud, QmlBackend *backend, QObject
 			emit changed();
 		}
 		updatePrompt();
+	});
+	// 162: сервер у кожній відповіді (раз на хвилину) каже номер новітньої збірки для цієї системи.
+	// Вийшла нова — одразу питаємо подробиці, не чекаючи запасної перевірки.
+	connect(cloud, &AnyPlayCloud::latestBuildSeen, this, [this](int latest) {
+		const bool fresh = latest > AnyPlayBuildNumber && (!available_ || latest != build_);
+		const bool withdrawn = available_ && latest > 0 && latest <= AnyPlayBuildNumber;
+		if((fresh || withdrawn) && !check_reply && QDateTime::currentMSecsSinceEpoch() - last_check_ms_ > 30 * 1000)
+			check();
 	});
 	// почалась гра: завантаження ставимо на паузу (докачаємо потім), вікно ховаємо до кінця гри
 	connect(backend, &QmlBackend::sessionChanged, this, [this]() {
@@ -213,6 +223,14 @@ void AnyPlayUpdater::requestManifest()
 		const bool ok = reply->error() == QNetworkReply::NoError && status == 200 && o.value(QStringLiteral("ok")).toBool();
 		if(ok)
 			applyManifest(o);
+		if(manual_check_)
+		{
+			manual_check_ = false;
+			if(!ok)
+				emit message(tr("Не вдалося перевірити оновлення. Перевір інтернет."));
+			else if(!available_)
+				emit message(tr("У тебе найновіша версія AnyPlay (%1).").arg(AnyPlayBuildNumber));
+		}
 		if(start_after_check_)
 		{
 			start_after_check_ = false;
@@ -728,7 +746,10 @@ void AnyPlayUpdater::later()
 		error_.clear();
 	}
 	if(!mandatory())
+	{
 		dismissed_ = true;
+		dismissed_ms_ = QDateTime::currentMSecsSinceEpoch();
+	}
 	updatePrompt();
 	emit changed();
 }
@@ -741,6 +762,24 @@ void AnyPlayUpdater::show()
 		check();
 	updatePrompt();
 	emit changed();
+}
+
+void AnyPlayUpdater::checkNow()
+{
+	if(!supported())
+	{
+		emit message(tr("Версія AnyPlay %1. На цій системі програму оновлюють вручну: нова версія є в боті, кнопка «Програма».").arg(AnyPlayBuildNumber));
+		return;
+	}
+	manual_check_ = true;
+	show();
+	if(available_)
+		manual_check_ = false;   // оновлення вже відоме: вікно відкрилось
+	else if(!check_reply)
+	{
+		manual_check_ = false;   // перевірку не почали (іде завантаження)
+		emit message(tr("Оновлення вже завантажується."));
+	}
 }
 
 void AnyPlayUpdater::revealNew()

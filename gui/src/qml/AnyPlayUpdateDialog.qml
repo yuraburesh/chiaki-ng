@@ -72,6 +72,13 @@ Item {
                 role: "h2"
                 text: dlg.updater && dlg.updater.build > 0 ? qsTr("Доступна версія %1").arg(dlg.updater.build) : qsTr("Оновлення AnyPlay")
             }
+            ApText {   // 162: яка версія стоїть зараз
+                Layout.fillWidth: true
+                Layout.topMargin: -6
+                role: "cap"
+                visible: !!dlg.updater
+                text: dlg.updater ? qsTr("Зараз у тебе версія %1").arg(dlg.updater.currentBuild) : ""
+            }
 
             // ── пропозиція оновитись ──
             ApText {

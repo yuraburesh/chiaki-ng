@@ -625,11 +625,32 @@ Rectangle {
                                 color: ap.ink
                             }
                         }
-                        Text {
+                        Row {
                             Layout.leftMargin: 18
-                            text: qsTr("ОРЕНДА PS5: GTA ТА ІНШІ ІГРИ")
-                            font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: 11; font.letterSpacing: 2.2
-                            color: ap.faint
+                            spacing: 12
+                            Text {
+                                text: qsTr("ОРЕНДА PS5: GTA ТА ІНШІ ІГРИ")
+                                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: 11; font.letterSpacing: 2.2
+                                color: ap.faint
+                            }
+                            Text {   // 162: яка версія стоїть; клік — перевірити оновлення зараз
+                                id: versionLabel
+                                visible: !!home.updater
+                                text: qsTr("ВЕРСІЯ %1").arg(home.updater ? home.updater.currentBuild : "")
+                                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: 11; font.letterSpacing: 2.2
+                                color: versionMouse.containsMouse ? ap.ink : ap.faint
+                                MouseArea {
+                                    id: versionMouse
+                                    anchors.fill: parent
+                                    anchors.margins: -6
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: home.updater.checkNow()
+                                }
+                                ToolTip.visible: versionMouse.containsMouse
+                                ToolTip.delay: 500
+                                ToolTip.text: qsTr("Натисни, щоб перевірити оновлення")
+                            }
                         }
                     }
                     Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
@@ -638,12 +659,6 @@ Rectangle {
                         Layout.alignment: Qt.AlignBottom
                         Layout.bottomMargin: 12
                         spacing: 10
-                        ApButton {   // вийшла нова версія, а вікно відкладене «Пізніше» — тут його можна відкрити знову
-                            visible: !!home.updater && home.updater.available && !home.updater.prompt
-                            small: true; ghost: true
-                            text: qsTr("Оновлення %1").arg(home.updater ? home.updater.build : "")
-                            onClicked: home.updater.show()
-                        }
                         BalanceChip {   // скільки на балансі; клік — вкладка «Баланс»
                             visible: home.walletOn && !home.gated
                             onClicked: home.view = "wallet"
@@ -674,12 +689,79 @@ Rectangle {
                 }
                 ApTabs {   // вузьке вікно: вкладки окремим рядком
                     visible: !topBar.oneLine && !home.gated
-                    compact: topBar.width < implicitWidth + 40 || topBar.width < 820
+                    compact: topBar.width < tabsWide.implicitWidth + 40 || topBar.width < 820   // 162: за шириною звичайних вкладок, не своєю (інакше вікно зависало, перемикаючись туди-сюди)
                     model: topBar.tabModel
                     current: home.view
                     onActivated: (id) => home.view = id
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: ap.hair }
+                // 162: вийшла нова версія — велика смуга під вкладками на будь-якій вкладці, оновлення одним натиском
+                Rectangle {
+                    id: updateBar
+                    readonly property var u: home.updater
+                    readonly property bool busy: !!u && (u.phase === "downloading" || u.phase === "verifying" || u.phase === "installing")
+                    visible: !!u && u.supported && u.available && !home.overGame && home.st !== "update" && !home.gated
+                    Layout.fillWidth: true
+                    Layout.topMargin: 12
+                    Layout.preferredHeight: updateRow.implicitHeight + 28
+                    radius: ap.cardRadius
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Qt.rgba(1, 0.31, 0.55, 0.30) }
+                        GradientStop { position: 1; color: Qt.rgba(1, 0.54, 0.24, 0.22) }
+                    }
+                    border.color: ap.accent
+                    RowLayout {
+                        id: updateRow
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 20; rightMargin: 14 }
+                        spacing: 16
+                        Rectangle {   // позначка: стрілка вниз у колі
+                            Layout.preferredWidth: 40; Layout.preferredHeight: 40; radius: 20
+                            gradient: Gradient { GradientStop { position: 0; color: ap.accentA } GradientStop { position: 1; color: ap.accentB } }
+                            Text { anchors.centerIn: parent; text: "↓"; color: ap.inkAccent; font.family: ap.body; font.weight: Font.Bold; font.pixelSize: 22 }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            ApText {
+                                Layout.fillWidth: true
+                                font.weight: Font.DemiBold; font.pixelSize: 17
+                                elide: Text.ElideRight
+                                text: updateBar.u ? qsTr("Вийшла нова версія AnyPlay %1").arg(updateBar.u.build) : ""
+                            }
+                            ApText {
+                                Layout.fillWidth: true
+                                color: ap.mute
+                                elide: Text.ElideRight
+                                text: {
+                                    const u = updateBar.u;
+                                    if (!u) return "";
+                                    if (updateBar.busy) return qsTr("Оновлюємо…");
+                                    if (u.phase === "error") return u.error;
+                                    if (u.mandatory) return qsTr("У тебе версія %1. Без оновлення грати не вийде, це займе хвилину.").arg(u.currentBuild);
+                                    if (home.cloud.state === "play") return qsTr("У тебе версія %1. Можна оновитись зараз або після гри: вхід і броні збережуться.").arg(u.currentBuild);
+                                    return qsTr("У тебе версія %1. Оновлення займе хвилину: AnyPlay закриється і відкриється сам.").arg(u.currentBuild);
+                                }
+                            }
+                        }
+                        ApButton {
+                            visible: !!updateBar.u && updateBar.u.notes !== "" && !updateBar.busy
+                            ghost: true; small: true
+                            text: qsTr("Що нового")
+                            onClicked: updateBar.u.show()
+                        }
+                        ApButton {
+                            enabled: !updateBar.busy
+                            text: updateBar.busy ? qsTr("Оновлюємо…") : qsTr("Оновити зараз")
+                            minWidth: 170
+                            onClicked: {
+                                const u = updateBar.u;
+                                if (u.needsMove) u.show();   // Mac не з «Програм»: спершу вікно з переносом
+                                else u.start();              // завантаження з прогресом покаже вікно оновлення
+                            }
+                        }
+                    }
+                }
             }
             // ширина вкладок звичайних і щільних (лише для розрахунку, не показуються)
             ApTabs { id: tabsWide; visible: false; model: topBar.tabModel }

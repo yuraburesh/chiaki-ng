@@ -270,6 +270,7 @@ signals:
 	void menuRequested();                    // відкрити меню AnyPlay (кнопка на геймпаді від «Керування»)
 	void stopRequested(const QString &reason);
 	void supportChanged();
+	void latestBuildSeen(int build);         // 162: сервер сказав номер новітньої збірки для цієї системи
 	void supportResult(bool ok, const QString &text);
 	void supportImage(const QString &fileUrl, const QString &dataUrl);
 	void previewChanged();

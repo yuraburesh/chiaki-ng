@@ -2842,6 +2842,9 @@ void AnyPlayCloud::applyExtras(const QJsonObject &o)
 	// 116: «Передати повністю» — handoffOffer (другові підготували передачу) і handoff (стан передачі)
 	if(AnyPlayLive *live = AnyPlayLive::instance())
 		live->applyServerHint(o);
+	// 162: номер новітньої збірки для цієї системи — програма одразу дізнається про оновлення
+	if(o.contains("latestBuild"))
+		emit latestBuildSeen(o.value("latestBuild").toInt());
 	// підтримка: скільки нових відповідей адміна (крапка на кнопці «Підтримка»)
 	if(o.value("support").isObject())
 	{

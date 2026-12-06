@@ -672,7 +672,7 @@ Item {
                 }
             }
 
-            Gap { height: root.inGame ? 0 : root.big ? Math.round(10 * root.k) : 21 }
+            Gap { height: root.inGame ? 0 : root.big ? Math.max(11, Math.round(10 * root.k)) : 21 }
             // ── верх: розкладка, режим, кнопки й миша ──
             Item {
                 id: side
@@ -786,7 +786,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: "?"
                                 color: helpArea.containsMouse || helpPop.pinned ? ap.dark : ap.ink
-                                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: Math.round(11 * root.k)
+                                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: Math.max(11, Math.round(11 * root.k))
                             }
                             MouseArea {
                                 id: helpArea
@@ -815,7 +815,7 @@ Item {
                                     wrapMode: Text.WordWrap
                                     color: "#d9ffffff"
                                     lineHeight: 1.15
-                                    font.family: ap.body; font.pixelSize: Math.round(13 * root.k)
+                                    font.family: ap.body; font.pixelSize: Math.max(12, Math.round(13 * root.k))
                                 }
                             }
                         }
@@ -881,11 +881,11 @@ Item {
                         // скільки рядків займе найдовша підказка (GTA, ~330 знаків) за цієї ширини: стільки місця й тримаємо для всіх
                         readonly property int reserveLines: Math.max(3, Math.ceil(330 * 0.6 * hintFm.font.pixelSize / Math.max(1, width)))
                         height: visible ? implicitHeight : 0
-                        FontMetrics { id: hintFm; font.family: ap.body; font.pixelSize: Math.round(12 * root.k) }
+                        FontMetrics { id: hintFm; font.family: ap.body; font.pixelSize: Math.max(11, Math.round(12 * root.k)) }
                         textFormat: Text.StyledText
                         wrapMode: Text.WordWrap
                         color: "#a6ffffff"
-                        font.family: ap.body; font.pixelSize: Math.round(12 * root.k)
+                        font.family: ap.body; font.pixelSize: Math.max(11, Math.round(12 * root.k))
                     }
                 }
 
@@ -895,28 +895,28 @@ Item {
                     y: side.actsInline ? 22 : modesBlock.y + modesBlock.height + (root.tighter ? 6 : 12)
                     columns: root.tighter ? 2 : 1          // у дуже низькому вікні кнопки й чутливість в один рядок
                     layoutDirection: root.tighter ? Qt.RightToLeft : Qt.LeftToRight
-                    rowSpacing: 7
-                    columnSpacing: 22
+                    rowSpacing: 12
+                    columnSpacing: 26
                     horizontalItemAlignment: Grid.AlignRight
                     verticalItemAlignment: Grid.AlignVCenter
                     Row {
-                        spacing: 6
+                        spacing: 8
                         LinkButton { text: qsTr("Скинути до стандартної"); onClicked: root.resetKeys() }
                         LinkButton { text: qsTr("Показати вибір перед грою"); onClicked: root.askBeforeGame() }
                         LinkButton { text: qsTr("Ще…"); onClicked: { root.cancelWait(); morePanel.open = !morePanel.open; } }
                     }
                     // нове: чутливість миші для камери та інверсія вертикалі (діють одразу, і в грі теж)
                     Row {
-                        spacing: 8
+                        spacing: 12
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.vehicleSens ? qsTr("Миша в транспорті") : qsTr("Миша пішки")
                             // ширина за довшим підписом: блок не змінює ширину між режимами (інакше він переносився і геймпад стрибав)
                             width: sensFm.advanceWidth(qsTr("Миша в транспорті")) + 2
                             horizontalAlignment: Text.AlignRight
-                            FontMetrics { id: sensFm; font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(12 * root.k) }
+                            FontMetrics { id: sensFm; font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(11, Math.round(12 * root.k)) }
                             color: "#d9ffffff"
-                            font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(12 * root.k)
+                            font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(11, Math.round(12 * root.k))
                         }
                         Slider {
                             id: sens
@@ -944,10 +944,10 @@ Item {
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 22
+                            width: 26
                             text: Number(root.sensNow).toFixed(1).replace(".", ",")
                             color: ap.ink
-                            font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: 12
+                            font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: Math.max(12, Math.round(13 * root.k))
                         }
                         Item {
                             anchors.verticalCenter: parent.verticalCenter
@@ -968,7 +968,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.tighter ? qsTr("Інверсія") : qsTr("Інвертувати вертикаль")
                                     color: "#d9ffffff"
-                                    font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(12 * root.k)
+                                    font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(11, Math.round(12 * root.k))
                                 }
                             }
                             MouseArea {
@@ -984,7 +984,7 @@ Item {
                 }
             }
 
-            Gap { height: root.tighter ? 4 : root.big ? Math.round(10 * root.k) : 14 }
+            Gap { height: root.tighter ? 10 : root.big ? Math.max(12, Math.round(14 * root.k)) : 14 }
             // ── назва режиму над геймпадом ──
             Column {
                 objectName: "apTitle"
@@ -1317,14 +1317,14 @@ Item {
                     anchors.left: extraCap.right; anchors.leftMargin: 14; anchors.verticalCenter: extraCap.verticalCenter
                     text: qsTr("ⓘ наведи мишу, щоб побачити, як натискати")
                     color: "#66ffffff"
-                    font.family: ap.body; font.pixelSize: Math.round(12 * root.k)
+                    font.family: ap.body; font.pixelSize: Math.max(11, Math.round(12 * root.k))
                 }
                 Text {
                     visible: root.big && root.view.extra.length === 0
                     anchors.left: extraCap.right; anchors.leftMargin: 14; anchors.verticalCenter: extraCap.verticalCenter
                     text: qsTr("у цьому режимі всі дії вже на геймпаді вище")
                     color: "#80ffffff"
-                    font.family: ap.body; font.pixelSize: Math.round(13 * root.k)
+                    font.family: ap.body; font.pixelSize: Math.max(12, Math.round(13 * root.k))
                 }
                 Grid {
                     id: extraGrid
@@ -1345,7 +1345,7 @@ Item {
                             height: root.big ? extra.rowE : extra.rowHeight(rowIdx)
                             // головне вікно: сіра примітка («на джойстику: L1») — у рядку, якщо вміщується, інакше в підказці при наведенні
                             readonly property bool howFits: !li.modelData.how || liFm.advanceWidth(li.modelData.name + "   " + li.modelData.how.replace(/<[^>]+>/g, "")) <= liText.width
-                            FontMetrics { id: liFm; font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(13 * root.k) }
+                            FontMetrics { id: liFm; font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(12, Math.round(13 * root.k)) }
                             HoverHandler { id: liHover; enabled: root.big && !li.howFits }
                             ToolTip.visible: liHover.hovered && root.big && !li.howFits
                             ToolTip.text: li.modelData.name + ": " + li.modelData.how.replace(/<[^>]+>/g, "")
@@ -1353,7 +1353,7 @@ Item {
                             Column {
                                 id: liText
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - liKeys.width - 12
+                                width: parent.width - liKeys.width - 14
                                 spacing: 1
                                 Text {
                                     width: parent.width
@@ -1361,25 +1361,23 @@ Item {
                                     text: li.modelData.name + (li.modelData.how && (!root.big || li.howFits) ? '  <font color="#80ffffff">' + li.modelData.how + '</font>'
                                                                  : li.modelData.how ? '  <font color="#59ffffff">ⓘ</font>' : "")
                                     textFormat: Text.StyledText
-                                    elide: root.big ? Text.ElideNone : Text.ElideRight
+                                    elide: Text.ElideRight   // 162: якщо й зменшений не влазить — «…», а не під клавішами
                                     wrapMode: Text.NoWrap
                                     maximumLineCount: 1
                                     // довга назва трохи зменшується, а не ховається під клавіші
-                                    fontSizeMode: root.big ? Text.HorizontalFit : Text.FixedSize
-                                    minimumPixelSize: Math.round(10 * root.k)
+                                    fontSizeMode: Text.FixedSize   // 162: один розмір шрифту в усіх рядках; задовге — з «…»
+                                    minimumPixelSize: Math.max(11, Math.round(10 * root.k))
                                     lineHeight: 0.95
                                     color: ap.ink
-                                    font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(13 * root.k)
+                                    font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(12, Math.round(13 * root.k))
                                 }
                             }
-                            Flow {
+                            Row {   // 162: клавіші завжди в один рядок (Flow переносив їх стовпчиком поверх сусідніх рядків)
                                 id: liKeys
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitW, parent.width * 0.75)   // дві клавіші (Колесо↑ Колесо↓) в один рядок
-                                readonly property real implicitW: { let w = 0; for (let i = 0; i < chipsRep.count; i++) if (chipsRep.itemAt(i)) w += chipsRep.itemAt(i).implicitWidth + (i ? 3 : 0); return w; }
                                 layoutDirection: Qt.RightToLeft
-                                spacing: 3
+                                spacing: 4
                                 Repeater { id: chipsRep; model: li.modelData.chips.slice().reverse(); KeyChip { required property var modelData; chip: modelData } }
                             }
                             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#14ffffff" }
@@ -1419,7 +1417,7 @@ Item {
                             : root.logLines.length ? root.logLines[0] : ""
                         elide: Text.ElideRight
                         color: bottomBox.idle ? ap.mute : ap.cyan
-                        font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(13 * root.k)
+                        font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(12, Math.round(13 * root.k))
                     }
                 }
                 Row {
@@ -1438,7 +1436,7 @@ Item {
                             text: modelData[0] + " " + root.bold(modelData[1])
                             textFormat: Text.StyledText
                             color: "#a6ffffff"
-                            font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(12 * root.k)
+                            font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(11, Math.round(12 * root.k))
                         }
                     }
                     ApButton {   // «Змінити клавіші» / «Готово»: вмикає й вимикає режим зміни й перевірки
@@ -1473,7 +1471,7 @@ Item {
                         text: modelData[1] ? modelData[0] + " " + root.bold(modelData[1]) : modelData[0]
                         textFormat: Text.StyledText
                         color: "#b3ffffff"
-                        font.family: ap.display; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * root.k); font.letterSpacing: 1
+                        font.family: ap.display; font.weight: Font.DemiBold; font.pixelSize: Math.max(12, Math.round(13 * root.k)); font.letterSpacing: 1
                         font.capitalization: Font.AllUppercase
                     }
                 }
@@ -1508,7 +1506,7 @@ Item {
                                 text: modelData
                                 elide: Text.ElideRight
                                 color: index === 0 ? ap.cyan : "#99ffffff"
-                                font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(12 * root.k)
+                                font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(11, Math.round(12 * root.k))
                             }
                         }
                     }
@@ -1573,7 +1571,7 @@ Item {
                             width: parent.width - sw.width - 16
                             spacing: 2
                             Text { width: parent.width; text: modelData.t; color: ap.ink; wrapMode: Text.WordWrap; font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(14 * root.k) }
-                            Text { width: parent.width; text: modelData.d; color: "#a6ffffff"; wrapMode: Text.WordWrap; font.family: ap.body; font.pixelSize: Math.round(12 * root.k) }
+                            Text { width: parent.width; text: modelData.d; color: "#a6ffffff"; wrapMode: Text.WordWrap; font.family: ap.body; font.pixelSize: Math.max(11, Math.round(12 * root.k)) }
                         }
                         ApSwitch {
                             id: sw
@@ -1591,7 +1589,7 @@ Item {
                     wrapMode: Text.WordWrap
                     color: "#d9ffffff"
                     lineHeight: 1.15
-                    font.family: ap.body; font.pixelSize: Math.round(13 * root.k)
+                    font.family: ap.body; font.pixelSize: Math.max(12, Math.round(13 * root.k))
                 }
             }
         }
@@ -1703,7 +1701,7 @@ Item {
         property alias text: lbText.text
         signal clicked()
         width: lbText.implicitWidth + Math.round(22 * root.k)
-        height: lbText.implicitHeight + Math.round(12 * root.k)
+        height: lbText.implicitHeight + Math.max(11, Math.round(12 * root.k))
         // скляна кнопка: наведення піднімає й підсвічує край заходом сонця, натиск опускає
         Rectangle {   // тінь
             x: 1; y: 3; width: parent.width - 2; height: parent.height
@@ -1722,7 +1720,7 @@ Item {
             border.width: 1
             border.color: lbArea.containsMouse ? ap.accent : ap.edge
             Rectangle { x: 4; y: 1; width: parent.width - 8; height: 1; color: ap.cardTop }
-            Text { id: lbText; anchors.centerIn: parent; color: ap.ink; font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.round(13 * root.k) }
+            Text { id: lbText; anchors.centerIn: parent; color: ap.ink; font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(12, Math.round(13 * root.k)) }
         }
         MouseArea { id: lbArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.focusHome(); lb.clicked(); } }   // фокус спершу: кнопка може відкрити вікно, яке забере його собі
     }
@@ -1785,7 +1783,7 @@ Item {
                 anchors.centerIn: parent
                 text: kc.isWait ? qsTr("тисни…") : kc.fixed ? kc.fixedText : (kc.chip && kc.chip.key ? kc.chip.keyName : qsTr("немає"))
                 color: kc.isWait ? ap.dark : kc.isEmpty ? "#99ffffff" : "#ffffff"
-                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: Math.round(11 * root.k + (root.big ? 1 : 0))
+                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: Math.max(11, Math.round(11 * root.k + (root.big ? 1 : 0)))
             }
             Canvas {
                 // пунктирна рамка порожньої клавіші
@@ -1855,7 +1853,7 @@ Item {
             id: pillRect
             x: pr.mirrored ? pr.width - width : 0
             y: (pr.height - height) / 2 + (pr.hot ? 1 : 0)
-            width: Math.max(Math.round(20 * root.k), pillText.implicitWidth + Math.round(10 * root.k)); height: Math.round(18 * root.k); radius: height / 2
+            width: Math.max(Math.round(20 * root.k), pillText.implicitWidth + Math.max(11, Math.round(10 * root.k))); height: Math.round(18 * root.k); radius: height / 2
             gradient: Gradient {
                 GradientStop { position: 0; color: pr.hot ? "#b5eeff" : "#ffffff" }
                 GradientStop { position: 1; color: pr.hot ? ap.cyan : "#d9d5e2" }
@@ -1865,7 +1863,7 @@ Item {
                 anchors.centerIn: parent
                 text: pr.row.pad || ""
                 color: pr.hot ? "#10212b" : ap.dark
-                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: Math.round(10 * root.k)
+                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: Math.max(11, Math.round(10 * root.k))
             }
         }
         // наведи на рядок: підсвічується його лінія і кнопка на геймпаді

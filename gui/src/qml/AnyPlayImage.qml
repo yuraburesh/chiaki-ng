@@ -246,7 +246,7 @@ FocusScope {
                 // вкладки розділів
                 ApTabs {
                     id: tabs
-                    Layout.bottomMargin: img.compact ? 10 : 16
+                    Layout.bottomMargin: 18
                     model: img.sections
                     current: img.section
                     compact: img.compact
@@ -423,7 +423,7 @@ FocusScope {
                     ]
                     ApText {
                         Layout.fillWidth: true; Layout.maximumWidth: 760
-                        Layout.bottomMargin: 10
+                        Layout.bottomMargin: 18
                         role: "hint"
                         text: qsTr("Змінюється одразу, гра не перепідключається. Нуль на кожному повзунку — типові значення AnyPlay (трохи глибші середні тони й соковитіші кольори, ближче до телевізора від приставки напряму). Запам'ятовується на цьому комп'ютері.")
                     }
@@ -434,8 +434,8 @@ FocusScope {
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.maximumWidth: 760
-                            Layout.bottomMargin: img.compact ? 8 : 14
-                            spacing: 2
+                            Layout.bottomMargin: img.compact ? 16 : 22
+                            spacing: 6
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 10
@@ -481,13 +481,13 @@ FocusScope {
                     spacing: 0
                     ApText {
                         Layout.fillWidth: true; Layout.maximumWidth: 760
-                        Layout.bottomMargin: 8
+                        Layout.bottomMargin: 14
                         role: "hint"
                         text: qsTr("Що комп'ютер робить з кожним кадром перед показом. Діє одразу, без перепідключення. Коли обираєш якість, обробка стає типовою для неї; простіша за типову лишається, важчу перевіряємо під час гри і спрощуємо, якщо комп'ютер не встигає.")
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.bottomMargin: 6
+                        Layout.bottomMargin: 12
                         spacing: 8
                         ApText { role: "cap"; text: qsTr("Зараз") }
                         ApChip { text: img.cloud.renderLabel(img.preset); kind: img.cloud.renderCapped ? "wait" : "ok" }

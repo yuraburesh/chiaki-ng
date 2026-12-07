@@ -5,7 +5,7 @@
 set -euo pipefail
 REPO=yuraburesh/chiaki-ng
 PS5=${ANYPLAY_PS5:-10.67.0.2}   # домашній роутер у WireGuard: він передає порти Remote Play на приставку
-apt-get install -y -q libqt6core6 libqt6network6 libopus0 libjson-c5 libminiupnpc17 >/dev/null
+apt-get install -y -q libqt6core6 libqt6network6 libopus0 libjson-c5 libminiupnpc17 libevent-2.1-7 >/dev/null
 TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=30" | python3 -c 'import json,sys; print(next(r["tag_name"] for r in json.load(sys.stdin) if r["tag_name"].startswith("anyplay-webhost-")))')
 echo "реліз: $TAG"
 mkdir -p /opt/anyplay

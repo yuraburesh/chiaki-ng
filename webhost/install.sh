@@ -30,7 +30,41 @@ Nice=-5
 [Install]
 WantedBy=multi-user.target
 UNIT
+# Самооновлення (власник дозволив 07.12.2026): раз на 10 хв перевіряємо, чи є новіший реліз anyplay-webhost-rN;
+# якщо є — ставимо його цим самим скриптом. Хост перезапускається лише коли немає гри (див. webhost-update.sh).
+cat > /opt/anyplay/webhost-update.sh <<'UPD'
+#!/bin/bash
+set -euo pipefail
+REPO=yuraburesh/chiaki-ng
+NEW=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=30" | python3 -c 'import json,sys; print(next(r["tag_name"] for r in json.load(sys.stdin) if r["tag_name"].startswith("anyplay-webhost-")))')
+OLD=$(cat /opt/anyplay/webhost-version 2>/dev/null || true)
+[ -n "$NEW" ] && [ "$NEW" != "$OLD" ] || exit 0
+# не обриваємо гру: якщо хост зараз у сесії з PS5, чекаємо наступної перевірки
+if journalctl -u anyplay-webhost --since "-2min" -o cat 2>/dev/null | grep -q "в ефірі\|кадри:"; then
+  if ! journalctl -u anyplay-webhost --since "-2min" -o cat 2>/dev/null | grep -q "готовий до нового завдання"; then exit 0; fi
+fi
+curl -fsSL "https://raw.githubusercontent.com/$REPO/anyplay/webhost/install.sh" | bash
+UPD
+chmod 755 /opt/anyplay/webhost-update.sh
+cat > /etc/systemd/system/anyplay-webhost-update.service <<'UNIT'
+[Unit]
+Description=AnyPlay: оновлення хоста гри в браузері
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/anyplay/webhost-update.sh
+UNIT
+cat > /etc/systemd/system/anyplay-webhost-update.timer <<'UNIT'
+[Unit]
+Description=AnyPlay: перевірка оновлень хоста раз на 10 хвилин
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=10min
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
+systemctl enable --now anyplay-webhost-update.timer >/dev/null 2>&1 || true
 systemctl enable anyplay-webhost >/dev/null 2>&1
 systemctl restart anyplay-webhost
 sleep 3

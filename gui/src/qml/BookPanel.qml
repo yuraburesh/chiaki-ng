@@ -94,7 +94,7 @@ ColumnLayout {
     }
 
     onVisibleChanged: if (visible) { choosing = false; confirmId = 0; reload(); }
-    Component.onCompleted: if (visible) reload()
+    Component.onCompleted: { loadGames(); if (visible) reload(); }
     onDayIndexChanged: loadStarts()
     onCodeChanged: loadStarts()
     onTariffsChanged: if (code === "" && tariffs.length) code = tariffs[0].code
@@ -143,6 +143,61 @@ ColumnLayout {
             visible: !!panel.info.closed
             color: ap.gold
             text: qsTr("Зараз технічні роботи, бронювання тимчасово недоступне.")
+        }
+    }
+
+    // ── 166: ігри на приставці — видно ще до бронювання (список веде власник у CRM) ──
+    property var games: []
+    readonly property string serverUrl: (panel.cloud && panel.cloud.server) ? panel.cloud.server : "https://34-123-25-16.sslip.io"
+    function loadGames() {
+        const x = new XMLHttpRequest();
+        x.onreadystatechange = function() {
+            if (x.readyState !== XMLHttpRequest.DONE || x.status !== 200)
+                return;
+            try { const j = JSON.parse(x.responseText); if (j.ok) panel.games = j.games || []; } catch (e) {}
+        };
+        x.open("GET", serverUrl + "/api/games");
+        x.send();
+    }
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: panel.games.length > 0 && !panel.showPay
+        spacing: 8
+        ApText { role: "cap"; text: qsTr("Ігри на приставці") }
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 96
+            orientation: ListView.Horizontal
+            spacing: 10
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: panel.games
+            delegate: Item {
+                width: 132
+                height: 96
+                Rectangle {
+                    id: cov
+                    width: 54; height: 72; radius: 6
+                    color: "#ffffff12"
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        source: modelData.cover ? panel.serverUrl + modelData.cover : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
+                    ApText { anchors.centerIn: parent; visible: !modelData.cover; text: "🎮" }
+                }
+                ApText {
+                    anchors.left: cov.right; anchors.leftMargin: 8; anchors.right: parent.right
+                    anchors.top: parent.top
+                    role: "small"
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 4
+                    elide: Text.ElideRight
+                    text: modelData.title + (modelData.info ? "\n" + modelData.info : "")
+                }
+            }
         }
     }
 

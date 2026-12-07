@@ -38,6 +38,14 @@
     var a = arguments;
     return s.replace(/\{\{|\}\}|\{(\d+)\}/g, function (m, i) { return m === '{{' ? '{' : m === '}}' ? '}' : (a[+i + 1] == null ? '' : a[+i + 1]); });
   };
+  // plural(n, 'година', 'години', 'годин'): слово за правилами мови (uk/ru: 1, 21 / 2–4 / 5+; pl: лише 1 / 2–4 / 5+; en, de, es, pt: 1 / решта)
+  window.plural = function (n, one, few, many) {
+    n = Math.abs(Math.round(n)); var f = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14), w;
+    if (L === 'uk' || L === 'ru') w = n % 10 === 1 && n % 100 !== 11 ? one : f ? few : many;
+    else if (L === 'pl') w = n === 1 ? one : f ? few : many;
+    else w = n === 1 ? one : many;
+    return window.T(w);
+  };
   window.setLang = function (code) {
     store('anyplay_lang', code && code !== 'auto' ? code : null);
     // у програмі на телефоні: і її власні тексти (сповіщення, вікна) — тією ж мовою

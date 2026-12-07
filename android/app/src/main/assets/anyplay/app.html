@@ -198,6 +198,12 @@ h2{font:600 22px/1.15 var(--display);letter-spacing:2px;text-transform:uppercase
 .opt.on .chip{background:var(--ink);color:var(--dark);border-color:var(--ink)}
 .opt.off{opacity:.45}
 .days{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#gamesWrap{margin-bottom:14px}
+.glib{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.glib::-webkit-scrollbar{display:none}
+.glib figure{margin:0;flex:0 0 74px;min-width:0}
+.glib img,.glib .ph{width:74px;height:98px;border-radius:8px;object-fit:cover;display:grid;place-items:center;background:#ffffff12;font-size:26px}
+.glib figcaption{font-size:11.5px;line-height:1.25;margin-top:4px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .days::-webkit-scrollbar{display:none}
 .day{flex:0 0 60px;border:1px solid var(--edge);border-radius:2px;background:#ffffff0a;padding:5px 0 6px;text-align:center}
 .day b{display:block;font:500 22px/1.15 var(--display)}
@@ -707,6 +713,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
         <div class="seg"><button type="button" class="on" id="tabNew">Забронювати</button><button type="button" id="tabMine">Мої броні</button></div>
       </div>
       <div id="pNew">
+        <div id="gamesWrap" class="hidden"><p class="cap">Ігри на приставці</p><div class="glib" id="glib"></div></div>
         <div id="fullNote" class="hidden"><p class="lead" id="fullText"></p></div>
         <div id="picker" class="steps">
           <div><p class="cap">1. Скільки граємо</p><div class="pick" id="tariffs"></div></div>
@@ -929,8 +936,8 @@ function dayName(ts){ const d = new Date(ts * 1000), a = new Date(), b = new Dat
 function range(a, b){ return dayName(a) + ', ' + hm(a) + '–' + hm(b); }
 const upFirst = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 // скільки годин: «на 1 годину», «на 2 години», «на 5 годин»
-function hoursAcc(n){ return n % 10 == 1 && n % 100 != 11 ? T('годину') : hoursWord(n); }
-function hoursWord(n){ return n % 10 == 1 && n % 100 != 11 ? T('година') : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? T('години') : T('годин')); }
+function hoursAcc(n){ return plural(n, 'годину', 'години', 'годин'); }
+function hoursWord(n){ return plural(n, 'година', 'години', 'годин'); }
 // таймер: години:хвилини:секунди
 function dur(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60); }
 // час сервера за годинником телефона, як на головному екрані: «19:00», «завтра о 19:00», «24.11 о 19:00»
@@ -940,7 +947,7 @@ function fmtTime(ts){
   const d = new Date(Math.round((ts - skew) / 60) * 60000), a = new Date(), b = new Date(Date.now() + 864e5);
   const same = (x, y) => x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
   const t = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  return same(d, a) ? t : same(d, b) ? T('завтра о ') + t : d.getDate() + '.' + pad2(d.getMonth() + 1) + T(' о ') + t;
+  return same(d, a) ? t : same(d, b) ? T('завтра о {0}', t) : T('{0} о {1}', d.getDate() + '.' + pad2(d.getMonth() + 1), t);
 }
 const num = (x, digits) => x.toFixed(digits).replace('.', ',');
 const ERR = {busy: T('Цей час щойно зайняли. Обери інший.'), limit: T('У тебе вже максимум броней. Спершу зіграй або скасуй одну з них.'),
@@ -1027,8 +1034,8 @@ function homeChanged(){
   if(H.loggedIn && !PF && !pfLoading) loadProfile();
   // 118: нова версія — і в рядку внизу (горизонтально праворуч немає місця на окремий рядок «Оновлення»)
   const upd = H.update && H.update.build && H.state !== 'update' ? H.update : null;
-  $('ver').innerHTML = T('AnyPlay для ') + ({ios: 'iPhone', ipad: 'iPad', web: 'Web'}[H.platform] || 'Android') + T(', збірка ') + esc(H.build || '')
-    + (upd ? ' <button type="button" class="lnk upd" data-act="update">' + (upd.busy ? T('Оновлення ') + esc(upd.build) + T(' триває') : T('Оновити до ') + esc(upd.build)) + '</button>' : '');
+  $('ver').innerHTML = T('AnyPlay для {0}, збірка {1}', ({ios: 'iPhone', ipad: 'iPad', web: 'Web'}[H.platform] || 'Android'), esc(H.build || ''))
+    + (upd ? ' <button type="button" class="lnk upd" data-act="update">' + (upd.busy ? T('Оновлення {0} триває', esc(upd.build)) : T('Оновити до {0}', esc(upd.build))) + '</button>' : '');
   if(gated){ if(view !== 'gate') go('gate'); else renderGate(); return; }
   if(view === 'gate' || view == null){ go('home'); return; }
   if((H.admin && (view === 'book' || view === 'psn' || view === 'friends')) || (view === 'wallet' && !walletOn())){ go('home'); return; }
@@ -1255,11 +1262,11 @@ function heroUser(){
     const dev = '«' + esc(s.otherDevice || T('іншому пристрої')) + '»';
     // новий сервер (етап 5): гру можна забрати сюди кнопкою «Грати тут», той пристрій зупинить стрім сам
     if(s.canTakeover) return T('<span class="eyebrow">Гра вже йде</span><p class="big">На іншому пристрої</p>')
-      + '<p class="lead">' + (s.otherSeen > 20 ? T('Схоже, на ') + dev + T(' гру вже закрили. ') : T('Зараз ти граєш на ') + dev + '. ')
+      + '<p class="lead">' + (s.otherSeen > 20 ? T('Схоже, на {0} гру вже закрили. ', dev) : T('Зараз ти граєш на {0}. ', dev))
       + T('Натисни «Грати тут», і гра продовжиться на цьому телефоні, а на тому пристрої зупиниться. Твій час не зміниться.</p>')
       + (H.busy ? '<div class="spin"></div>' : T('<div class="actions"><button type="button" class="btn" data-act="takeover"><i class="tri"></i>Грати тут</button><button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>'));
     return T('<span class="eyebrow">Гра вже йде</span><p class="big">На іншому пристрої</p>')
-      + T('<p class="lead">Зараз ти граєш на ') + dev + T('. Приставка підтримує лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з\'явиться кнопка «Грати».</p>')
+      + T('<p class="lead">Зараз ти граєш на {0}. Приставка підтримує лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з\'явиться кнопка «Грати».</p>', dev)
       + T('<div class="actions"><button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>');
   }
   if(st === 'no_console') return T('<span class="eyebrow bad">Приставка</span><p class="big">') + (s.closed ? T('Технічні роботи') : T('Приставка зараз недоступна')) + '</p>'
@@ -1286,7 +1293,7 @@ function heroHandoff(s, st){
   const owner = esc(ho.owner.name || T('друг')), friend = esc(ho.friend.name || T('друг')), until = ho.end > 0 ? esc(fmtTime(ho.end)) : '';
   if(ho.role === 'friend' && ho.state === 'ready' && st !== 'play')
     return T('<span class="eyebrow">Гра від друга</span><p class="big">') + owner + T(' передає тобі гру</p>')
-      + T('<p class="lead">Щойно ') + owner + T(' натисне «Передати», гра почнеться тут сама: тримай програму відкритою. Приставку вже знайдено, тож підключення займе кілька секунд.')
+      + T('<p class="lead">Щойно {0} натисне «Передати», гра почнеться тут сама: тримай програму відкритою. Приставку вже знайдено, тож підключення займе кілька секунд.', owner)
       + (until ? T(' Грати можна до <b>') + until + T('</b>: це час його броні.') : '') + '</p><div class="spin"></div>'
       + T('<div class="actions"><button type="button" class="btn ghost" data-hand="decline">Відмовитись</button></div>');
   if(ho.role === 'friend' && st === 'play')
@@ -1396,7 +1403,20 @@ setInterval(tick, 1000);
 
 // ── бронювання ──
 let B = null, code = null, dayIdx = 0, starts = null, start = 0, bookPay = 'wallet';   // bookPay: wallet (з балансу) | transfer
+// 166: ігри на приставці — клієнт бачить вибір ще до бронювання (список веде власник у CRM)
+let GAMES = null;
+async function loadGames(){
+  if(GAMES) return renderGames();
+  const r = await api('GET', '/api/games'); if(r.status !== 200 || !r.json.ok) return;
+  GAMES = r.json.games || []; renderGames();
+}
+function renderGames(){
+  const w = $('gamesWrap'); if(!w || !GAMES) return; w.classList.toggle('hidden', !GAMES.length);
+  const base = window.ANYPLAY_API || (native && !(window.AnyPlay && H.web) ? 'https://34-123-25-16.sslip.io' : '');   // у програмі сторінка з файлу: картинки з сервера
+  $('glib').innerHTML = GAMES.map(g => '<figure title="' + esc(g.title + (g.info ? ' — ' + g.info : '')) + '">' + (g.cover ? '<img loading="lazy" alt="" src="' + esc(base + g.cover) + '">' : '<span class="ph">🎮</span>') + '<figcaption>' + esc(g.title) + '</figcaption></figure>').join('');
+}
 async function loadBook(keep){
+  loadGames();
   const tok = viewTok;
   if(!B || !keep) loadingView();
   const r = await api('GET', '/api/app/book');
@@ -1436,7 +1456,7 @@ function renderBook(){
   const full = B.openCount >= B.limit, closed = B.closed;
   $('fullNote').classList.toggle('hidden', !(full || closed)); $('picker').classList.toggle('hidden', full || closed);
   $('fullText').innerHTML = closed ? T('Зараз тривають технічні роботи, бронювання тимчасово закрите. Спробуй трохи пізніше.')
-    : T('У тебе вже <b>') + B.openCount + T(' з ') + B.limit + T('</b> броней — це максимум. Нову можна додати після гри або якщо скасуєш одну з наявних у вкладці «Мої броні».');
+    : T('У тебе вже <b>{0} з {1}</b> броней — це максимум. Нову можна додати після гри або якщо скасуєш одну з наявних у вкладці «Мої броні».', B.openCount, B.limit);
   const tEl = $('tariffs'); tEl.innerHTML = '';
   B.tariffs.forEach(t => { const c = document.createElement('button'); c.type = 'button'; c.className = 'opt' + (t.code === code ? ' on' : '');
     c.innerHTML = '<span>' + (t.fixed || !/^h\d+$/.test(t.code) ? esc(t.title) : t.hours + T(' год')) + '</span><span class="chip">' + esc(priceStr(t.prices[method])) + '</span>';
@@ -1455,7 +1475,7 @@ function renderBook(){
     $('payModes').innerHTML = payModesHtml(p, method, false);
     $('payModes').querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { if(b.disabled) return; bookPay = b.dataset.pm; haptic(); renderBook(); });
     $('payNeed').classList.toggle('hidden', !p.mix);
-    $('payNeed').innerHTML = p.mix ? T('На балансі ') + money(p.bal, p.cur, p.sym) + T(', не вистачає ') + money(p.rest, p.cur, p.sym) + T(': їх доплатиш ') + viaWord(method) + '.'
+    $('payNeed').innerHTML = p.mix ? T('На балансі {0}, не вистачає {1}: їх доплатиш {2}.', money(p.bal, p.cur, p.sym), money(p.rest, p.cur, p.sym), viaWord(method))
       + (MODE === 'home' ? T(' Або <button type="button" data-tab="wallet">поповни баланс</button>.') : '') : '';
   } else $('payNeed').classList.add('hidden');
   const mEl = $('methods'); mEl.innerHTML = '';
@@ -1468,11 +1488,20 @@ function renderStarts(){
   const el = $('starts'), t = tariff(); el.innerHTML = '';
   $('tzNote').textContent = T('Час указано за годинником телефона.');
   if(starts === null){ el.innerHTML = T('<div class="note">Шукаємо вільний час…</div>'); return; }
-  if(!starts.length){ el.innerHTML = T('<div class="note">На цей день такий час уже не вміщується. Обери інший день або меншу тривалість.</div>'); return; }
+  if(!starts.length){ el.innerHTML = T('<div class="note">На цей день такий час уже не вміщується. Обери інший день або меншу тривалість.</div>');
+    // 166: черга очікування — бот напише, щойно на цей день звільниться час
+    const d = B.days[dayIdx], w = document.createElement('button'); w.type = 'button'; w.className = 'btn ghost'; w.style.marginTop = '10px';
+    const waiting = (B.waitDays || []).includes(d.date);
+    w.textContent = waiting ? T('🔔 Чекаємо: напишемо, щойно звільниться') : T('🔔 Повідомити, коли звільниться'); w.disabled = waiting;
+    w.onclick = async () => { w.disabled = true; haptic();
+      const r = await api('POST', '/api/waitlist', {date: d.date, hours: t ? t.hours : 0});
+      if(r.status === 200 && r.json.ok){ (B.waitDays = B.waitDays || []).push(d.date); w.textContent = T('🔔 Чекаємо: напишемо, щойно звільниться'); toast((r.json && r.json.text) || T('Готово! Щойно на цей день звільниться час, бот одразу напише тобі.')); }
+      else { w.disabled = false; toast((r.json && r.json.text) || T('Не вдалося. Спробуй ще раз.')); } };
+    el.appendChild(w); return; }
   const soon = Date.now() / 1000 + 900;   // вільно просто зараз: найближчий час підписуємо «зараз»
   starts.forEach(s => { const c = document.createElement('button'); c.type = 'button'; c.className = (s === start ? 'on' : '') + (s < soon ? ' now' : '');
     // 153: «зараз» замість «зараз, до …» — інакше перша кнопка в два рядки й ряд кривий (кінець гри видно на панелі внизу)
-    c.innerHTML = hm(s) + '<small>' + (s < soon ? T('зараз') : T('до ') + hm(s + (t ? t.hours * 3600 : 0))) + '</small>';
+    c.innerHTML = hm(s) + '<small>' + (s < soon ? T('зараз') : T('до {0}', hm(s + (t ? t.hours * 3600 : 0)))) + '</small>';
     c.onclick = () => { start = s === start ? 0 : s; haptic(); renderStarts(); renderBar(); }; el.appendChild(c); });
 }
 function renderBar(){
@@ -1481,9 +1510,9 @@ function renderBar(){
   const t = tariff();
   if(!start || !t){ bar(T('Обери час початку'), '', false, null); return; }
   const when = upFirst(range(start, start + t.hours * 3600)), p = payPlan(t, method, bookPay), m = x => money(x, p.cur, p.sym);
-  if(p.pay === 'wallet') bar(T('Оплатити з балансу ') + m(p.price), T('Бронь підтвердиться одразу, без переказу. Залишиться ') + m(p.bal - p.price) + '.', !busy, book, when);
-  else if(p.pay === 'mix') bar(T('Доплатити ') + m(p.rest) + ' ' + viaWord(method), T('Тримаємо місце ') + B.holdMinutes + T(' хв. Після доплати спишемо ') + m(p.part) + T(' з балансу.'), !busy, book, when);
-  else bar(T('Забронювати за ') + priceStr(t.prices[method]), T('Тримаємо місце ') + B.holdMinutes + T(' хв, поки оплачуєш.'), !busy, book, when);
+  if(p.pay === 'wallet') bar(T('Оплатити з балансу {0}', m(p.price)), T('Бронь підтвердиться одразу, без переказу. Залишиться {0}.', m(p.bal - p.price)), !busy, book, when);
+  else if(p.pay === 'mix') bar(T('Доплатити {0} {1}', m(p.rest), viaWord(method)), T('Тримаємо місце {0} хв. Після доплати спишемо {1} з балансу.', B.holdMinutes, m(p.part)), !busy, book, when);
+  else bar(T('Забронювати за {0}', priceStr(t.prices[method])), T('Тримаємо місце {0} хв, поки оплачуєш.', B.holdMinutes), !busy, book, when);
 }
 async function book(){
   if(busy) return;
@@ -1496,7 +1525,7 @@ async function book(){
   haptic(); start = 0;
   if(r.json.wallet) setWallet(r.json.wallet);
   if(r.json.paid){   // оплачено з балансу: без вікна оплати, бронь одразу твоя
-    toast(T('Бронь оплачено з балансу, залишилось ') + money(r.json.wallet ? wBal(p.cur) : p.bal - p.price, p.cur, p.sym) + '.');
+    toast(T('Бронь оплачено з балансу, залишилось {0}.', money(r.json.wallet ? wBal(p.cur) : p.bal - p.price, p.cur, p.sym)));
     walletRefresh(); bookTab = 'mine'; await loadBook(true); loadStarts(); return;
   }
   const pend = withPart(r.json);
@@ -1510,7 +1539,7 @@ function renderMine(){
   if(!B.mine.length){ el.innerHTML = T('<p class="lead">Броней поки немає. Обери час у вкладці «Забронювати».</p>'); return; }
   B.mine.forEach(m => { const c = document.createElement('div'); c.className = 'bk';
     let h = bookingRow(m, false);
-    if(m.extPending) h += T('<div class="meta">Продовження до ') + hm(m.extPending.end) + T(' за ') + esc(priceStr(m.extPending.price)) + ': ' + (m.extPending.status === 'hold' ? T('чекає оплати') : T('перевіряємо оплату')) + '.</div>';
+    if(m.extPending) h += T('<div class="meta">Продовження до {0} за {1}: ', hm(m.extPending.end), esc(priceStr(m.extPending.price))) + (m.extPending.status === 'hold' ? T('чекає оплати') : T('перевіряємо оплату')) + '.</div>';
     if(m.cancelNote) h += '<div class="meta">' + esc(m.cancelNote) + '</div>';
     let b = '';
     if(m.pending && m.status === 'hold') b += '<button type="button" class="btn sm" data-pay="' + m.id + T('">Оплатити</button>');
@@ -1549,7 +1578,7 @@ function openPay(p, from){
   // змішана оплата: частину вже відклали з балансу, тут лише доплата
   const wp = p.walletPart;
   $('payPart').classList.toggle('hidden', !wp);
-  $('payPart').textContent = wp ? T('Ще ') + money(wp.amount, wp.currency || cur, wp.symbol) + T(' спишемо з балансу, щойно надійде ця доплата.') : '';
+  $('payPart').textContent = wp ? T('Ще {0} спишемо з балансу, щойно надійде ця доплата.', money(wp.amount, wp.currency || cur, wp.symbol)) : '';
   $('payCancel').dataset.sure = ''; $('payCancel').textContent = top ? T('Скасувати поповнення') : T('Скасувати цю бронь');
   // 153: реквізити кроками (куди, рівно скільки, що далі); коментар до переказу («AnyPlay T5») — серед реквізитів
   $('payReq').innerHTML = payStepsHtml(p, from);
@@ -1678,7 +1707,7 @@ function renderExtend(){
   const hEl = $('extHours'); hEl.innerHTML = '';
   E.options.forEach(o => { const c = document.createElement('button'); c.type = 'button'; c.className = 'opt' + (o.hours === extHours ? ' on' : '') + (o.free ? '' : ' off');
     const p = payPlan(o, method, extPay), m = x => money(x, p.cur, p.sym);
-    const price = p.pay === 'wallet' ? T('з балансу ') + m(p.price) : p.pay === 'mix' ? m(p.part) + ' + ' + m(p.rest) + ' ' + viaWord(method) : priceStr(o.prices[method] || o.price);
+    const price = p.pay === 'wallet' ? T('з балансу {0}', m(p.price)) : p.pay === 'mix' ? m(p.part) + ' + ' + m(p.rest) + ' ' + viaWord(method) : priceStr(o.prices[method] || o.price);
     c.innerHTML = '<span>+' + o.hours + T(' год, до ') + hm(E.end + o.hours * 3600) + '</span><span class="chip">' + (o.free ? esc(price) : T('зайнято')) + '</span>';
     c.onclick = () => { if(!o.free){ toast(T('На стільки продовжити не вийде: далі час уже заброньований.')); return; } extHours = o.hours; haptic(); renderExtend(); }; hEl.appendChild(c); });
   $('extMethodsWrap').classList.toggle('hidden', E.methods.length < 2);
@@ -1690,8 +1719,8 @@ function renderExtend(){
   else if(!o) bar(T('Обери, на скільки продовжити'), '', false, null);
   else {
     const p = payPlan(o, method, extPay), m = x => money(x, p.cur, p.sym), until = T('Гратимеш до ') + hm(E.end + o.hours * 3600) + '.';
-    if(p.pay === 'wallet') bar(T('Оплатити з балансу ') + m(p.price), T('Плюс ') + o.hours + T(' год: ') + until.charAt(0).toLowerCase() + until.slice(1) + T(' Залишиться ') + m(p.bal - p.price) + T('. Гра не переривається.'), !busy, extend);
-    else if(p.pay === 'mix') bar(T('Доплатити ') + m(p.rest) + ' ' + viaWord(method), until + T(' Ще ') + m(p.part) + T(' спишемо з балансу, щойно надійде доплата. Гра не переривається.'), !busy, extend);
+    if(p.pay === 'wallet') bar(T('Оплатити з балансу {0}', m(p.price)), T('Плюс ') + o.hours + T(' год: ') + until.charAt(0).toLowerCase() + until.slice(1) + T(' Залишиться ') + m(p.bal - p.price) + T('. Гра не переривається.'), !busy, extend);
+    else if(p.pay === 'mix') bar(T('Доплатити {0} {1}', m(p.rest), viaWord(method)), until + T(' Ще ') + m(p.part) + T(' спишемо з балансу, щойно надійде доплата. Гра не переривається.'), !busy, extend);
     else bar(T('Продовжити на ') + o.hours + ' ' + hoursAcc(o.hours) + T(' за ') + priceStr(o.prices[method] || o.price), until, !busy, extend);
   }
 }
@@ -1868,7 +1897,7 @@ async function wPollTick(){
 function histWhen(ts){
   if(!(ts > 0)) return '';
   const d = new Date((ts - skew) * 1000), y = new Date(Date.now() - 864e5), t = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  return d.toDateString() === new Date().toDateString() ? T('сьогодні о ') + t : d.toDateString() === y.toDateString() ? T('вчора о ') + t : d.getDate() + '.' + pad2(d.getMonth() + 1) + T(' о ') + t;
+  return d.toDateString() === new Date().toDateString() ? T('сьогодні о ') + t : d.toDateString() === y.toDateString() ? T('вчора о ') + t : T('{0} о {1}', d.getDate() + '.' + pad2(d.getMonth() + 1), t);
 }
 // 153: рахунок на оплату кроками: 1) куди (кнопка «Оплатити» відкриває банк або реквізити з «Копіювати»), 2) рівно скільки, 3) що далі.
 // Кнопки мають data-pcopy (скопіювати) і data-purl (відкрити); key — щоб запам'ятати, що клієнт уже взявся платити

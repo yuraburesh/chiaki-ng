@@ -15,6 +15,7 @@
 #include "anyplaylivemedia.h"
 
 #include <chiaki/session.h>
+#include <chiaki/discovery.h>
 #include <chiaki/log.h>
 #include <chiaki/controller.h>
 #include <chiaki/common.h>
@@ -167,13 +168,40 @@ private:
 				           : QStringLiteral("Зараз немає твоєї броні, тож приставка не відкриється."));
 				return;
 			}
-			connectPs5(con);
+			con_ = con;
+			attempt_ = 0;
+			wakePs5(con);
+			// приставка може спати: даємо їй прокинутись, далі connectPs5 сам повторить спробу (до 4 разів)
+			QTimer::singleShot(1500, this, [this]() { if(!stopping_) connectPs5(con_); });
 		});
+	}
+
+	// Розбудити PS5 з режиму спокою (як програма AnyPlay): пакет WAKEUP з кредитом із ключа реєстрації.
+	void wakePs5(const QJsonObject &con)
+	{
+		const QJsonObject h = con.value("host").toObject();
+		QByteArray key = QByteArray::fromBase64(h.value("rp_regist_key").toString().toLatin1());
+		const int z = key.indexOf('\0');
+		if(z >= 0)
+			key.truncate(z);
+		bool ok = false;
+		const quint64 credential = QString::fromLatin1(key).toULongLong(&ok, 16);
+		QString addr = ps5_.isEmpty() ? con.value("relay").toString() : ps5_;
+		if(!ok || key.size() > 8 || addr.isEmpty())
+		{
+			say(QStringLiteral("не можу розбудити PS5: немає ключа чи адреси"));
+			return;
+		}
+		const QByteArray a = addr.toUtf8();
+		const ChiakiTarget target = static_cast<ChiakiTarget>(h.value("target").toInt());
+		ChiakiErrorCode err = chiaki_discovery_wakeup(&log_, nullptr, a.constData(), credential, chiaki_target_is_ps5(target));
+		say(QStringLiteral("будимо PS5 %1: %2").arg(addr, QString::fromUtf8(chiaki_error_string(err))));
 	}
 
 	// ───────── PS5 ─────────
 	void connectPs5(const QJsonObject &con)
 	{
+		attempt_++;
 		const QJsonObject h = con.value("host").toObject();
 		const QByteArray regist = QByteArray::fromBase64(h.value("rp_regist_key").toString().toLatin1());
 		const QByteArray morning = QByteArray::fromBase64(h.value("rp_key").toString().toLatin1());
@@ -251,6 +279,21 @@ private:
 			else if(type == CHIAKI_EVENT_QUIT)
 			{
 				me->session_running_ = false;
+				// PS5 ще прокидається: прибираємо сесію, будимо ще раз і пробуємо знову (кожні 8 с, до 4 спроб)
+				if(!me->stopping_ && error && !me->live_started_ && me->attempt_ < 4)
+				{
+					say(QStringLiteral("спроба %1 не вдалась (%2), повторюю").arg(me->attempt_).arg(why));
+					me->tick_timer_.stop();
+					if(me->session_)
+					{
+						chiaki_session_join(me->session_.get());
+						chiaki_session_fini(me->session_.get());
+						me->session_.reset();
+					}
+					me->wakePs5(me->con_);
+					QTimer::singleShot(8000, me, [me]() { if(!me->stopping_) me->connectPs5(me->con_); });
+					return;
+				}
 				if(!me->stopping_)
 					me->finish(QStringLiteral("PS5 закрила з'єднання (%1)").arg(why), error,
 					           error ? QStringLiteral("Зв'язок з приставкою обірвався. Спробуй ще раз.") : QString());
@@ -707,6 +750,8 @@ private:
 	QString server_, key_, ps5_;
 	QNetworkAccessManager nam_;
 	ChiakiLog log_;
+	QJsonObject con_;
+	int attempt_ = 0;
 	QTimer poll_timer_, tick_timer_, input_timer_, hello_timer_;
 	bool polling_ = false, room_polling_ = false, stopping_ = false;
 	qint64 job_id_ = 0;

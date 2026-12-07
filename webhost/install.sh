@@ -1,5 +1,5 @@
 #!/bin/bash
-# AnyPlay 165: встановити або оновити хост гри в браузері на проміжному сервері (Debian 12).
+# AnyPlay 166: встановити або оновити хост гри в браузері на проміжному сервері (Debian 12).
 # Запуск: curl -fsSL https://raw.githubusercontent.com/yuraburesh/chiaki-ng/anyplay/webhost/install.sh | sudo bash
 # Бере найновіший реліз anyplay-webhost-rN, ставить у /opt/anyplay і запускає службу anyplay-webhost.
 set -euo pipefail

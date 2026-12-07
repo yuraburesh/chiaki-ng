@@ -8,7 +8,12 @@
 #include <QPointF>
 #include <algorithm>
 #include <cmath>
+#include <QDateTime>
+#include <QDir>
 #include <QFile>
+#include <QImage>
+#include <QStandardPaths>
+#include <QUrl>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeyEvent>
@@ -33,6 +38,47 @@ const QString VehicleSensitivityKey = QStringLiteral("anyplay/mouse_sensitivity_
 const QString InvertYKey = QStringLiteral("anyplay/invert_y");
 const QString AskGameKey = QStringLiteral("anyplay/ask_game");
 const QStringList LayoutIds = {QStringLiteral("gta6"), QStringLiteral("gta5"), QStringLiteral("universal")};
+// 163: свої ігри клієнта (anyplay/custom_layouts — JSON-масив {id, name, logo}); id виду custom_<час>
+const QString CustomLayoutsKey = QStringLiteral("anyplay/custom_layouts");
+QJsonArray CustomLayoutList()
+{
+	return QJsonDocument::fromJson(QSettings().value(CustomLayoutsKey).toByteArray()).array();
+}
+void SaveCustomLayoutList(const QJsonArray &list)
+{
+	QSettings().setValue(CustomLayoutsKey, QJsonDocument(list).toJson(QJsonDocument::Compact));
+}
+bool IsCustomLayout(const QString &id)
+{
+	if(!id.startsWith(QLatin1String("custom_")))
+		return false;
+	for(const auto &v : CustomLayoutList())
+		if(v.toObject().value("id").toString() == id)
+			return true;
+	return false;
+}
+bool KnownLayout(const QString &id) { return LayoutIds.contains(id) || IsCustomLayout(id); }
+// картинку гри зберігаємо в теці програми квадратом 256×256 (по центру), щоб не залежати від оригінального файлу
+QString SaveLayoutImage(const QString &id, const QString &source)
+{
+	if(source.isEmpty())
+		return QString();
+	QString path = source;
+	if(path.startsWith(QLatin1String("file:")))
+		path = QUrl(path).toLocalFile();
+	QImage img(path);
+	if(img.isNull())
+		return QString();
+	const int side = qMin(img.width(), img.height());
+	img = img.copy((img.width() - side) / 2, (img.height() - side) / 2, side, side)
+		.scaled(256, 256, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+	const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/anyplay-games");
+	QDir().mkpath(dir);
+	const QString out = dir + QLatin1Char('/') + id + QStringLiteral(".png");
+	if(!img.save(out, "PNG"))
+		return QString();
+	return QUrl::fromLocalFile(out).toString() + QStringLiteral("?v=") + QString::number(QDateTime::currentMSecsSinceEpoch());
+}
 // змінені клієнтом клавіші зберігаються окремо для кожної розкладки (GTA 5 — на старому місці)
 QString OverrideGroupFor(const QString &layout)
 {
@@ -296,8 +342,10 @@ AnyPlayInput::~AnyPlayInput()
 
 QJsonObject AnyPlayInput::DefaultConfig(const QString &layout)
 {
-	QFile file(layout == QLatin1String("gta5") ? QStringLiteral(":/anyplay/anyplay-controls.json")
-		: QStringLiteral(":/anyplay/anyplay-controls-%1.json").arg(layout));
+	// своя гра клієнта: стандартні клавіші «Іншої гри» (кожна кнопка геймпада на своїй клавіші), далі він змінює їх під себе
+	const QString base = layout.startsWith(QLatin1String("custom_")) ? QStringLiteral("universal") : layout;
+	QFile file(base == QLatin1String("gta5") ? QStringLiteral(":/anyplay/anyplay-controls.json")
+		: QStringLiteral(":/anyplay/anyplay-controls-%1.json").arg(base));
 	if(!file.open(QIODevice::ReadOnly))
 		return {};
 	return QJsonDocument::fromJson(file.readAll()).object();
@@ -1827,19 +1875,91 @@ QVariantList AnyPlayInput::Layouts()
 		row["logo"] = logos.value(id);
 		result.append(row);
 	}
+	for(const auto &v : CustomLayoutList())
+	{
+		const QJsonObject o = v.toObject();
+		QVariantMap row;
+		row["id"] = o.value("id").toString();
+		row["name"] = o.value("name").toString();
+		row["info"] = QStringLiteral("Своя гра");
+		row["logo"] = o.value("logo").toString().isEmpty() ? logos.value(QStringLiteral("universal")) : o.value("logo").toString();
+		row["custom"] = true;
+		result.append(row);
+	}
 	return result;
 }
 
 QString AnyPlayInput::Layout()
 {
 	const QString id = QSettings().value(LayoutKey, QStringLiteral("gta6")).toString();
-	return LayoutIds.contains(id) ? id : QStringLiteral("gta6");
+	return KnownLayout(id) ? id : QStringLiteral("gta6");
 }
 
 void AnyPlayInput::SetLayout(const QString &id)
 {
-	if(!LayoutIds.contains(id) || id == Layout())
+	if(!KnownLayout(id) || id == Layout())
 		return;
 	QSettings().setValue(LayoutKey, id);
 	NotifyConfigChanged();
+}
+
+QString AnyPlayInput::AddCustomLayout(const QString &name, const QString &image)
+{
+	const QString clean = name.simplified().left(40);
+	if(clean.isEmpty())
+		return QString();
+	const QString id = QStringLiteral("custom_") + QString::number(QDateTime::currentMSecsSinceEpoch());
+	QJsonObject o;
+	o["id"] = id;
+	o["name"] = clean;
+	o["logo"] = SaveLayoutImage(id, image);
+	QJsonArray list = CustomLayoutList();
+	list.append(o);
+	SaveCustomLayoutList(list);
+	return id;
+}
+
+bool AnyPlayInput::EditCustomLayout(const QString &id, const QString &name, const QString &image)
+{
+	QJsonArray list = CustomLayoutList();
+	for(int i = 0; i < list.size(); i++)
+	{
+		QJsonObject o = list.at(i).toObject();
+		if(o.value("id").toString() != id)
+			continue;
+		const QString clean = name.simplified().left(40);
+		if(!clean.isEmpty())
+			o["name"] = clean;
+		if(!image.isEmpty())
+		{
+			const QString logo = SaveLayoutImage(id, image);
+			if(!logo.isEmpty())
+				o["logo"] = logo;
+		}
+		list[i] = o;
+		SaveCustomLayoutList(list);
+		NotifyConfigChanged();
+		return true;
+	}
+	return false;
+}
+
+bool AnyPlayInput::RemoveCustomLayout(const QString &id)
+{
+	QJsonArray list = CustomLayoutList();
+	for(int i = 0; i < list.size(); i++)
+	{
+		if(list.at(i).toObject().value("id").toString() != id)
+			continue;
+		list.removeAt(i);
+		SaveCustomLayoutList(list);
+		QSettings settings;
+		settings.remove(OverrideGroupFor(id));
+		QFile::remove(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/anyplay-games/") + id + QStringLiteral(".png"));
+		if(settings.value(LayoutKey).toString() == id)
+			settings.setValue(LayoutKey, QStringLiteral("gta6"));
+		NotifyConfigChanged();
+		return true;
+	}
+	return false;
 }

@@ -111,7 +111,8 @@ Item {
                             function start(code, address) {
                                 const s = WebEngine.script();
                                 s.name = 'anyplay-app';
-                                s.sourceCode = code;
+                                // 163: сторінки малює процесор (WebEngine без відеокарти) — розмиття під шарами смикало прокрутку, вимикаємо його
+                                s.sourceCode = code + `;(function(){try{var st=document.createElement('style');st.textContent='*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';(document.head||document.documentElement).appendChild(st);}catch(e){}})();`;
                                 s.injectionPoint = WebEngineScript.DocumentCreation;
                                 s.worldId = WebEngineScript.MainWorld;
                                 s.runsOnSubFrames = false;

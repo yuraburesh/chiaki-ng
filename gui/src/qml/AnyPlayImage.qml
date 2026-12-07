@@ -258,7 +258,7 @@ FocusScope {
                 // широке вікно (поза грою): ліворуч плитки, праворуч комп'ютер, індикатор, пояснення, перевірка інтернету
                 GridLayout {
                     id: qGrid
-                    readonly property bool wide: !img.inGame && img.w >= 1300
+                    readonly property bool wide: !img.inGame && img.w >= 1080   // 163: бокова колонка вже з 1080 px (раніше 1300), щоб не прокручувати
                     visible: img.section === "quality"
                     Layout.fillWidth: true
                     columns: wide ? 2 : 1
@@ -287,7 +287,7 @@ FocusScope {
                         }
                         GridLayout {   // плитки рівнів
                             id: grid
-                            readonly property int cols: (qGrid.wide ? img.w * 0.6 : img.w) >= (img.compact ? 600 : 860) ? 4 : 2
+                            readonly property int cols: (qGrid.wide ? img.w * 0.6 : img.w) >= (img.compact ? 560 : 620) ? 4 : 2   // 163: чотири в ряд уже з ~620 px, щоб усе вміщалось без прокрутки
                             Layout.fillWidth: true
                             Layout.topMargin: 10
                             columns: cols
@@ -303,6 +303,30 @@ FocusScope {
                                     data_: modelData
                                 }
                             }
+                        }
+                        // як це працює (згорнуто; 163: під плитками, щоб права колонка вміщалась)
+                        ApRow {
+                            id: howRow
+                            property bool open: false
+                            Layout.fillWidth: true
+                            Layout.topMargin: 10
+                            clickable: true
+                            hairline: false
+                            title: qsTr("Як це працює: якість, обробка, ШІ-чіткість")
+                            subtitle: open ? "" : qsTr("і чому «Ультра» може давати менше кадрів")
+                            onClicked: open = !open
+                            ApText { role: "small"; color: ap.mute; text: howRow.open ? "▴" : "▾" }
+                        }
+                        ApText {
+                            visible: howRow.open
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 8
+                            role: "small"; rich: true
+                            wrapMode: Text.WordWrap
+                            text: qsTr("<b>Якість</b> — це відео, яке приставка шле через інтернет: роздільність (540p, 720p, 1080p) і кадри за секунду. Що вища, то більше потрібно швидкості й стабільності зв'язку. Вище 1080p і 60 кадр/с дистанційна гра PS5 не дає.<br>"
+                                       + "<b>Обробка</b> — що комп'ютер робить з кожним кадром перед показом: масштабує під екран, згладжує, вирівнює кольори. Її рахує відеокарта вже після того, як відео прийшло.<br>"
+                                       + "<b>ШІ-чіткість</b> — нейромережа, яка домальовує дрібні деталі при масштабуванні 1080p на великий екран (наприклад, Retina). Це найважча частина обробки.<br>"
+                                       + "<b>Чому «Ультра» може давати менше кадрів.</b> Відео в «Ультра» те саме, що в «Максимальній», а різниця лише в ШІ-чіткості. На ноутбуці без вентилятора чи окремої відеокарти (MacBook Air, особливо на Retina-екрані) нейромережа може не встигати за 60 кадрами, тож на екрані їх 40–50, а ще ноутбук гріється. Тоді AnyPlay за перші 20 с гри сам спрощує обробку, каже про це в чорній смузі й запам'ятовує для цього комп'ютера на тиждень. Кадри, що загубились чи затримались в інтернеті, до цього не рахуються. Хочеш 60 кадр/с без ризику — обирай «Максимальну».")
                         }
                         // 118: стан поточної гри одним рядком (лише в грі, замість вкладки «Трансляція зараз»)
                         RowLayout {
@@ -376,34 +400,11 @@ FocusScope {
                             onClicked: img.cloud.showStats = !img.cloud.showStats
                             ApSwitch { activeFocusOnTab: false; checked: img.cloud.showStats; onToggled: img.cloud.showStats = !img.cloud.showStats }
                         }
-                        // як це працює (згорнуто)
-                        ApRow {
-                            id: howRow
-                            property bool open: false
-                            Layout.fillWidth: true
-                            clickable: true
-                            hairline: false
-                            title: qsTr("Як це працює: якість, обробка, ШІ-чіткість")
-                            subtitle: open ? "" : qsTr("і чому «Ультра» може давати менше кадрів")
-                            onClicked: open = !open
-                            ApText { role: "small"; color: ap.mute; text: howRow.open ? "▴" : "▾" }
-                        }
-                        ApText {
-                            visible: howRow.open
-                            Layout.fillWidth: true
-                            Layout.bottomMargin: 8
-                            role: "small"; rich: true
-                            wrapMode: Text.WordWrap
-                            text: qsTr("<b>Якість</b> — це відео, яке приставка шле через інтернет: роздільність (540p, 720p, 1080p) і кадри за секунду. Що вища, то більше потрібно швидкості й стабільності зв'язку. Вище 1080p і 60 кадр/с дистанційна гра PS5 не дає.<br>"
-                                       + "<b>Обробка</b> — що комп'ютер робить з кожним кадром перед показом: масштабує під екран, згладжує, вирівнює кольори. Її рахує відеокарта вже після того, як відео прийшло.<br>"
-                                       + "<b>ШІ-чіткість</b> — нейромережа, яка домальовує дрібні деталі при масштабуванні 1080p на великий екран (наприклад, Retina). Це найважча частина обробки.<br>"
-                                       + "<b>Чому «Ультра» може давати менше кадрів.</b> Відео в «Ультра» те саме, що в «Максимальній», а різниця лише в ШІ-чіткості. На ноутбуці без вентилятора чи окремої відеокарти (MacBook Air, особливо на Retina-екрані) нейромережа може не встигати за 60 кадрами, тож на екрані їх 40–50, а ще ноутбук гріється. Тоді AnyPlay за перші 20 с гри сам спрощує обробку, каже про це в чорній смузі й запам'ятовує для цього комп'ютера на тиждень. Кадри, що загубились чи затримались в інтернеті, до цього не рахуються. Хочеш 60 кадр/с без ризику — обирай «Максимальну».")
-                        }
                         // перевірка інтернету (поза грою)
                         SpeedCard {
                             visible: !img.inGame && !!Chiaki.speedTest
                             Layout.fillWidth: true
-                            Layout.topMargin: 16
+                            Layout.topMargin: 14
                         }
                     }
                 }

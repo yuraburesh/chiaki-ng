@@ -633,6 +633,11 @@ public:
     Q_INVOKABLE QVariantList anyplayLayouts() const;
     Q_INVOKABLE QString anyplayLayout() const;
     Q_INVOKABLE void setAnyplayLayout(const QString &id);
+    // 163: свої ігри (назва й картинка); картинку обирають у системному вікні
+    Q_INVOKABLE QString anyplayAddLayout(const QString &name, const QString &image);
+    Q_INVOKABLE bool anyplayEditLayout(const QString &id, const QString &name, const QString &image);
+    Q_INVOKABLE bool anyplayRemoveLayout(const QString &id);
+    Q_INVOKABLE QString anyplayPickImage();
     Q_INVOKABLE bool anyplayAutoVehicle() const;
     Q_INVOKABLE void setAnyplayAutoVehicle(bool enabled);
     // AnyPlay 113: налаштування керування (auto_vehicle, haptic_strong, kick_screen, tremor, aim_slow, menu_create, menu_sticks)

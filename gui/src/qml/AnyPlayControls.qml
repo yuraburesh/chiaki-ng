@@ -566,7 +566,7 @@ Item {
     // розмір геймпада — за місцем, що лишилось після незмінних за висотою частин. Від розкладки й режиму не залежить.
     readonly property real k: big ? Math.max(0.82, Math.min(1.35, page.cw / 1180, flick.height / 690)) : 1   // масштаб кнопок і підписів
     readonly property int extraMax: 24          // найбільше «Інших дій» серед усіх розкладок і режимів (115: GTA VI пішки — 24, з «Режим: пішки або транспорт»)
-    readonly property real bigRigH: Math.max(Math.round(200 * k), flick.height - side.height - extra.height - bottomBox.height - Math.round(36 * k) - 6)
+    readonly property real bigRigH: Math.max(Math.round(200 * k), flick.height - side.height - extra.height - bottomBox.height - Math.round(36 * k) - 20)   // 163: запас, щоб сторінка вміщалась без смуги прокрутки
     // головне вікно: схема ширша за інші вкладки (до 1600), щоб не лишалось порожніх полів обабіч
     readonly property real inset: !inGame ? Math.min(sideInset, Math.max(28, (width - 1900) / 2)) : sideInset
     property string hoverBtn: ""          // кнопка геймпада під мишею в підписах: її лінія й кнопка підсвічуються
@@ -609,6 +609,210 @@ Item {
     Connections { target: page; function onHeightChanged() { fitTimer.restart(); } }
     Connections { target: flick; function onHeightChanged() { fitTimer.restart(); } }
 
+    // ── 163: список ігор: вбудовані розкладки і свої ігри клієнта (назва, картинка) ──
+    Popup {
+        id: layoutMenu
+        parent: Overlay.overlay
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
+        width: Math.min(parent ? parent.width - 40 : 460, 460)
+        modal: true
+        focus: true
+        padding: 22
+        Overlay.modal: Rectangle { color: ap.veil }
+        onClosed: root.focusHome()
+        background: Rectangle { radius: ap.cardRadius; color: ap.dialog; border.color: ap.edge }
+        contentItem: Column {
+            spacing: 6
+            Text {
+                text: qsTr("Розкладка під гру")
+                color: ap.ink
+                font.family: ap.display; font.weight: Font.DemiBold; font.pixelSize: 22; font.letterSpacing: 1.6
+                font.capitalization: Font.AllUppercase
+                bottomPadding: 6
+            }
+            Repeater {
+                model: root.layouts
+                Rectangle {
+                    id: lrow
+                    required property var modelData
+                    readonly property bool cur: modelData.id === root.cfg.layout
+                    width: layoutMenu.availableWidth
+                    height: 58
+                    radius: ap.radius
+                    color: cur ? "#2e1a3a" : (lrowArea.containsMouse ? ap.glassHi : "transparent")
+                    border.width: cur ? 1 : 0; border.color: ap.accent
+                    MouseArea {
+                        id: lrowArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { root.setLayout(lrow.modelData.id); layoutMenu.close(); }
+                    }
+                    Image {
+                        id: lrowLogo
+                        x: 10; anchors.verticalCenter: parent.verticalCenter
+                        width: 38; height: 38
+                        source: lrow.modelData.logo || ""
+                        fillMode: Image.PreserveAspectCrop
+                        smooth: true; mipmap: true
+                    }
+                    Column {
+                        anchors { left: lrowLogo.right; leftMargin: 12; right: lrowTools.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        spacing: 2
+                        Text { width: parent.width; text: lrow.modelData.name; elide: Text.ElideRight; color: ap.ink; font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: 15 }
+                        Text { width: parent.width; text: lrow.modelData.info || ""; elide: Text.ElideRight; color: ap.faint; font.family: ap.body; font.pixelSize: 12 }
+                    }
+                    Row {
+                        id: lrowTools
+                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        spacing: 6
+                        visible: !!lrow.modelData.custom
+                        ApButton { small: true; ghost: true; text: qsTr("Змінити"); onClicked: { layoutMenu.close(); layoutEdit.openFor(lrow.modelData); } }
+                    }
+                }
+            }
+            Item { width: 1; height: 6 }
+            ApButton {
+                width: layoutMenu.availableWidth
+                ghost: true
+                text: qsTr("+ Додати свою гру")
+                onClicked: { layoutMenu.close(); layoutEdit.openFor(null); }
+            }
+        }
+    }
+
+    // ── 163: своя гра: назва й картинка (за бажанням); клавіші — як в «Іншої гри», далі змінюєш під себе ──
+    Popup {
+        id: layoutEdit
+        property var item: null          // null — нова гра
+        property string image: ""        // file:///… обрана картинка (ще не збережена)
+        property bool confirmDelete: false
+        function openFor(it) { item = it; image = ""; confirmDelete = false; nameIn.text = it ? it.name : ""; open(); nameIn.forceActiveFocus(); }
+        function save() {
+            const name = nameIn.text.trim();
+            if (name.length < 1) { nameIn.forceActiveFocus(); return; }
+            if (item) {
+                Chiaki.settings.anyplayEditLayout(item.id, name, image);
+                root.reload();
+                root.toast(qsTr("Збережено: «%1»").arg(name));
+            } else {
+                const id = Chiaki.settings.anyplayAddLayout(name, image);
+                if (!id) return;
+                root.reload();
+                root.setLayout(id);
+                root.toast(qsTr("Додано «%1». Щоб змінити клавішу, клацни на неї і натисни нову").arg(name));
+            }
+            close();
+        }
+        parent: Overlay.overlay
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
+        width: Math.min(parent ? parent.width - 40 : 460, 460)
+        modal: true
+        focus: true
+        padding: 24
+        closePolicy: Popup.CloseOnEscape
+        Overlay.modal: Rectangle { color: ap.veil }
+        onClosed: root.focusHome()
+        background: Rectangle { radius: ap.cardRadius; color: ap.dialog; border.color: ap.edge }
+        contentItem: Column {
+            spacing: 14
+            Text {
+                width: parent.width
+                text: layoutEdit.item ? qsTr("Своя гра") : qsTr("Додати свою гру")
+                color: ap.ink
+                font.family: ap.display; font.weight: Font.DemiBold; font.pixelSize: 22; font.letterSpacing: 1.6
+                font.capitalization: Font.AllUppercase
+            }
+            Text {
+                width: parent.width
+                visible: !layoutEdit.item
+                wrapMode: Text.WordWrap
+                text: qsTr("Клавіші спершу як в «Іншої гри»: кожна кнопка геймпада на своїй клавіші. Потім зміни їх під цю гру, усе збережеться окремо для неї.")
+                color: ap.mute
+                font.family: ap.body; font.pixelSize: 13; lineHeight: 1.25
+            }
+            Row {
+                spacing: 16
+                width: parent.width
+                Rectangle {   // картинка гри: клік — обрати файл
+                    id: picBox
+                    width: 96; height: 96
+                    radius: ap.radius
+                    color: picArea.containsMouse ? ap.glassHi : ap.glass
+                    border.width: 1; border.color: picArea.containsMouse ? ap.edgeHi : ap.edge
+                    clip: true
+                    readonly property string shown: layoutEdit.image || (layoutEdit.item ? (layoutEdit.item.logo || "") : "")
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        visible: picBox.shown !== ""
+                        source: picBox.shown
+                        fillMode: Image.PreserveAspectCrop
+                        smooth: true; mipmap: true
+                        sourceSize: Qt.size(192, 192)
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: picBox.shown === ""
+                        horizontalAlignment: Text.AlignHCenter
+                        text: qsTr("+\nкартинка")
+                        color: ap.faint
+                        font.family: ap.body; font.pixelSize: 13
+                    }
+                    MouseArea {
+                        id: picArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { const f = Chiaki.settings.anyplayPickImage(); if (f) layoutEdit.image = f; }
+                    }
+                }
+                Column {
+                    width: parent.width - picBox.width - 16
+                    spacing: 6
+                    Text { text: qsTr("Назва гри"); color: ap.faint; font.family: ap.body; font.pixelSize: 12 }
+                    ApField {
+                        id: nameIn
+                        width: parent.width
+                        maximumLength: 40
+                        placeholderText: qsTr("Наприклад, Red Dead Redemption 2")
+                        Keys.onReturnPressed: layoutEdit.save()
+                        Keys.onEnterPressed: layoutEdit.save()
+                    }
+                    Text {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Картинка за бажанням: клацни на квадрат ліворуч.")
+                        color: ap.faint
+                        font.family: ap.body; font.pixelSize: 12
+                    }
+                }
+            }
+            Row {
+                spacing: 10
+                anchors.right: parent.right
+                ApButton {
+                    visible: !!layoutEdit.item
+                    small: true; danger: true; ghost: !layoutEdit.confirmDelete
+                    text: layoutEdit.confirmDelete ? qsTr("Точно видалити?") : qsTr("Видалити")
+                    onClicked: {
+                        if (!layoutEdit.confirmDelete) { layoutEdit.confirmDelete = true; return; }
+                        const name = layoutEdit.item.name;
+                        Chiaki.settings.anyplayRemoveLayout(layoutEdit.item.id);
+                        layoutEdit.close();
+                        root.reload();
+                        root.setLayout(Chiaki.settings.anyplayLayout());
+                        root.toast(qsTr("«%1» видалено").arg(name));
+                    }
+                }
+                ApButton { small: true; ghost: true; text: qsTr("Скасувати"); onClicked: layoutEdit.close() }
+                ApButton { small: true; text: qsTr("Зберегти"); enabled: nameIn.text.trim().length > 0; onClicked: layoutEdit.save() }
+            }
+        }
+    }
+
     // ── прокрутка ──
     Flickable {
         id: flick
@@ -619,7 +823,7 @@ Item {
         contentHeight: page.height
         onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
         ScrollBar.vertical: ScrollBar {
-            policy: flick.contentHeight > flick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+            policy: flick.contentHeight > flick.height + 24 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff   // 163: кілька пікселів нижнього поля — не привід для смуги
             contentItem: Rectangle { implicitWidth: 4; radius: 2; color: "#40ffffff" }
         }
 
@@ -696,8 +900,13 @@ Item {
                         radius: ap.radius
                         color: ap.glassHi
                         border.width: 1; border.color: ap.edgeHi
-                        // клік по полю розкладки лише скасовує очікування клавіші (не призначає ЛКМ)
-                        MouseArea { anchors.fill: parent; onPressed: { root.cancelWait(); root.focusHome(); } }
+                        // клік по полю розкладки: скасовує очікування клавіші й відкриває список ігор (163: зі «Своєю грою»)
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onPressed: root.cancelWait()
+                            onClicked: layoutMenu.open()
+                        }
                         Row {
                             id: pickRow
                             x: 12

@@ -168,6 +168,10 @@ class AnyPlayInput : public QObject
 		static QVariantList Layouts();
 		static QString Layout();
 		static void SetLayout(const QString &id);
+		// 163: свої ігри клієнта: назва й картинка, клавіші на основі «Іншої гри» (кожна кнопка на клавіші)
+		static QString AddCustomLayout(const QString &name, const QString &image);
+		static bool EditCustomLayout(const QString &id, const QString &name, const QString &image);
+		static bool RemoveCustomLayout(const QString &id);
 		// Екран клавіш
 		static QVariantList ProfilesForEditor();
 		// Поточна розкладка цілком: {layout, start, profiles: ProfilesForEditor()}

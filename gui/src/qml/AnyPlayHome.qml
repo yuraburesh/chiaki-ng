@@ -388,7 +388,14 @@ Rectangle {
                 return all[i];
         return { id: id, name: id };
     }
-    function gameLogo(id) { return "qrc:/anyplay-games/" + (id === "gta6" || id === "gta5" ? id : "other") + ".png"; }   // квадратні логотипи ігор (ресурси екрана клавіш)
+    function gameLogo(id) {   // квадратні логотипи ігор; 163: у своїх ігор клієнта — їхня картинка
+        layoutRev;
+        const all = Chiaki.settings.anyplayLayouts();
+        for (let i = 0; i < all.length; i++)
+            if (all[i].id === id && all[i].logo)
+                return all[i].logo;
+        return "qrc:/anyplay-games/" + (id === "gta6" || id === "gta5" ? id : "other") + ".png";
+    }
     readonly property string psnChipText: !home.cloud.myPsn ? qsTr("спільний")
         : (home.cloud.myPsnStatus === "ready" ? (home.cloud.myPsn.indexOf("PSN-") === 0 ? qsTr("свій") : home.cloud.myPsn) : qsTr("підключається"))
 

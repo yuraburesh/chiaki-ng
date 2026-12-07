@@ -8,6 +8,7 @@
 #include <QLoggingCategory>
 #include <QStandardPaths>
 #include <QFileDialog>
+#include <QUrl>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QProcess>
@@ -2255,6 +2256,38 @@ void QmlSettings::setAnyplayLayout(const QString &id)
         return;
     AnyPlayInput::SetLayout(id);
     emit anyplayControlsChanged();
+}
+
+QString QmlSettings::anyplayAddLayout(const QString &name, const QString &image)
+{
+    const QString id = AnyPlayInput::AddCustomLayout(name, image);
+    if (!id.isEmpty())
+        emit anyplayControlsChanged();
+    return id;
+}
+
+bool QmlSettings::anyplayEditLayout(const QString &id, const QString &name, const QString &image)
+{
+    const bool ok = AnyPlayInput::EditCustomLayout(id, name, image);
+    if (ok)
+        emit anyplayControlsChanged();
+    return ok;
+}
+
+bool QmlSettings::anyplayRemoveLayout(const QString &id)
+{
+    const bool ok = AnyPlayInput::RemoveCustomLayout(id);
+    if (ok)
+        emit anyplayControlsChanged();
+    return ok;
+}
+
+QString QmlSettings::anyplayPickImage()
+{
+    const QString file = QFileDialog::getOpenFileName(QApplication::focusWidget(), tr("Картинка гри"),
+                                                      QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),
+                                                      tr("Картинки (*.png *.jpg *.jpeg *.webp *.bmp *.gif)"));
+    return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
 }
 
 bool QmlSettings::anyplayAutoVehicle() const

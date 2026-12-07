@@ -364,6 +364,13 @@ private:
 		}
 		if(is_live_)
 		{
+			if(t - last_stats_ > 10000)
+			{
+				last_stats_ = t;
+				say(QStringLiteral("кадри: з PS5 %1, у пересилання %2, надіслано %3, пропущено %4, ключових %5, чекаю ключовий %6")
+				        .arg(frames_in_.load()).arg(fwd_.frames_in.load()).arg(fwd_.frames_sent.load())
+				        .arg(fwd_.frames_skipped.load()).arg(fwd_.keyframes.load()).arg(fwd_.waiting_key.load() ? "так" : "ні"));
+			}
 			pollRoom();
 			if(t - last_report_ > 5000)
 			{
@@ -762,7 +769,7 @@ private:
 	ChiakiAudioSink audio_sink_ = {};
 	std::atomic<bool> session_running_{false};
 	bool ps5_connected_ = false, live_started_ = false, is_live_ = false, gathered_sent_ = false;
-	qint64 connected_at_ = 0, last_report_ = 0, last_beat_ = 0, last_viewer_ = 0, last_key_ = 0;
+	qint64 connected_at_ = 0, last_stats_ = 0, last_report_ = 0, last_beat_ = 0, last_viewer_ = 0, last_key_ = 0;
 	std::mutex header_mutex_;
 	anyplaylive::StreamHeader header_;
 	std::atomic<int> header_gen_{0};

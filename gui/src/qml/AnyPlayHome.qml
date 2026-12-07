@@ -670,23 +670,53 @@ Rectangle {
                             visible: home.walletOn && !home.gated
                             onClicked: home.view = "wallet"
                         }
-                        Text {
-                            visible: home.cloud.loggedIn && home.cloud.userName !== ""
-                            Layout.maximumWidth: 180
-                            text: home.cloud.userName
-                            font.family: ap.body; font.pixelSize: 13
-                            color: ap.mute
-                            elide: Text.ElideRight
+                        Rectangle {   // 164: хто зараз увійшов — аватар та ім'я; клік відкриває акаунти (як у Steam)
+                            id: accChip
+                            visible: home.cloud.loggedIn && (home.cloud.userName !== "" || !!home.cloud.profile.name)
+                            readonly property string nm: home.cloud.profile.name || home.cloud.userName
+                            Layout.maximumWidth: 220
+                            implicitWidth: accRow.implicitWidth + 16
+                            implicitHeight: 36
+                            radius: 18
+                            color: accArea.containsMouse || accMenu.opened ? ap.glassHi : "transparent"
+                            border.width: 1; border.color: accArea.containsMouse || accMenu.opened ? ap.edgeHi : "transparent"
+                            Row {
+                                id: accRow
+                                x: 4; anchors.verticalCenter: parent.verticalCenter
+                                spacing: 8
+                                ApAvatar { size: 28; source: home.cloud.profile.avatar || ""; name: accChip.nm }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, 150)
+                                    text: accChip.nm
+                                    font.family: ap.body; font.pixelSize: 13
+                                    color: ap.ink
+                                    elide: Text.ElideRight
+                                }
+                                Text { anchors.verticalCenter: parent.verticalCenter; text: "▾"; color: ap.mute; font.pixelSize: 11 }
+                            }
+                            MouseArea {
+                                id: accArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: accMenu.opened ? accMenu.close() : accMenu.open()
+                            }
+                            AnyPlayAccountMenu {
+                                id: accMenu
+                                cloud: home.cloud
+                                overGame: home.overGame
+                                y: accChip.height + 6
+                                x: accChip.width - width
+                                onOpenProfile: home.view = "profile"
+                                onSwitched: home.view = "home"
+                                onAskLogout: root.showConfirmDialog(qsTr("Вийти з акаунта"), qsTr("Вийти з цього акаунта на цьому комп'ютері?"), () => home.cloud.logout())
+                            }
                         }
                         LinkButton {   // повний екран і назад (F11, на Mac ще Ctrl+Cmd+F)
                             visible: !home.overGame && !!home.appWindow
                             text: home.isFullscreen ? qsTr("Вікно") : qsTr("Весь екран")
                             onClicked: home.setFullscreen(!home.isFullscreen)
-                        }
-                        LinkButton {
-                            visible: home.cloud.loggedIn && !home.overGame   // під час гри з акаунта не виходять
-                            text: qsTr("Вийти")
-                            onClicked: root.showConfirmDialog(qsTr("Вийти з акаунта"), qsTr("Вийти з AnyPlay на цьому комп'ютері?"), () => home.cloud.logout())
                         }
                         LinkButton {
                             text: home.overGame ? qsTr("✕ До меню гри") : "✕"
@@ -852,7 +882,9 @@ Rectangle {
                                 : home.canTakeover
                                 ? qsTr("Гра йде на іншому пристрої: %1. Грати тут? Там гра зупиниться за кілька секунд і продовжиться тут, з того самого місця. Час броні не зміниться.").arg(home.cloud.otherDevice || qsTr("інший пристрій"))
                                 : qsTr("Зараз ти граєш на «%1». Приставка тримає лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться кнопка «Грати».").arg(home.cloud.otherDevice);
-                            default: return qsTr("Вхід через Telegram, без паролів. Приставка відкриється сама в час твоєї оплаченої броні.");
+                            default: return home.cloud.addingAccount
+                        ? qsTr("Увійди ще в один акаунт. Попередній лишиться на цьому комп'ютері, між ними можна перемикатись.")
+                        : qsTr("Найпростіше через Telegram, без паролів. Приставка відкриється сама в час твоєї оплаченої броні.");
                             }
                         }
                     }
@@ -922,6 +954,19 @@ Rectangle {
                         ghost: true
                         text: qsTr("Вхід з телефона: QR-код або код")
                         onClicked: home.cloud.login(false)
+                    }
+                    AnyPlayAuth {   // 164: без Telegram — нік і пароль, пошта, Google, Apple
+                        visible: home.st === "login"
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: Math.min(home.cw, 640)
+                        cloud: home.cloud
+                    }
+                    ApButton {   // 164: «Додати акаунт» передумали — назад у той, що був
+                        visible: home.cloud.addingAccount && (home.st === "login" || home.st === "pairing")
+                        Layout.alignment: Qt.AlignHCenter
+                        ghost: true; small: true
+                        text: qsTr("← Повернутись до свого акаунта")
+                        onClicked: home.cloud.cancelAddAccount()
                     }
                 }
             }
@@ -1471,6 +1516,19 @@ Rectangle {
             }
 
             // ═════════ МІЙ PSN ═════════
+            TabPage {   // 164: профіль і акаунти
+                visible: !home.gated && home.view === "profile"
+                AnyPlayProfile {
+                    width: home.cw
+                    cloud: home.cloud
+                    twoCol: home.twoCol
+                    leftW: home.leftW
+                    rightW: home.rightW
+                    colGap: home.colGap
+                    onToast: (text) => toast.show(text)
+                    onAskLogout: root.showConfirmDialog(qsTr("Вийти з акаунта"), qsTr("Вийти з цього акаунта на цьому комп'ютері?"), () => home.cloud.logout())
+                }
+            }
             TabPage {
                 id: psnPage
                 visible: !home.gated && !home.isAdmin && home.view === "psn"

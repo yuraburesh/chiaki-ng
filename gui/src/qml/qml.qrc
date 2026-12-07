@@ -32,6 +32,10 @@
         <file>AnyPlayLivePanel.qml</file>
         <file>AnyPlayLiveHud.qml</file>
         <file>AnyPlayFriends.qml</file>
+        <file>AnyPlayAuth.qml</file>
+        <file>AnyPlayProfile.qml</file>
+        <file>ApAvatar.qml</file>
+        <file>AnyPlayAccountMenu.qml</file>
         <file>AnyPlayWebPage.qml</file>
         <file>AnyPlayQr.qml</file>
         <file>AnyPlayGuide.qml</file>

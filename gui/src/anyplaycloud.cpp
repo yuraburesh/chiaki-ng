@@ -97,6 +97,38 @@ AnyPlayCloud::AnyPlayCloud(Settings *settings, QmlBackend *backend, QObject *par
 	QSettings s;
 	server_ = s.value("anyplay/server", DEFAULT_SERVER).toString();
 	token_ = s.value("anyplay/device_token").toString();
+	accounts_ = QJsonDocument::fromJson(s.value("anyplay/accounts").toByteArray()).array();
+	// профіль і список акаунтів (у старих версіях списку ще не було: поточний акаунт потрапить у нього тут)
+	QTimer::singleShot(1500, this, [this]() { loadAuthMethods(); loadProfile(); });
+	// 164: вхід через Google чи Apple — сторінка в браузері, а програма раз на 2 с питає, чи вже готово (до 5 хв)
+	oauth_timer.setInterval(2000);
+	connect(&oauth_timer, &QTimer::timeout, this, [this]() {
+		if(oauth_code_.isEmpty() || ++oauth_polls_ > 150)
+		{
+			oauth_timer.stop();
+			oauth_code_.clear();
+			auth_busy_ = false;
+			emit accountsChanged();
+			return;
+		}
+		request("GET", "/api/auth/oauth/poll?code=" + QUrl::toPercentEncoding(oauth_code_), {}, [this](int status, const QJsonObject &o) {
+			if(o.value("token").isString())
+			{
+				oauth_timer.stop();
+				oauth_code_.clear();
+				auth_busy_ = false;
+				adoptToken(o.value("token").toString(), o.value("admin").toBool(), o.value("profile").toObject());
+			}
+			else if(status == 404 || (o.contains("ok") && !o.value("ok").toBool()))
+			{
+				oauth_timer.stop();
+				oauth_code_.clear();
+				auth_busy_ = false;
+				emit accountsChanged();
+				emit authError(o.value("error").toString() == "cancelled" ? tr("Вхід скасовано") : tr("Не вдалося увійти. Спробуй ще раз"));
+			}
+		}, false);
+	});
 
 	poll_timer.setInterval(POLL_MS);
 	connect(&poll_timer, &QTimer::timeout, this, &AnyPlayCloud::refresh);
@@ -205,12 +237,7 @@ AnyPlayCloud::AnyPlayCloud(Settings *settings, QmlBackend *backend, QObject *par
 			if(o.value("token").isString())
 			{
 				pair_timer.stop();
-				token_ = o.value("token").toString();
-				QSettings().setValue("anyplay/device_token", token_);
-				admin_ = o.value("admin").toBool();
-				emit message(tr("Вхід виконано ✓"));
-				refresh();
-				poll_timer.start();
+				adoptToken(o.value("token").toString(), o.value("admin").toBool(), QJsonObject());
 			}
 			else if(reply->error() == QNetworkReply::ContentNotFoundError)
 			{
@@ -354,9 +381,337 @@ void AnyPlayCloud::cancelLogin()
 	setState(loggedIn() ? "wait" : "login");
 }
 
+// ═════════ 164: кілька акаунтів, вхід без Telegram, профіль ═════════
+QVariantList AnyPlayCloud::accounts() const
+{
+	QVariantList out;
+	for(const auto &v : accounts_)
+	{
+		QVariantMap m = v.toObject().toVariantMap();
+		m["current"] = m.value("token").toString() == token_;
+		m.remove("token");   // токен у QML не потрібен
+		out.append(m);
+	}
+	return out;
+}
+
+void AnyPlayCloud::saveAccounts()
+{
+	QSettings().setValue("anyplay/accounts", QJsonDocument(accounts_).toJson(QJsonDocument::Compact));
+	emit accountsChanged();
+}
+
+void AnyPlayCloud::rememberProfile(const QJsonObject &p)
+{
+	if(p.isEmpty() || token_.isEmpty())
+		return;
+	QJsonObject entry{{"id", QString::number(p.value("id").toVariant().toLongLong())}, {"name", p.value("name").toString()},
+	                  {"login", p.value("login").toString().isEmpty() ? p.value("username").toString() : p.value("login").toString()},
+	                  {"avatar", p.value("avatar").toString()}, {"token", token_}};
+	bool found = false;
+	for(int i = 0; i < accounts_.size(); i++)
+	{
+		const QJsonObject a = accounts_.at(i).toObject();
+		if(a.value("token").toString() == token_ || a.value("id").toString() == entry.value("id").toString())
+		{
+			if(!found)
+				accounts_[i] = entry;
+			else
+				accounts_.removeAt(i--);   // той самий акаунт двічі (новий вхід): лишаємо один
+			found = true;
+		}
+	}
+	if(!found)
+		accounts_.append(entry);
+	saveAccounts();
+}
+
+void AnyPlayCloud::adoptToken(const QString &token, bool admin, const QJsonObject &profile, bool quiet)
+{
+	stopPlay(QString());
+	token_ = token;
+	QSettings().setValue("anyplay/device_token", token_);
+	admin_ = admin;
+	adding_account_ = false;
+	prev_token_.clear();
+	user_.clear();
+	wallet_.clear();
+	has_wallet_ = false;
+	emit walletChanged();
+	if(!profile.isEmpty())
+	{
+		profile_ = profile.toVariantMap();
+		emit profileChanged();
+		rememberProfile(profile);
+	}
+	if(profile.isEmpty())
+	{
+		profile_.clear();
+		emit profileChanged();
+	}
+	if(!quiet)
+		emit message(tr("Вхід виконано ✓"));
+	emit accountsChanged();
+	refresh();
+	poll_timer.start();
+	loadProfile();
+}
+
+void AnyPlayCloud::loadAuthMethods()
+{
+	request("GET", "/api/auth/methods", {}, [this](int, const QJsonObject &o) {
+		if(o.value("methods").isObject())
+		{
+			auth_methods_ = o.value("methods").toObject().toVariantMap();
+			emit accountsChanged();
+		}
+	}, false);
+}
+
+void AnyPlayCloud::authPost(const QString &path, QJsonObject body)
+{
+	if(auth_busy_)
+		return;
+	auth_busy_ = true;
+	emit accountsChanged();
+	body["platform"] = QString::fromLatin1(anyplayPlatform());
+	body["build"] = ANYPLAY_BUILD;
+	body["device"] = QSysInfo::machineHostName();
+	request("POST", path, body, [this, path](int, const QJsonObject &o) {
+		auth_busy_ = false;
+		emit accountsChanged();
+		if(o.value("token").isString())
+		{
+			adoptToken(o.value("token").toString(), o.value("admin").toBool(), o.value("profile").toObject());
+			return;
+		}
+		if(path.endsWith("/email/start") && o.value("ok").toBool())
+		{
+			emit emailCodeSent(QString());
+			return;
+		}
+		const QString text = o.value("text").toString();
+		emit authError(!text.isEmpty() ? text : o.isEmpty() ? tr("Немає зв'язку з сервером") : tr("Не вдалося. Спробуй ще раз"));
+	}, false);
+}
+
+void AnyPlayCloud::loginPassword(const QString &login, const QString &password)
+{
+	authPost("/api/auth/login", QJsonObject{{"login", login.trimmed()}, {"password", password}});
+}
+
+void AnyPlayCloud::registerPassword(const QString &login, const QString &password, const QString &name)
+{
+	authPost("/api/auth/register", QJsonObject{{"login", login.trimmed()}, {"password", password}, {"name", name.trimmed()}});
+}
+
+void AnyPlayCloud::emailStart(const QString &email)
+{
+	authPost("/api/auth/email/start", QJsonObject{{"email", email.trimmed()}});
+}
+
+void AnyPlayCloud::emailVerify(const QString &email, const QString &code)
+{
+	authPost("/api/auth/email/verify", QJsonObject{{"email", email.trimmed()}, {"code", code.trimmed()}});
+}
+
+void AnyPlayCloud::oauthStart(const QString &provider)
+{
+	if(auth_busy_)
+		return;
+	auth_busy_ = true;
+	emit accountsChanged();
+	QUrlQuery q;
+	q.addQueryItem("provider", provider);
+	q.addQueryItem("platform", QString::fromLatin1(anyplayPlatform()));
+	q.addQueryItem("build", QString::number(ANYPLAY_BUILD));
+	q.addQueryItem("device", QSysInfo::machineHostName());
+	request("GET", "/api/auth/oauth/start?" + q.toString(QUrl::FullyEncoded), {}, [this](int, const QJsonObject &o) {
+		if(!o.value("url").isString())
+		{
+			auth_busy_ = false;
+			emit accountsChanged();
+			emit authError(o.value("text").toString().isEmpty() ? tr("Цей спосіб входу ще не ввімкнено") : o.value("text").toString());
+			return;
+		}
+		oauth_code_ = o.value("code").toString();
+		oauth_polls_ = 0;
+		QDesktopServices::openUrl(QUrl(o.value("url").toString()));
+		oauth_timer.start();
+	}, false);
+}
+
+void AnyPlayCloud::loadProfile()
+{
+	if(token_.isEmpty())
+		return;
+	const QString tok = token_;
+	request("GET", "/api/app/profile", {}, [this, tok](int, const QJsonObject &o) {
+		if(tok != token_ || !o.value("profile").isObject())
+			return;
+		profile_ = o.value("profile").toObject().toVariantMap();
+		if(o.value("methods").isObject())
+			auth_methods_ = o.value("methods").toObject().toVariantMap();
+		emit profileChanged();
+		rememberProfile(o.value("profile").toObject());
+	});
+}
+
+void AnyPlayCloud::saveProfile(const QVariantMap &values)
+{
+	request("POST", "/api/app/profile", QJsonObject::fromVariantMap(values), [this](int, const QJsonObject &o) {
+		if(o.value("profile").isObject())
+		{
+			profile_ = o.value("profile").toObject().toVariantMap();
+			emit profileChanged();
+			rememberProfile(o.value("profile").toObject());
+			emit message(tr("Профіль збережено ✓"));
+			refresh();
+		}
+		else
+			emit authError(o.value("text").toString().isEmpty() ? tr("Не вдалося зберегти") : o.value("text").toString());
+	});
+}
+
+void AnyPlayCloud::uploadAvatar(const QString &fileUrl)
+{
+	const QString path = fileUrl.startsWith("file:") ? QUrl(fileUrl).toLocalFile() : fileUrl;
+	QFile f(path);
+	if(path.isEmpty() || !f.open(QIODevice::ReadOnly) || f.size() > 4 * 1024 * 1024)
+	{
+		emit authError(tr("Картинка завелика (до 4 МБ) або не відкривається"));
+		return;
+	}
+	const QByteArray data = f.readAll();
+	QNetworkRequest req(QUrl(server_ + "/api/app/profile/avatar"));
+	req.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
+	req.setRawHeader("Authorization", "Bearer " + token_.toUtf8());
+	req.setTransferTimeout(30000);
+	QNetworkReply *reply = nam.post(req, data);
+	connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+		reply->deleteLater();
+		const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
+		if(o.value("profile").isObject())
+		{
+			profile_ = o.value("profile").toObject().toVariantMap();
+			emit profileChanged();
+			rememberProfile(o.value("profile").toObject());
+			emit message(tr("Аватарку оновлено ✓"));
+		}
+		else
+			emit authError(o.value("text").toString().isEmpty() ? tr("Не вдалося завантажити картинку") : o.value("text").toString());
+	});
+}
+
+void AnyPlayCloud::removeAvatar()
+{
+	QNetworkRequest req(QUrl(server_ + "/api/app/profile/avatar"));
+	req.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
+	req.setRawHeader("Authorization", "Bearer " + token_.toUtf8());
+	QNetworkReply *reply = nam.post(req, QByteArray());
+	connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+		reply->deleteLater();
+		const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
+		if(o.value("profile").isObject())
+		{
+			profile_ = o.value("profile").toObject().toVariantMap();
+			emit profileChanged();
+			rememberProfile(o.value("profile").toObject());
+		}
+	});
+}
+
+void AnyPlayCloud::switchAccount(const QString &id)
+{
+	for(const auto &v : accounts_)
+	{
+		const QJsonObject a = v.toObject();
+		if(a.value("id").toString() != id)
+			continue;
+		if(a.value("token").toString() == token_ && !adding_account_)
+			return;
+		adoptToken(a.value("token").toString(), false, QJsonObject(), true);   // admin прийде з першої ж відповіді сервера
+		emit message(tr("Акаунт: %1").arg(a.value("name").toString()));
+		return;
+	}
+}
+
+void AnyPlayCloud::addAccount()
+{
+	// поточний акаунт лишається в списку: після входу в новий між ними можна перемикатись
+	stopPlay(QString());
+	// поточний акаунт ще не в списку (профіль не встиг завантажитись) — додаємо, щоб не загубився
+	bool known = false;
+	for(const auto &v : accounts_)
+		known = known || v.toObject().value("token").toString() == token_;
+	if(!known && !token_.isEmpty())
+	{
+		accounts_.append(QJsonObject{{"id", profile_.value("id").toString().isEmpty() ? QStringLiteral("t%1").arg(accounts_.size()) : profile_.value("id").toString()},
+		                             {"name", profile_.value("name").toString().isEmpty() ? user_ : profile_.value("name").toString()},
+		                             {"login", profile_.value("login").toString()}, {"avatar", profile_.value("avatar").toString()}, {"token", token_}});
+		saveAccounts();
+	}
+	prev_token_ = token_;
+	adding_account_ = true;
+	token_.clear();
+	poll_timer.stop();
+	profile_.clear();
+	emit profileChanged();
+	emit accountsChanged();
+	setState("login");
+	loadAuthMethods();
+}
+
+void AnyPlayCloud::cancelAddAccount()
+{
+	if(!adding_account_)
+		return;
+	cancelLogin();
+	oauth_timer.stop();
+	oauth_code_.clear();
+	adding_account_ = false;
+	for(const auto &v : accounts_)
+		if(v.toObject().value("token").toString() == prev_token_)
+		{
+			switchAccount(v.toObject().value("id").toString());
+			return;
+		}
+	emit accountsChanged();
+}
+
+void AnyPlayCloud::forgetAccount(const QString &id)
+{
+	for(int i = accounts_.size() - 1; i >= 0; i--)
+	{
+		const QJsonObject a = accounts_.at(i).toObject();
+		if(a.value("id").toString() != id)
+			continue;
+		if(a.value("token").toString() == token_)
+		{
+			logout();   // поточний: вихід і перехід на інший
+			return;
+		}
+		accounts_.removeAt(i);
+	}
+	saveAccounts();
+}
+
 void AnyPlayCloud::logout()
 {
 	stopPlay(QString());
+	// 164: цей акаунт зникає зі списку; якщо на пристрої є інші — переходимо на перший з них
+	const QString gone = token_;
+	for(int i = accounts_.size() - 1; i >= 0; i--)
+		if(accounts_.at(i).toObject().value("token").toString() == gone)
+			accounts_.removeAt(i);
+	saveAccounts();
+	profile_.clear();
+	emit profileChanged();
+	if(!accounts_.isEmpty())
+	{
+		switchAccount(accounts_.at(0).toObject().value("id").toString());
+		return;
+	}
 	token_.clear();
 	QSettings().remove("anyplay/device_token");
 	poll_timer.stop();

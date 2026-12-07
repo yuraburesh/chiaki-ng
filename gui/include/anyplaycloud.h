@@ -33,6 +33,12 @@ class AnyPlayCloud : public QObject
 	Q_PROPERTY(QString movedText READ movedText NOTIFY changed)           // гру забрав інший пристрій: «Гра продовжилась на іншому пристрої…» (до наступної гри тут)
 	Q_PROPERTY(bool paymentChecking READ paymentChecking NOTIFY changed)  // гра в кредит: оплату продовження ще перевіряють, endTs — кінець кредиту
 	Q_PROPERTY(bool loggedIn READ loggedIn NOTIFY changed)
+	// 164: кілька акаунтів на одному пристрої (як у Steam), вхід без Telegram, профіль
+	Q_PROPERTY(QVariantList accounts READ accounts NOTIFY accountsChanged)       // [{id, name, login, avatar, current}]
+	Q_PROPERTY(QVariantMap profile READ profile NOTIFY profileChanged)          // {id, name, login, avatar, hideOnline, hideGame, telegram, email, hasPassword…}
+	Q_PROPERTY(QVariantMap authMethods READ authMethods NOTIFY accountsChanged) // які способи входу ввімкнено на сервері
+	Q_PROPERTY(bool authBusy READ authBusy NOTIFY accountsChanged)
+	Q_PROPERTY(bool addingAccount READ addingAccount NOTIFY accountsChanged)    // вхід у ще один акаунт (попередні лишаються)
 	Q_PROPERTY(bool admin READ admin NOTIFY changed)
 	Q_PROPERTY(QString userName READ userName NOTIFY changed)
 	Q_PROPERTY(qint64 endTs READ endTs NOTIFY changed)           // кінець поточної броні (unix, час сервера)
@@ -147,6 +153,21 @@ public:
 	Q_INVOKABLE void openPairLink();
 	Q_INVOKABLE void cancelLogin();
 	Q_INVOKABLE void logout();
+	// 164: акаунти й вхід без Telegram
+	Q_INVOKABLE void loadAuthMethods();
+	Q_INVOKABLE void loginPassword(const QString &login, const QString &password);
+	Q_INVOKABLE void registerPassword(const QString &login, const QString &password, const QString &name);
+	Q_INVOKABLE void emailStart(const QString &email);
+	Q_INVOKABLE void emailVerify(const QString &email, const QString &code);
+	Q_INVOKABLE void oauthStart(const QString &provider);
+	Q_INVOKABLE void loadProfile();
+	Q_INVOKABLE void saveProfile(const QVariantMap &values);
+	Q_INVOKABLE void uploadAvatar(const QString &fileUrl);
+	Q_INVOKABLE void removeAvatar();
+	Q_INVOKABLE void switchAccount(const QString &id);
+	Q_INVOKABLE void addAccount();
+	Q_INVOKABLE void cancelAddAccount();
+	Q_INVOKABLE void forgetAccount(const QString &id);
 	Q_INVOKABLE void refresh();
 	// «Грати тут»: POST /api/app/session {takeover:true}, далі підключення до приставки з повторами раз на 3 с,
 	// поки вона відповідає «вже зайнято» (до takeover.waitUntil від сервера). Підсумок: takeoverChanged / takeoverFailed
@@ -264,6 +285,10 @@ signals:
 	void busyChanged();
 	void linkResult(bool ok, const QString &text);
 	void message(const QString &text);       // коротке сповіщення для інтерфейсу
+	void accountsChanged();
+	void profileChanged();
+	void emailCodeSent(const QString &email);   // лист з кодом пішов: показати поле для коду
+	void authError(const QString &text);        // помилка входу для форми (нік зайнятий, неправильний пароль…)
 	void renderChanged();
 	void renderNotice(const QString &text);  // під час гри: людське пояснення, чому обробку спростили чи повернули
 	void qualityHint();                      // під час гри: кадри просідають не через обробку — запропонувати знизити якість
@@ -283,6 +308,22 @@ private slots:
 	void onPreviewFailed(const QString &reason);             // QmlMainWindow::previewFrameFailed (115)
 
 private:
+	QVariantList accounts() const;
+	QVariantMap profile() const { return profile_; }
+	QVariantMap authMethods() const { return auth_methods_; }
+	bool authBusy() const { return auth_busy_; }
+	bool addingAccount() const { return adding_account_; }
+	void adoptToken(const QString &token, bool admin, const QJsonObject &profile, bool quiet = false);
+	void saveAccounts();
+	void rememberProfile(const QJsonObject &p);
+	void authPost(const QString &path, QJsonObject body);
+	QJsonArray accounts_;            // [{id, name, login, avatar, token}] у QSettings anyplay/accounts
+	QVariantMap profile_, auth_methods_;
+	bool auth_busy_ = false, adding_account_ = false;
+	QString prev_token_;             // під час «Додати акаунт»: до якого повернутись, якщо скасувати
+	QString oauth_code_;
+	int oauth_polls_ = 0;
+	QTimer oauth_timer;
 	void request(const QString &method, const QString &path, const QJsonObject &body,
 	             std::function<void(int, const QJsonObject &)> done, bool auth = true);
 	void applySession(const QJsonObject &o);

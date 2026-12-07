@@ -312,6 +312,22 @@ Rectangle {
         property real since: 0
         property string lastImage: ""
         property real frameSeenAt: 0
+        property string liveCode: ""   // 167: код прихованої трансляції гравця для «Відео наживо»
+        property Item slot: null       // місце в картці приставки, де зараз показувати відео
+    }
+    // 167: одна сторінка «Відео наживо» на всю панель. Картки приставок перестворюються з кожним оновленням,
+    // а сторінка лише переїжджає в нове місце (без перезавантаження й нового підключення) — екран не мерехтить.
+    Item { id: liveParking; visible: false; width: 1; height: 1 }
+    Loader {
+        id: liveHost
+        parent: previewStore.slot || liveParking
+        anchors.fill: parent
+        active: previewStore.liveCode !== "" && previewStore.booking !== 0 && Chiaki.cloud.webEngine === true
+        sourceComponent: AnyPlayWebPage {
+            url: Chiaki.cloud.webAppUrl("watch.html?r=" + encodeURIComponent(previewStore.liveCode) + "&lang=" + (Chiaki.i18n ? Chiaki.i18n.language : "uk"))
+            title: qsTr("Відео наживо")
+            showBack: false
+        }
     }
     property bool menuDemo: false        // «Меню гри: перегляд» (Інструменти): меню паузи як у клієнта, без гри
     // ── адміну: як клієнт грає просто зараз, фішками (пристрій, керування, гра й режим, якість, кадри, швидкість, втрати) ──

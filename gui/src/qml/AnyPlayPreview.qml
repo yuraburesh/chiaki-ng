@@ -35,8 +35,23 @@ ColumnLayout {
         property real since: 0
         property string lastImage: ""
         property real frameSeenAt: 0
+        property string liveCode: ""
+        property Item slot: null
     }
     readonly property QtObject st: store || ownStore
+    // 167: код прихованої трансляції тримаємо в store і міняємо лише на інший непорожній. Раніше відео бралось прямо з
+    // відповіді сервера: кожне оновлення перегляду й кожне перестворення картки (раз на кілька секунд) перезавантажувало
+    // сторінку з відео — у адміна екран мерехтів і підключався наново кожні 2–8 с. Саму сторінку тримає AnyPlayHome (liveHost),
+    // а тут лише місце для неї (liveSlot), куди вона переїжджає без перезавантаження.
+    readonly property bool liveActive: watching && st.liveCode !== "" && cloud.webEngine === true
+    Connections {
+        target: pv.cloud
+        function onPreviewChanged() {
+            if (!pv.watching) return;
+            const c = typeof pv.cloud.previewLive === "string" ? pv.cloud.previewLive : "";
+            if (c !== "" && c !== pv.st.liveCode) pv.st.liveCode = c;
+        }
+    }
     readonly property bool watching: key !== 0 && st.booking === key
     readonly property bool big: watching && st.big
     property int tick: 0
@@ -71,7 +86,7 @@ ColumnLayout {
         st.frameSeenAt = 0;
         load();
     }
-    function stop() { st.booking = 0; st.big = false; cloud.clearPreview(); }
+    function stop() { st.booking = 0; st.big = false; st.liveCode = ""; cloud.clearPreview(); }
     function retry() { cloud.clearPreview(); st.since = Date.now(); st.lastImage = ""; st.frameSeenAt = 0; load(); }
 
     // кадр справді новий (а не той самий, що сервер віддав ще раз): запам'ятати, коли побачили
@@ -126,25 +141,24 @@ ColumnLayout {
     Rectangle {
         visible: pv.watching && !pv.unsupported
         Layout.fillWidth: true
-        Layout.preferredHeight: liveView.active ? width * 9 / 16 + 200 : width * 9 / 16
-        Layout.maximumWidth: pv.big ? 100000 : (liveView.active ? 640 : 420)
+        Layout.preferredHeight: pv.liveActive ? width * 9 / 16 + 200 : width * 9 / 16
+        Layout.maximumWidth: pv.big ? 100000 : (pv.liveActive ? 640 : 420)
         color: "#40000000"
         border.width: 1
         border.color: ap.hair
         // 156: гравець веде приховану трансляцію для адміна — справжнє відео замість знімків
-        Loader {
-            id: liveView
+        Item {   // місце для відео наживо: сторінку сюди переносить AnyPlayHome, не створюючи наново
+            id: liveSlot
             anchors.fill: parent
             anchors.margins: 1
-            active: pv.watching && typeof pv.cloud.previewLive === "string" && pv.cloud.previewLive !== "" && pv.cloud.webEngine === true
-            sourceComponent: AnyPlayWebPage {
-                url: pv.cloud.webAppUrl("watch.html?r=" + encodeURIComponent(pv.cloud.previewLive))
-                title: qsTr("Відео наживо")
-                showBack: false
-            }
+            visible: pv.liveActive
+            function claim() { if (visible && pv.store) pv.st.slot = liveSlot; }
+            onVisibleChanged: claim()
+            Component.onCompleted: claim()
+            Component.onDestruction: if (pv.st.slot === liveSlot) pv.st.slot = null
         }
         Image {
-            visible: !liveView.active
+            visible: !pv.liveActive
             anchors.fill: parent
             anchors.margins: 1
             fillMode: Image.PreserveAspectFit
@@ -154,7 +168,7 @@ ColumnLayout {
             opacity: pv.state_ === "stale" ? 0.55 : 1
         }
         ColumnLayout {   // поки кадру немає: що відбувається і скільки чекати
-            visible: !pv.hasImage && !liveView.active
+            visible: !pv.hasImage && !pv.liveActive
             anchors.centerIn: parent
             width: parent.width - 32
             spacing: 10

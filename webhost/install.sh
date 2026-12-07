@@ -40,9 +40,8 @@ NEW=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=30" | pyt
 OLD=$(cat /opt/anyplay/webhost-version 2>/dev/null || true)
 [ -n "$NEW" ] && [ "$NEW" != "$OLD" ] || exit 0
 # не обриваємо гру: якщо хост зараз у сесії з PS5, чекаємо наступної перевірки
-if journalctl -u anyplay-webhost --since "-2min" -o cat 2>/dev/null | grep -q "в ефірі\|кадри:"; then
-  if ! journalctl -u anyplay-webhost --since "-2min" -o cat 2>/dev/null | grep -q "готовий до нового завдання"; then exit 0; fi
-fi
+LAST=$(journalctl -u anyplay-webhost -n 400 -o cat 2>/dev/null | grep -E "завдання [0-9]+:|готовий до нового завдання" | tail -1 || true)
+case "$LAST" in *"готовий до нового завдання"*|"") ;; *) exit 0 ;; esac
 curl -fsSL "https://raw.githubusercontent.com/$REPO/anyplay/webhost/install.sh" | bash
 UPD
 chmod 755 /opt/anyplay/webhost-update.sh

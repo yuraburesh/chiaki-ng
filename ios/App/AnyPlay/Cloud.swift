@@ -24,6 +24,61 @@ enum Cloud
 		set { UserDefaults.standard.set(newValue, forKey: "device_token") }
 	}
 
+	// ── 164: кілька акаунтів на одному пристрої (як у Steam): [{id, name, login, avatar, token}] ──
+	static var accounts: [[String: String]]
+	{
+		get { UserDefaults.standard.array(forKey: "accounts") as? [[String: String]] ?? [] }
+		set { UserDefaults.standard.set(newValue, forKey: "accounts") }
+	}
+
+	/** Запам'ятати (або оновити) акаунт із цим токеном; той самий id двічі — лишається один */
+	static func rememberAccount(token: String, profile p: [String: Any])
+	{
+		guard !token.isEmpty else { return }
+		let str = { (k: String) -> String in
+			if let v = p[k] as? String { return v }
+			if let v = p[k] as? NSNumber { return v.stringValue }
+			return ""
+		}
+		var entry: [String: String] = ["id": str("id"), "name": str("name"), "login": str("login"), "avatar": str("avatar"), "token": token]
+		var out: [[String: String]] = []
+		var placed = false
+		for a in accounts
+		{
+			let same = a["token"] == token || (!(entry["id"] ?? "").isEmpty && a["id"] == entry["id"])
+			if !same { out.append(a); continue }
+			if placed { continue }
+			if (entry["id"] ?? "").isEmpty { entry["id"] = a["id"] ?? "" }
+			if (entry["name"] ?? "").isEmpty { entry["name"] = a["name"] ?? "" }
+			if (entry["login"] ?? "").isEmpty { entry["login"] = a["login"] ?? "" }
+			if (entry["avatar"] ?? "").isEmpty && p["avatar"] == nil { entry["avatar"] = a["avatar"] ?? "" }
+			out.append(entry)
+			placed = true
+		}
+		if !placed
+		{
+			if (entry["id"] ?? "").isEmpty { entry["id"] = "t\(Int(Date().timeIntervalSince1970 * 1000))" }
+			out.append(entry)
+		}
+		accounts = out
+	}
+
+	static func forgetToken(_ t: String) { accounts = accounts.filter { $0["token"] != t } }
+
+	/** Для сторінки: без токенів, з позначкою поточного */
+	static var accountsPublic: [[String: Any]]
+	{
+		let cur = token
+		return accounts.map { ["id": $0["id"] ?? "", "name": $0["name"] ?? "", "login": $0["login"] ?? "", "avatar": $0["avatar"] ?? "", "current": $0["token"] == cur] }
+	}
+
+	static var currentAccountId: String
+	{
+		let cur = token
+		if cur.isEmpty { return "" }
+		return accounts.first(where: { $0["token"] == cur })?["id"] ?? "t"
+	}
+
 	static var deviceName: String
 	{
 		let d = UIDevice.current

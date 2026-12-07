@@ -107,6 +107,30 @@ h2{font:600 22px/1.15 var(--display);letter-spacing:2px;text-transform:uppercase
 #vGate .hero{align-items:center;max-width:560px;padding:12px 0}
 #vGate .lead{max-width:44ch}
 #vGate .spin{margin:6px auto}
+/* 164: вхід без Telegram, профіль, акаунти */
+.or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12.5px;margin:18px 0 10px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--hair)}
+.ways{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ways .btn{width:auto;min-width:0;flex:0 0 auto;padding:9px 14px;font-size:13px;letter-spacing:1.2px}
+.authf{display:flex;flex-direction:column;gap:6px;max-width:380px;margin:0 auto;width:100%;text-align:left}
+.authf .btn{width:100%;margin-top:10px}
+.authf .err{color:#ff8f8f;font-size:13px;min-height:1em}
+.authf .links{display:flex;gap:16px;justify-content:center;margin-top:6px}
+.av{flex:0 0 auto;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:600 18px var(--display);color:var(--dark);
+  background:linear-gradient(135deg,var(--accA,#ff5ca8),var(--accB,#ff9a3c));overflow:hidden;width:40px;height:40px}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.av.big{width:88px;height:88px;font-size:38px}
+.av.cur{box-shadow:0 0 0 2px var(--cyan)}
+.whob{display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:var(--ink);font:500 13px var(--body);padding:0;cursor:pointer}
+.whob .av{width:28px;height:28px;font-size:13px}
+.pf-head{display:flex;align-items:center;gap:16px;margin:6px 0 14px}
+.pf-head .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.pf-head .btns .btn{width:auto;min-width:0;padding:8px 12px;font-size:12.5px}
+.acc{display:flex;align-items:center;gap:12px;width:100%;padding:9px 4px;border:0;border-bottom:1px solid var(--hair);background:none;color:var(--ink);text-align:left;font:500 15px var(--body)}
+.acc .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc .n small{display:block;color:var(--faint);font-size:12px}
+.acc .t{color:var(--faint);font-size:12.5px}
+.acc.cur .t{color:var(--cyan)}
 /* 130: «Як керувати» — картки груп, ключі в одній колонці */
 .sw{position:relative;flex:0 0 46px;width:46px;height:26px;border-radius:13px;background:#ffffff26;border:1px solid var(--edge);margin-left:10px;transition:background-color .2s}
 .sw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
@@ -656,7 +680,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
       <button type="button" data-tab="psn" class="noadmin">Мій PSN</button>
       <button type="button" data-tab="help">Керування</button>
     </nav>
-    <div class="who" id="who"><button type="button" class="bal noadmin wonly" data-tab="wallet" aria-label="Баланс"><small>Баланс</small><span class="balv"></span></button><b id="whoName"></b><button type="button" class="lnk" data-act="logout">Вийти</button></div>
+    <div class="who" id="who"><button type="button" class="bal noadmin wonly" data-tab="wallet" aria-label="Баланс"><small>Баланс</small><span class="balv"></span></button><button type="button" class="whob" data-tab="profile" id="whoBtn"><span class="av" id="whoAv"></span><b id="whoName"></b></button></div>
   </header>
   <!-- окреме вікно (одна сторінка): назад і назва -->
   <header class="subhead"><button type="button" id="back" aria-label="Назад">‹</button><h1 id="subTitle">AnyPlay</h1></header>
@@ -671,7 +695,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
     <div id="vHome" class="hidden home">
       <div class="hero" id="hero"></div>
       <div class="side" id="side"></div>
-      <div class="foot2"><span id="ver"></span><span class="me"><span id="meName"></span><button type="button" class="lnk" data-act="logout">Вийти</button></span></div>
+      <div class="foot2"><span id="ver"></span><span class="me"><span id="meName"></span><button type="button" class="lnk" data-tab="profile">Профіль</button></span></div>
     </div>
 
     <!-- бронювання -->
@@ -783,6 +807,13 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
     <div id="vHelp" class="hidden">
       <div class="vhead t-only"><h2 class="vtitle">Як керувати</h2></div>
       <div id="helpBody"></div>
+    </div>
+
+    <!-- 164: профіль і акаунти -->
+    <div id="vProfile" class="hidden grid2">
+      <div><h2 class="vtitle">Мій профіль</h2><div id="pfMain"></div></div>
+      <div><h2 class="vtitle">Що бачать друзі</h2><div id="pfPriv"></div>
+        <h2 class="vtitle mt">Акаунти</h2><p class="hint">Як у Steam: кілька акаунтів на одному пристрої.</p><div id="pfAcc"></div></div>
     </div>
 
     <!-- 125: вібрація (гра, кнопки, курки L2/R2) -->
@@ -923,8 +954,8 @@ const ROUTE = HASH.split(':')[0], ARG = HASH.split(':')[1] || '';
 const MODE = ROUTE === 'menu' ? 'menu' : ['book','mine','extend','psn','help','quality','wallet','feel'].includes(ROUTE) ? 'single' : 'home';
 document.documentElement.classList.add('m-' + MODE); document.body.classList.add('m-' + MODE);
 
-const VIEWS = {gate: 'vGate', home: 'vHome', book: 'vBook', wallet: 'vWallet', extend: 'vExtend', psn: 'vPsn', help: 'vHelp', quality: 'vQuality', friends: 'vFriends', feel: 'vFeel', admpsn: 'vAdmPsn', admshared: 'vAdmShared'};
-const TITLES = {admpsn: 'Свої PSN клієнтів', admshared: 'Спільний PSN', book: 'Бронювання', wallet: 'Баланс', extend: 'Продовжити бронювання', psn: 'Мій акаунт PSN', help: 'Як керувати', quality: 'Зображення', friends: 'Друзі', feel: 'Стіки й вібрація'};
+const VIEWS = {gate: 'vGate', home: 'vHome', book: 'vBook', wallet: 'vWallet', extend: 'vExtend', psn: 'vPsn', help: 'vHelp', quality: 'vQuality', friends: 'vFriends', feel: 'vFeel', profile: 'vProfile', admpsn: 'vAdmPsn', admshared: 'vAdmShared'};
+const TITLES = {admpsn: 'Свої PSN клієнтів', admshared: 'Спільний PSN', book: 'Бронювання', wallet: 'Баланс', extend: 'Продовжити бронювання', psn: 'Мій акаунт PSN', help: 'Як керувати', quality: 'Зображення', friends: 'Друзі', feel: 'Стіки й вібрація', profile: 'Профіль'};
 let view = null, viewTok = 0, method = null, busy = false;
 
 function hideViews(){ Object.values(VIEWS).forEach(id => $(id).classList.add('hidden')); }
@@ -961,6 +992,7 @@ function go(v){
   else if(v === 'quality'){ loadQuality(); }
   else if(v === 'friends'){ fConfirm = ''; fOpen = 0; renderFriends(); show('friends'); fLoad(true); }
   else if(v === 'feel'){ renderFeel(); show('feel'); }
+  else if(v === 'profile'){ renderProfile(); show('profile'); loadProfile(); }
   else if(v === 'admpsn' || v === 'admshared'){ admLoad(); }
 }
 function markNav(){
@@ -987,7 +1019,10 @@ function homeChanged(){
   wChanged();
   const gated = !H.loggedIn || H.state === 'login' || H.state === 'pairing';
   $('top').classList.toggle('gated', gated);
-  $('whoName').textContent = H.user || ''; $('meName').textContent = H.user || '';
+  if(H.accountId !== pfAcc){ pfAcc = H.accountId; PF = null; }   // інший акаунт — інший профіль
+  const meNm = (PF && PF.name) || H.user || '';
+  $('whoName').textContent = meNm; $('meName').textContent = meNm; $('whoAv').innerHTML = avInner(PF && PF.avatar, meNm);
+  if(H.loggedIn && !PF && !pfLoading) loadProfile();
   // 118: нова версія — і в рядку внизу (горизонтально праворуч немає місця на окремий рядок «Оновлення»)
   const upd = H.update && H.update.build && H.state !== 'update' ? H.update : null;
   $('ver').innerHTML = 'AnyPlay для ' + ({ios: 'iPhone', ipad: 'iPad'}[H.platform] || 'Android') + ', збірка ' + esc(H.build || '')
@@ -1009,10 +1044,166 @@ function renderGate(){
         + '<p class="big paircode">' + esc(code) + '</p>' : '') + '<div class="spin"></div>'
       + '<div class="actions">' + (code ? '<button type="button" class="btn" data-act="openTg">Відкрити Telegram</button>' : '')
       + '<button type="button" class="btn ghost" data-act="cancelLogin">Скасувати</button></div>'
-    : '<span class="eyebrow">Ласкаво просимо</span><p class="big">Грай у PS5 ' + (H.platform === 'ipad' ? 'на своєму iPad' : 'зі свого телефона') + '</p><p class="lead">Увійди через Telegram: той самий акаунт, що й у боті.</p>'
+    : '<span class="eyebrow">' + (H.adding ? 'Ще один акаунт' : 'Ласкаво просимо') + '</span><p class="big">Грай у PS5 ' + (H.platform === 'ipad' ? 'на своєму iPad' : 'зі свого телефона') + '</p><p class="lead">' + (H.adding ? 'Попередній акаунт лишиться тут, між ними можна перемикатись.' : 'Найпростіше через Telegram: той самий акаунт, що й у боті.') + '</p>'
       + '<div class="actions"><button type="button" class="btn" data-act="login">Увійти через Telegram</button>'
-      + '<button type="button" class="btn ghost" data-act="loginCode">Telegram на іншому пристрої</button></div>')
+      + '<button type="button" class="btn ghost" data-act="loginCode">Telegram на іншому пристрої</button></div>' + authBox()
+      + (H.adding ? '<div class="actions"><button type="button" class="btn ghost" data-act="cancelAdd">← Повернутись до свого акаунта</button></div>' : ''))
     + '<p class="small" style="margin-top:14px">AnyPlay для ' + ({ios: 'iPhone', ipad: 'iPad'}[H.platform] || 'Android') + ', збірка ' + esc(H.build || '') + '</p>';
+  authWire();
+}
+
+// ── 164: вхід без Telegram (нік і пароль, код на пошту, Google, Apple), профіль, кілька акаунтів ──
+let AM = null, amLoading = false, authMode = '', authErr = '', authBusy = false, authEmail = '', oauthTimer = 0;
+let PF = null, pfLoading = false, pfAcc;
+function avInner(url, name){ return url ? '<img src="' + esc(url) + '" alt="">' : esc((name || '?').charAt(0).toUpperCase()); }
+function authBox(){
+  if(!AM && !amLoading){ amLoading = true; api('GET', '/api/auth/methods').then(r => { amLoading = false; AM = (r.json && r.json.methods) || {password: true}; if(view === 'gate') renderGate(); }); }
+  const m = AM || {password: true};
+  if(!authMode) return '<div class="or">або</div><div class="ways">'
+    + '<button type="button" class="btn ghost" data-am="password">Нік і пароль</button>'
+    + (m.email ? '<button type="button" class="btn ghost" data-am="email">Код на пошту</button>' : '')
+    + (m.google ? '<button type="button" class="btn ghost" data-oauth="google">Google</button>' : '')
+    + (m.apple ? '<button type="button" class="btn ghost" data-oauth="apple">Apple</button>' : '') + '</div>'
+    + (oauthTimer ? '<p class="small" style="margin-top:10px">Заверши вхід у браузері й повернись сюди</p>' : '');
+  const f = (id, ph, type, extra) => '<input class="field" id="' + id + '" type="' + (type || 'text') + '" placeholder="' + ph + '" autocapitalize="none" autocorrect="off" spellcheck="false"' + (extra || '') + '>';
+  const title = {password: 'Вхід за ніком і паролем', register: 'Новий акаунт AnyPlay', email: 'Надішлемо код на пошту', code: 'Код надіслано на ' + esc(authEmail)}[authMode];
+  let h = '<div class="or">' + title + '</div><form class="authf" id="authF" novalidate>';
+  if(authMode === 'register') h += f('aName', 'Ім\'я (бачитимуть друзі)', 'text', ' maxlength="40" autocapitalize="words"');
+  if(authMode === 'password' || authMode === 'register') h += f('aLogin', authMode === 'register' ? 'Нік латиницею, наприклад yura_play' : 'Нік', 'text', ' maxlength="24" autocomplete="username"')
+    + f('aPw', 'Пароль', 'password', authMode === 'register' ? ' autocomplete="new-password"' : ' autocomplete="current-password"');
+  if(authMode === 'register') h += f('aPw2', 'Пароль ще раз', 'password', ' autocomplete="new-password"');
+  if(authMode === 'email') h += f('aEmail', 'Твоя пошта', 'email', ' autocomplete="email" inputmode="email"');
+  if(authMode === 'code') h += f('aCode', 'Код з листа', 'text', ' inputmode="numeric" autocomplete="one-time-code" maxlength="8"');
+  h += '<div class="err" id="aErr">' + esc(authErr) + '</div><button type="submit" class="btn"' + (authBusy ? ' disabled' : '') + '>'
+    + (authBusy ? 'Зачекай…' : authMode === 'register' ? 'Створити акаунт' : authMode === 'email' ? 'Надіслати код' : 'Увійти') + '</button><div class="links">'
+    + (authMode === 'password' ? '<button type="button" class="lnk" data-am="register">Створити акаунт</button>' : '')
+    + (authMode === 'register' ? '<button type="button" class="lnk" data-am="password">Вже є акаунт</button>' : '')
+    + (authMode === 'code' ? '<button type="button" class="lnk" id="aResend">Надіслати ще раз</button>' : '')
+    + '<button type="button" class="lnk" data-am="">Інший спосіб</button></div></form>';
+  return h;
+}
+function authWire(){
+  const g = $('gate'); if(!g) return;
+  g.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { haptic(); const keep = {}; ['aLogin'].forEach(k => { if($(k)) keep[k] = $(k).value; });
+    authMode = b.dataset.am; authErr = ''; renderGate(); Object.keys(keep).forEach(k => { if($(k)) $(k).value = keep[k]; }); const first = g.querySelector('input.field'); if(first) first.focus(); });
+  g.querySelectorAll('[data-oauth]').forEach(b => b.onclick = () => { haptic(); oauthStart(b.dataset.oauth); });
+  if($('aResend')) $('aResend').onclick = () => authCall('/api/auth/email/start', {email: authEmail}, true);
+  if($('authF')) $('authF').onsubmit = e => { e.preventDefault(); authSubmit(); };
+}
+function authFail(t){ authErr = t; authBusy = false; authRedraw(); }
+function authRedraw(){ if(view === 'gate'){ const keep = {}; ['aName','aLogin','aPw','aPw2','aEmail','aCode'].forEach(k => { if($(k)) keep[k] = $(k).value; }); renderGate(); Object.keys(keep).forEach(k => { if($(k)) $(k).value = keep[k]; }); } }
+function authSubmit(){
+  const v = id => ($(id) ? $(id).value : '').trim();
+  if(authMode === 'password'){ if(v('aLogin').length < 3 || !$('aPw').value) return authFail('Впиши нік і пароль'); authCall('/api/auth/login', {login: v('aLogin'), password: $('aPw').value}); }
+  else if(authMode === 'register'){
+    if(!/^[a-zA-Z0-9_.]{3,24}$/.test(v('aLogin'))) return authFail('Нік: від 3 до 24 символів, латинські літери, цифри, «_» і «.»');
+    if($('aPw').value.length < 6) return authFail('Пароль: щонайменше 6 символів');
+    if($('aPw').value !== $('aPw2').value) return authFail('Паролі не збігаються');
+    authCall('/api/auth/register', {login: v('aLogin'), password: $('aPw').value, name: v('aName')});
+  }
+  else if(authMode === 'email'){ if(v('aEmail').indexOf('@') < 1) return authFail('Перевір адресу пошти'); authEmail = v('aEmail'); authCall('/api/auth/email/start', {email: authEmail}, true); }
+  else if(authMode === 'code'){ if(v('aCode').length < 4) return authFail('Впиши код з листа'); authCall('/api/auth/email/verify', {email: authEmail, code: v('aCode')}); }
+}
+function authDevice(){ return {platform: H.platform || 'android', build: H.build || 0, device: H.platform === 'ios' ? 'iPhone' : H.platform === 'ipad' ? 'iPad' : 'Android'}; }
+function authCall(path, body, mail){
+  authBusy = true; authErr = ''; authRedraw();
+  api('POST', path, Object.assign(body, authDevice())).then(r => {
+    authBusy = false;
+    const j = r.json || {};
+    if(j.token){ authDone(j); return; }
+    if(mail && j.ok){ authMode = 'code'; authErr = ''; renderGate(); if($('aCode')) $('aCode').focus(); toast('Лист з кодом надіслано'); return; }
+    authFail(j.text || (r.status ? 'Не вдалося. Спробуй ще раз' : 'Немає зв\'язку з сервером'));
+  });
+}
+function authDone(j){
+  authMode = ''; authErr = ''; authBusy = false; clearInterval(oauthTimer); oauthTimer = 0;
+  PF = j.profile || null;
+  act('auth', JSON.stringify({token: j.token, profile: PF ? {id: String(PF.id), name: PF.name, login: PF.login || PF.username || '', avatar: PF.avatar || ''} : {}}));
+}
+function oauthStart(provider){
+  const q = new URLSearchParams(Object.assign({provider}, authDevice()));
+  api('GET', '/api/auth/oauth/start?' + q).then(r => {
+    const j = r.json || {};
+    if(!j.url){ toast(j.text || 'Цей спосіб входу ще не ввімкнено'); return; }
+    openUrl(j.url);
+    let n = 0; clearInterval(oauthTimer);
+    oauthTimer = setInterval(() => {
+      if(++n > 150){ clearInterval(oauthTimer); oauthTimer = 0; if(view === 'gate') renderGate(); return; }
+      api('GET', '/api/auth/oauth/poll?code=' + encodeURIComponent(j.code)).then(p => {
+        const pj = p.json || {};
+        if(pj.token) authDone(pj);
+        else if(p.status === 404 || pj.ok === false){ clearInterval(oauthTimer); oauthTimer = 0; toast(pj.error === 'cancelled' ? 'Вхід скасовано' : 'Не вдалося увійти. Спробуй ще раз'); if(view === 'gate') renderGate(); }
+      });
+    }, 2000);
+    if(view === 'gate') renderGate();
+  });
+}
+function loadProfile(){
+  if(!H.loggedIn) return;
+  pfLoading = true;
+  api('GET', '/api/app/profile').then(r => {
+    pfLoading = false;
+    if(r.json && r.json.profile){ setPF(r.json.profile); if(r.json.methods) AM = r.json.methods; }
+  });
+}
+function setPF(p){
+  PF = p;
+  act('profile', JSON.stringify({id: String(p.id), name: p.name, login: p.login || p.username || '', avatar: p.avatar || ''}));
+  const nm = p.name || H.user || ''; $('whoName').textContent = nm; $('meName').textContent = nm; $('whoAv').innerHTML = avInner(p.avatar, nm);
+  if(view === 'profile') renderProfile();
+}
+function saveProfile(v, okText){
+  return api('POST', '/api/app/profile', v).then(r => {
+    if(r.json && r.json.profile){ setPF(r.json.profile); toast(okText || 'Профіль збережено ✓'); return true; }
+    toast((r.json && r.json.text) || 'Не вдалося зберегти'); return false;
+  });
+}
+function renderProfile(){
+  const p = PF || {name: H.user || ''}, accs = H.accounts || [];
+  $('pfMain').innerHTML = '<div class="pf-head"><span class="av big">' + avInner(p.avatar, p.name) + '</span><div><b>' + esc(p.name || '') + '</b>'
+    + '<p class="small">' + (p.login ? '@' + esc(p.login) : p.username ? '@' + esc(p.username) : 'Нік ще не вибрано') + '</p>'
+    + '<div class="btns"><label class="btn">' + (p.avatar ? 'Змінити фото' : 'Додати фото') + '<input type="file" accept="image/*" id="pfFile" hidden></label>'
+    + (p.avatar ? '<button type="button" class="btn ghost" id="pfDelAv">Прибрати</button>' : '') + '</div></div></div>'
+    + '<form class="authf" id="pfForm" novalidate style="margin:0;max-width:460px">'
+    + '<p class="cap">Ім\'я</p><input class="field" id="pfName" maxlength="40" value="' + esc(p.name || '') + '">'
+    + '<p class="cap mt">Нік</p><input class="field" id="pfLogin" maxlength="24" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Латиницею, за ним тебе знайдуть друзі" value="' + esc(p.login || '') + '">'
+    + '<p class="small">З ніком і паролем можна входити без Telegram, на будь-якому пристрої.</p>'
+    + '<p class="cap mt">' + (p.hasPassword ? 'Новий пароль' : 'Пароль для входу без Telegram') + '</p><input class="field" id="pfPw" type="password" autocomplete="new-password" placeholder="' + (p.hasPassword ? 'Залиш порожнім, щоб не міняти' : 'Щонайменше 6 символів') + '">'
+    + '<button type="submit" class="btn">Зберегти</button></form>';
+  const sw = (key, on, title, sub) => '<div class="row"><div>' + title + '<span class="s">' + sub + '</span></div><button type="button" class="sw' + (on ? ' on' : '') + '" data-pf="' + key + '" role="switch" aria-checked="' + on + '" aria-label="' + title + '"><i></i></button></div>';
+  $('pfPriv').innerHTML = sw('hideOnline', !p.hideOnline, 'Показувати, що я онлайн', 'Вимкнено: друзі бачать тебе не в мережі')
+    + sw('hideGame', !p.hideGame, 'Показувати, що я граю', 'Вимкнено: не видно, що ти зараз у грі');
+  $('pfAcc').innerHTML = accs.map(a => '<button type="button" class="acc' + (a.current ? ' cur' : '') + '" data-acc="' + esc(a.id) + '"><span class="av' + (a.current ? ' cur' : '') + '">' + avInner(a.avatar, a.name) + '</span>'
+      + '<span class="n">' + esc(a.name || '?') + (a.login ? '<small>@' + esc(a.login) + '</small>' : '') + '</span><span class="t">' + (a.current ? 'зараз' : 'Перейти') + '</span></button>').join('')
+    + '<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="addAccount">+ Додати акаунт</button><button type="button" class="btn ghost" id="pfOut">Вийти з цього акаунта</button></div>';
+  $('pfForm').onsubmit = e => {
+    e.preventDefault();
+    const v = {}, nm = $('pfName').value.trim(), lg = $('pfLogin').value.trim(), pw = $('pfPw').value;
+    if(nm !== (p.name || '')) v.name = nm;
+    if(lg.toLowerCase() !== (p.login || '')) v.login = lg;
+    if(pw){ if(pw.length < 6){ toast('Пароль: щонайменше 6 символів'); return; } v.password = pw; }
+    if(!Object.keys(v).length){ toast('Нічого не змінено'); return; }
+    saveProfile(v);
+  };
+  $('pfPriv').querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { haptic(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); saveProfile({[b.dataset.pf]: !on}, 'Збережено ✓'); });
+  $('pfAcc').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const a = accs.find(x => x.id === b.dataset.acc); if(a && !a.current){ haptic(); PF = null; act('switchAccount', a.id); go('home'); } });
+  $('pfOut').onclick = () => { haptic(); act('logout'); };
+  if($('pfDelAv')) $('pfDelAv').onclick = () => avatarUpload('');
+  $('pfFile').onchange = e => { const f = e.target.files && e.target.files[0]; if(!f) return; if(f.size > 12e6){ toast('Картинка завелика'); return; }
+    // зменшуємо на телефоні до 512 px і шлемо як JPEG (сервер обріже до кола 256 px)
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => { const k = Math.min(1, 512 / Math.min(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); avatarUpload(c.toDataURL('image/jpeg', 0.88).split(',')[1]); };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('Це не схоже на картинку'); };
+    img.src = url; };
+}
+function avatarUpload(b64){
+  toast(b64 ? 'Завантажую фото…' : 'Прибираю фото…');
+  api('POST', '/api/app/profile/avatar', {image: b64}).then(r => {
+    if(r.json && r.json.profile){ setPF(r.json.profile); toast(b64 ? 'Фото оновлено ✓' : 'Фото прибрано'); }
+    else toast((r.json && r.json.text) || 'Не вдалося завантажити фото');
+  });
 }
 let heroKey = '';
 function renderHome(force){

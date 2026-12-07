@@ -149,6 +149,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 	}
 
 	private val loggedIn get() = AnyPlayCloud.token(this).isNotEmpty()
+	private var addingFrom = ""   // 164: «Додати акаунт» — до якого повернутись, якщо передумав
 
 	override fun onResume()
 	{
@@ -192,6 +193,41 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			"loginCode" -> if(state == "login") login(false)
 			"openTg" -> if(state == "pairing" && pairLink.isNotEmpty()) openLink(pairLink)
 			"cancelLogin" -> cancelLogin()
+			// 164: вхід без Telegram (сторінка вже отримала токен від сервера), профіль і кілька акаунтів
+			"auth" -> {
+				val o = try { JSONObject(arg) } catch(e: Exception) { JSONObject() }
+				val token = o.optString("token")
+				if(token.isNotEmpty())
+				{
+					adoptToken(token)
+					o.optJSONObject("profile")?.let { if(it.length() > 0) AnyPlayCloud.rememberAccount(this, token, it) }
+					toast("Вхід виконано ✓")
+				}
+			}
+			"profile" -> if(loggedIn) { try { AnyPlayCloud.rememberAccount(this, AnyPlayCloud.token(this), JSONObject(arg)) } catch(e: Exception) {}; render() }
+			"switchAccount" -> {
+				val list = AnyPlayCloud.accounts(this)
+				for(i in 0 until list.length())
+				{
+					val a = list.optJSONObject(i) ?: continue
+					if(a.optString("id") == arg && a.optString("token").isNotEmpty())
+					{
+						adoptToken(a.optString("token"))
+						toast("Акаунт: " + a.optString("name"))
+						break
+					}
+				}
+			}
+			"addAccount" -> if(loggedIn && !busy) {
+				addingFrom = AnyPlayCloud.token(this)
+				pairJob?.cancel()
+				AnyPlayCloud.setToken(this, "")
+				session = JSONObject()
+				adminInfo = null
+				state = "login"
+				render()
+			}
+			"cancelAdd" -> if(addingFrom.isNotEmpty()) { pairJob?.cancel(); adoptToken(addingFrom) }
 			"play" -> if(isAdmin && adminInfo != null) adminPlay() else play()
 			// «Грати тут»: забрати гру з іншого пристрою клієнта (той сам зупинить стрім)
 			"takeover" -> if(!isAdmin) play(true)
@@ -204,7 +240,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			}
 			"bot" -> openBot()
 			"logout" -> AnyPlayStyle.show(MaterialAlertDialogBuilder(this)
-				.setMessage("Вийти з AnyPlay на цьому телефоні?")
+				.setMessage("Вийти з цього акаунта на цьому телефоні?")
 				.setPositiveButton("Вийти") { _, _ -> logout() }
 				.setNegativeButton("Скасувати", null))
 			// 129: CRM у самій програмі (та сама сторінка, що в боті й на комп'ютері)
@@ -298,9 +334,32 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		render()
 	}
 
+	/** 164: увійти з цим токеном (новий вхід або інший акаунт зі списку) */
+	private fun adoptToken(token: String)
+	{
+		pairJob?.cancel()
+		addingFrom = ""
+		AnyPlayCloud.setToken(this, token)
+		AnyPlayCloud.rememberAccount(this, token, JSONObject())
+		session = JSONObject()
+		adminInfo = null
+		state = "wait"
+		render()
+		lifecycleScope.launch { refresh() }
+	}
+
 	private fun logout()
 	{
 		pairJob?.cancel()
+		// 164: акаунт зникає зі списку; якщо на телефоні є інші — переходимо на перший
+		AnyPlayCloud.forgetToken(this, AnyPlayCloud.token(this))
+		val rest = AnyPlayCloud.accounts(this)
+		if(rest.length() > 0 && rest.optJSONObject(0)?.optString("token")?.isNotEmpty() == true)
+		{
+			adoptToken(rest.getJSONObject(0).getString("token"))
+			return
+		}
+		addingFrom = ""
 		AnyPlayCloud.setToken(this, "")
 		session = JSONObject()
 		adminInfo = null
@@ -345,11 +404,8 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 				val token = r.json.optString("token")
 				if(token.isNotEmpty())
 				{
-					AnyPlayCloud.setToken(this@AnyPlayActivity, token)
-					state = "wait"
-					render()
+					adoptToken(token)
 					toast("Вхід виконано ✓")
-					refresh()
 					return@launch
 				}
 				if(r.status == 404)
@@ -367,6 +423,15 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 				toast("Час на вхід вийшов. Натисни «Увійти через Telegram» ще раз.")
 			}
 		}
+	}
+
+	private fun currentAccountId(): String
+	{
+		val cur = AnyPlayCloud.token(this)
+		val list = AnyPlayCloud.accounts(this)
+		for(i in 0 until list.length())
+			list.optJSONObject(i)?.let { if(it.optString("token") == cur) return it.optString("id") }
+		return if(cur.isEmpty()) "" else "t"
 	}
 
 	private fun cancelLogin()
@@ -722,6 +787,9 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			.put("quality", AnyPlayQuality.json(this))
 			.put("pairShort", if(state == "pairing") pairShort else "")
 			.put("pairBot", pairBot)
+			.put("accounts", AnyPlayCloud.accountsPublic(this))
+			.put("accountId", currentAccountId())
+			.put("adding", addingFrom.isNotEmpty() && !loggedIn)
 		updater.offerJson()?.let { o.put("update", it) }   // 118: нова версія для рядка на головному екрані
 		// зі стану сервера лише те, що показує сторінка: ключів доступу до PSN тут немає
 		val s = JSONObject()

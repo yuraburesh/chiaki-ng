@@ -11,6 +11,7 @@ import com.metallic.chiaki.lib.ChiakiPsn
 import com.metallic.chiaki.lib.ConnectInfo
 import com.metallic.chiaki.lib.PsnDeviceList
 import com.metallic.chiaki.lib.PsnDiag
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -42,6 +43,71 @@ object AnyPlayCloud
 	fun setToken(context: Context, token: String)
 	{
 		context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TOKEN, token).apply()
+	}
+
+	// ── 164: кілька акаунтів на одному пристрої (як у Steam): [{id, name, login, avatar, token}] ──
+	fun accounts(context: Context): JSONArray =
+		try { JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("accounts", "[]") ?: "[]") } catch(e: Exception) { JSONArray() }
+
+	fun saveAccounts(context: Context, list: JSONArray)
+	{
+		context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("accounts", list.toString()).apply()
+	}
+
+	/** Запам'ятати (або оновити) акаунт із цим токеном; той самий id двічі — лишається один */
+	fun rememberAccount(context: Context, token: String, p: JSONObject)
+	{
+		if(token.isEmpty())
+			return
+		val list = accounts(context)
+		val out = JSONArray()
+		val entry = JSONObject().put("id", p.optString("id")).put("name", p.optString("name")).put("login", p.optString("login"))
+			.put("avatar", p.optString("avatar")).put("token", token)
+		var placed = false
+		for(i in 0 until list.length())
+		{
+			val a = list.optJSONObject(i) ?: continue
+			val same = a.optString("token") == token || (entry.optString("id").isNotEmpty() && a.optString("id") == entry.optString("id"))
+			if(!same)
+				out.put(a)
+			else if(!placed)
+			{
+				if(entry.optString("id").isEmpty()) entry.put("id", a.optString("id"))
+				for(k in arrayOf("name", "login", "avatar"))   // чого не передали — лишаємо як було
+					if(!p.has(k)) entry.put(k, a.optString(k))
+				out.put(entry)
+				placed = true
+			}
+		}
+		if(!placed)
+		{
+			if(entry.optString("id").isEmpty()) entry.put("id", "t" + System.currentTimeMillis())
+			out.put(entry)
+		}
+		saveAccounts(context, out)
+	}
+
+	fun forgetToken(context: Context, token: String)
+	{
+		val list = accounts(context)
+		val out = JSONArray()
+		for(i in 0 until list.length())
+			list.optJSONObject(i)?.let { if(it.optString("token") != token) out.put(it) }
+		saveAccounts(context, out)
+	}
+
+	/** Для сторінки: без токенів, з позначкою поточного */
+	fun accountsPublic(context: Context): JSONArray
+	{
+		val cur = token(context)
+		val list = accounts(context)
+		val out = JSONArray()
+		for(i in 0 until list.length())
+			list.optJSONObject(i)?.let {
+				out.put(JSONObject().put("id", it.optString("id")).put("name", it.optString("name")).put("login", it.optString("login"))
+					.put("avatar", it.optString("avatar")).put("current", it.optString("token") == cur))
+			}
+		return out
 	}
 
 	/** Запит до сервера. Блокує потік — викликати з Dispatchers.IO. status 0 — немає зв'язку. */

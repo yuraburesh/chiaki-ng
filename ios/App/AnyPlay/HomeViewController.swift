@@ -16,6 +16,7 @@ final class HomeViewController: UIViewController, WebHost
 	private var refreshTimer: Timer?
 	private var homeJson = "{}"
 	private var loggedIn: Bool { !Cloud.token.isEmpty }
+	private var addingFrom = ""   // 164: «Додати акаунт» — до якого повернутись, якщо передумав
 	private var isAdmin: Bool { session["admin"] as? Bool ?? false }
 
 	override var prefersStatusBarHidden: Bool { false }
@@ -70,7 +71,8 @@ final class HomeViewController: UIViewController, WebHost
 	{
 		var o: [String: Any] = ["state": state, "loggedIn": loggedIn, "busy": busy, "admin": isAdmin, "skew": skew, "build": Cloud.build, "platform": UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "ios",
 			"user": loggedIn ? (session["user"] as? String ?? "") : "", "quality": Quality.json,
-			"pairShort": state == "pairing" ? pairShort : "", "pairBot": pairBot, "inGame": GameViewController.parked?.isRunning == true]
+			"pairShort": state == "pairing" ? pairShort : "", "pairBot": pairBot, "inGame": GameViewController.parked?.isRunning == true,
+			"accounts": Cloud.accountsPublic, "accountId": Cloud.currentAccountId, "adding": !addingFrom.isEmpty && !loggedIn]
 		var s: [String: Any] = [:]
 		for k in ["next", "booking", "closed", "myPsn", "myPsnReady", "myPsnStatus", "otherDevice", "otherSeen", "canTakeover", "guest", "guestAccess", "guestWait", "guestFreeAt", "guestOther", "handoff", "handoffOffer"]
 		{
@@ -121,6 +123,38 @@ final class HomeViewController: UIViewController, WebHost
 		case "loginCode": if state == "login" { login(openTg: false) }
 		case "openTg": if state == "pairing", let u = URL(string: pairLink) { UIApplication.shared.open(u) }
 		case "cancelLogin": pairTask?.cancel(); state = loggedIn ? "wait" : "login"; render()
+		// 164: вхід без Telegram (сторінка вже отримала токен від сервера), профіль і кілька акаунтів
+		case "auth":
+			let o = (try? JSONSerialization.jsonObject(with: Data(arg.utf8))) as? [String: Any] ?? [:]
+			if let t = o["token"] as? String, !t.isEmpty
+			{
+				adoptToken(t)
+				if let p = o["profile"] as? [String: Any], !p.isEmpty { Cloud.rememberAccount(token: t, profile: p); render() }
+				toast("Вхід виконано ✓")
+			}
+		case "profile":
+			if loggedIn, let p = (try? JSONSerialization.jsonObject(with: Data(arg.utf8))) as? [String: Any]
+			{
+				Cloud.rememberAccount(token: Cloud.token, profile: p)
+				render()
+			}
+		case "switchAccount":
+			if let a = Cloud.accounts.first(where: { $0["id"] == arg }), let t = a["token"], !t.isEmpty
+			{
+				adoptToken(t)
+				toast("Акаунт: \(a["name"] ?? "")")
+			}
+		case "addAccount":
+			if loggedIn && !busy
+			{
+				addingFrom = Cloud.token
+				pairTask?.cancel()
+				Cloud.token = ""
+				session = [:]
+				state = "login"
+				render()
+			}
+		case "cancelAdd": if !addingFrom.isEmpty { adoptToken(addingFrom) }
 		case "play": play(takeover: false)
 		case "takeover": if !isAdmin { play(takeover: true) }
 		case "retry", "refresh": if loggedIn && state != "pairing" { Task { await refresh() } }
@@ -135,7 +169,7 @@ final class HomeViewController: UIViewController, WebHost
 		case "psSettings": GamepadInput.openHomeButtonSettings()
 		case "layout": present(PadSettingsViewController(), animated: true)   // 137: «Джойстик»
 		case "logout":
-			let a = UIAlertController(title: nil, message: "Вийти з AnyPlay на цьому пристрої?", preferredStyle: .alert)
+			let a = UIAlertController(title: nil, message: "Вийти з цього акаунта на цьому пристрої?", preferredStyle: .alert)
 			a.addAction(UIAlertAction(title: "Скасувати", style: .cancel))
 			a.addAction(UIAlertAction(title: "Вийти", style: .destructive) { [weak self] _ in self?.logout() })
 			present(a, animated: true)
@@ -146,9 +180,26 @@ final class HomeViewController: UIViewController, WebHost
 
 	func qualityChanged() { render() }
 
+	/** 164: увійти з цим токеном (новий вхід або інший акаунт зі списку) */
+	private func adoptToken(_ t: String)
+	{
+		pairTask?.cancel()
+		addingFrom = ""
+		Cloud.token = t
+		Cloud.rememberAccount(token: t, profile: [:])
+		session = [:]
+		state = "wait"
+		render()
+		Task { await refresh() }
+	}
+
 	private func logout()
 	{
 		pairTask?.cancel()
+		// 164: акаунт зникає зі списку; якщо на пристрої є інші — переходимо на перший
+		Cloud.forgetToken(Cloud.token)
+		if let next = Cloud.accounts.first?["token"], !next.isEmpty { adoptToken(next); return }
+		addingFrom = ""
 		Cloud.token = ""
 		session = [:]
 		state = "login"
@@ -180,10 +231,8 @@ final class HomeViewController: UIViewController, WebHost
 				let token = r.str("token")
 				if !token.isEmpty
 				{
-					Cloud.token = token
-					state = "wait"; render()
+					adoptToken(token)
 					toast("Вхід виконано ✓")
-					await refresh()
 					return
 				}
 				if r.status == 404

@@ -97,16 +97,16 @@ jobs:
   # потім macos-26 (там бібліотеки ставляться зі збірок для macOS 15, а збірка сама зупиняється,
   # якщо якийсь файл вимагає новішої macOS, тож поганий файл не опублікується).
   # Повтор — лише коли машину не дали (cancelled); справжня помилка збірки (failure) не повторюється.
-  # !cancelled(): якщо весь запуск зупинили вручну чи новішим push, повторів немає.
+  # always(): коли GitHub не дав машину, він позначає весь запуск як скасований, і !cancelled() не пускав повтори (так 164–166 лишились без Mac M).
   macos_retry1:
     needs: macos
-    if: ${{ !cancelled() && needs.macos.result == 'cancelled' }}
+    if: ${{ always() && needs.macos.result == 'cancelled' }}
     uses: ./.github/workflows/build-macos-arm.yml
     with:
       runner: macos-15
   macos_retry2:
     needs: macos_retry1
-    if: ${{ !cancelled() && needs.macos_retry1.result == 'cancelled' }}
+    if: ${{ always() && needs.macos_retry1.result == 'cancelled' }}
     uses: ./.github/workflows/build-macos-arm.yml
     with:
       runner: macos-26

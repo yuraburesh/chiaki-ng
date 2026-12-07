@@ -45,6 +45,8 @@ else()
 	set(ANYPLAY_LIVE_DEFAULT OFF)
 endif()
 option(ANYPLAY_LIVE "AnyPlay: broadcast to friends (libdatachannel, game video and audio forwarded as is)" ${ANYPLAY_LIVE_DEFAULT})
+# AnyPlay 165: гра в браузері — хост на проміжному сервері (без Qt GUI, без декодера: кадри PS5 як є в SFU)
+option(ANYPLAY_WEBHOST "AnyPlay: headless browser-play host (chiaki lib + libdatachannel, Qt Core/Network only)" OFF)
 
 set(CHIAKI_VERSION_MAJOR 1)
 set(CHIAKI_VERSION_MINOR 10)
@@ -294,8 +296,12 @@ else()
 	message(STATUS "Setsu disabled")
 endif()
 
-if(CHIAKI_ENABLE_GUI AND ANYPLAY_LIVE)
+if((CHIAKI_ENABLE_GUI AND ANYPLAY_LIVE) OR ANYPLAY_WEBHOST)
 	include(AnyPlayLibDataChannel)
+endif()
+
+if(ANYPLAY_WEBHOST)
+	add_subdirectory(webhost)
 endif()
 
 if(CHIAKI_ENABLE_GUI)

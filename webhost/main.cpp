@@ -1,0 +1,758 @@
+// AnyPlay 165: гра в браузері чи Telegram — «хост» на проміжному сервері у Варшаві.
+//
+// Сам нічого не показує й не розкодовує. Підключається до PS5 через WireGuard (як програма клієнта, ключами прив'язки,
+// які дає сервер бота), і ті самі стиснені кадри H.264 та пакети Opus пересилає в Cloudflare SFU як «трансляцію»
+// клієнта (той самий шлях, що «Трансляція для друзів» у програмі на комп'ютері). Браузер клієнта відкриває сторінку
+// трансляції (watch.html) у режимі гри: сервер одразу дає йому керування, а ввід (клавіатура, геймпад, кнопки на
+// екрані) приходить сюди каналом «input» і йде в приставку.
+//
+// Завдання бере в сервера бота: POST /api/webplay/host/poll з ключем хоста. Сервер дає тимчасовий токен пристрою
+// клієнта (як у програми), з ним хост питає /api/app/session (ключі PS5) і /api/live/* (кімната й SFU).
+//
+// Запуск: anyplay-webhost --server https://… --key <ключ хоста> [--ps5 192.168.1.50]
+// (ключ і адресу можна дати й змінними ANYPLAY_HOST_KEY, ANYPLAY_SERVER, ANYPLAY_PS5).
+
+#include "anyplaylivemedia.h"
+
+#include <chiaki/session.h>
+#include <chiaki/log.h>
+#include <chiaki/controller.h>
+#include <chiaki/common.h>
+
+#include <QCoreApplication>
+#include <QCommandLineParser>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPointer>
+#include <QTimer>
+#include <QDateTime>
+#include <QtEndian>
+
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <memory>
+#include <mutex>
+
+static const int kBuild = 165;
+static const char *const kTrackVideo = "video";
+static const char *const kTrackGame = "game";
+static const int kInputPacketSize = 28;
+static const uint8_t kInputMagic = 0xA7;
+static const uint8_t kInputVersion = 1;
+static const int kInputStaleMs = 500;
+static const int kKeyMinGapMs = 1500;
+
+static qint64 nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
+
+static void say(const QString &s)
+{
+	fprintf(stderr, "%s %s\n", QDateTime::currentDateTime().toString("HH:mm:ss").toUtf8().constData(), s.toUtf8().constData());
+	fflush(stderr);
+}
+
+static QString compact(const QJsonObject &o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)); }
+
+class Host : public QObject
+{
+public:
+	Host(const QString &server, const QString &key, const QString &ps5) : server_(server), key_(key), ps5_(ps5)
+	{
+		anyplaylive::setLogger([](const std::string &l) { say(QStringLiteral("[media] ") + QString::fromStdString(l)); });
+		chiaki_log_init(&log_, CHIAKI_LOG_ALL & ~(CHIAKI_LOG_VERBOSE | CHIAKI_LOG_DEBUG), [](ChiakiLogLevel, const char *msg, void *) {
+			say(QStringLiteral("[chiaki] ") + QString::fromUtf8(msg));
+		}, nullptr);
+		poll_timer_.setInterval(3000);
+		connect(&poll_timer_, &QTimer::timeout, this, &Host::pollJob);
+		tick_timer_.setInterval(2000);
+		connect(&tick_timer_, &QTimer::timeout, this, &Host::tick);
+		input_timer_.setInterval(250);
+		connect(&input_timer_, &QTimer::timeout, this, &Host::inputWatch);
+		hello_timer_.setInterval(1000);
+		connect(&hello_timer_, &QTimer::timeout, this, &Host::sendHello);
+	}
+
+	void start()
+	{
+		say(QStringLiteral("AnyPlay webhost %1: сервер %2, PS5 %3").arg(kBuild).arg(server_, ps5_.isEmpty() ? QStringLiteral("(з сервера)") : ps5_));
+		poll_timer_.start();
+		pollJob();
+	}
+
+private:
+	// ───────── HTTP ─────────
+	using Done = std::function<void(int status, const QJsonObject &o)>;
+	void http(const QString &path, const QJsonObject &body, Done done, bool get = false, bool bearer = true)
+	{
+		QNetworkRequest req(QUrl(server_ + path));
+		req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+		req.setTransferTimeout(20000);
+		req.setRawHeader("X-AnyPlay-Build", QByteArray::number(kBuild));
+		req.setRawHeader("X-AnyPlay-Platform", "webhost");
+		if(bearer && !device_token_.isEmpty())
+			req.setRawHeader("Authorization", "Bearer " + device_token_.toUtf8());
+		QNetworkReply *r = get ? nam_.get(req) : nam_.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+		connect(r, &QNetworkReply::finished, this, [r, done]() {
+			r->deleteLater();
+			const int st = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+			const QJsonObject o = QJsonDocument::fromJson(r->readAll()).object();
+			if(done)
+				done(st, o);
+		});
+	}
+	void live(const char *path, QJsonObject body, Done done)
+	{
+		if(!member_token_.isEmpty() && !body.contains("token"))
+			body["token"] = member_token_;
+		http(QString::fromLatin1(path), body, [path, done](int st, const QJsonObject &o) {
+			if(st != 200 && strcmp(path, "/api/live/poll") != 0)
+				say(QStringLiteral("%1: %2 %3").arg(QString::fromLatin1(path)).arg(st).arg(compact(o).left(300)));
+			done(st, o);
+		});
+	}
+	void report(const QString &state, const QString &text = QString())
+	{
+		if(job_id_ <= 0)
+			return;
+		QJsonObject b{{"key", key_}, {"jobId", job_id_}, {"state", state}, {"text", text}, {"code", room_code_}};
+		const qint64 job = job_id_;
+		http(QStringLiteral("/api/webplay/host/state"), b, [this, job](int, const QJsonObject &o) {
+			if(job == job_id_ && o.value("stop").toBool() && !stopping_)
+				finish(QStringLiteral("сервер каже зупинитись: ") + o.value("why").toString(), false);
+		}, false, false);
+	}
+
+	// ───────── завдання ─────────
+	void pollJob()
+	{
+		if(job_id_ > 0 || polling_)
+			return;
+		polling_ = true;
+		http(QStringLiteral("/api/webplay/host/poll"), QJsonObject{{"key", key_}, {"build", kBuild}}, [this](int st, const QJsonObject &o) {
+			polling_ = false;
+			if(st == 401 || st == 403)
+			{
+				say(QStringLiteral("сервер не прийняв ключ хоста (%1)").arg(st));
+				return;
+			}
+			const QJsonObject job = o.value("job").toObject();
+			if(job.isEmpty() || job_id_ > 0)
+				return;
+			job_id_ = job.value("id").toVariant().toLongLong();
+			device_token_ = job.value("token").toString();
+			kbps_ = job.value("kbps").toInt(6000);
+			say(QStringLiteral("завдання %1: клієнт %2").arg(job_id_).arg(job.value("name").toString()));
+			report(QStringLiteral("starting"));
+			fetchConsole();
+		}, false, false);
+	}
+
+	void fetchConsole()
+	{
+		QJsonObject b{{"platform", "webhost"}, {"build", kBuild}, {"device", "AnyPlay у браузері"}};
+		http(QStringLiteral("/api/app/session"), b, [this](int st, const QJsonObject &o) {
+			if(stopping_)
+				return;
+			const QJsonObject con = o.value("console").toObject();
+			if(st != 200 || o.value("state").toString() != QLatin1String("play") || con.isEmpty())
+			{
+				finish(QStringLiteral("гра зараз недоступна (%1, %2)").arg(st).arg(o.value("state").toString()), true,
+				       o.value("state").toString() == QLatin1String("other_device")
+				           ? QStringLiteral("Гра вже йде на іншому пристрої. Закрий її там і спробуй ще раз.")
+				           : QStringLiteral("Зараз немає твоєї броні, тож приставка не відкриється."));
+				return;
+			}
+			connectPs5(con);
+		});
+	}
+
+	// ───────── PS5 ─────────
+	void connectPs5(const QJsonObject &con)
+	{
+		const QJsonObject h = con.value("host").toObject();
+		const QByteArray regist = QByteArray::fromBase64(h.value("rp_regist_key").toString().toLatin1());
+		const QByteArray morning = QByteArray::fromBase64(h.value("rp_key").toString().toLatin1());
+		const ChiakiTarget target = static_cast<ChiakiTarget>(h.value("target").toInt());
+		QString addr = ps5_;
+		if(addr.isEmpty())
+			addr = con.value("relay").toString();
+		if(addr.isEmpty() || regist.size() != CHIAKI_SESSION_AUTH_SIZE || morning.size() != 0x10)
+		{
+			finish(QStringLiteral("немає адреси чи ключів PS5"), true, QStringLiteral("Приставка ще не готова до гри в браузері. Напиши нам у підтримку."));
+			return;
+		}
+		host_bytes_ = addr.toUtf8();
+		ChiakiConnectInfo ci = {};
+		ci.ps5 = chiaki_target_is_ps5(target);
+		ci.host = host_bytes_.constData();
+		memcpy(ci.regist_key, regist.constData(), CHIAKI_SESSION_AUTH_SIZE);
+		memcpy(ci.morning, morning.constData(), 0x10);
+		chiaki_connect_video_profile_preset(&ci.video_profile, CHIAKI_VIDEO_RESOLUTION_PRESET_720p, CHIAKI_VIDEO_FPS_PRESET_60);
+		ci.video_profile.bitrate = static_cast<unsigned>(qBound(2000, kbps_, 15000));
+		ci.video_profile.codec = CHIAKI_CODEC_H264;   // браузери: H.264 є всюди, H.265 — ні
+		ci.video_profile_auto_downgrade = true;
+		ci.enable_keyboard = false;
+		ci.enable_dualsense = false;
+		ci.packet_loss_max = 0.05;
+		ci.enable_idr_on_fec_failure = true;
+		session_ = std::make_unique<ChiakiSession>();
+		ChiakiErrorCode err = chiaki_session_init(session_.get(), &ci, &log_);
+		if(err != CHIAKI_ERR_SUCCESS)
+		{
+			session_.reset();
+			finish(QStringLiteral("chiaki_session_init: %1").arg(chiaki_error_string(err)), true, QStringLiteral("Не вдалося підключитись до приставки."));
+			return;
+		}
+		chiaki_session_set_event_cb(session_.get(), &Host::onEvent, this);
+		chiaki_session_set_video_sample_cb(session_.get(), &Host::onVideo, this);
+		audio_sink_ = {};
+		audio_sink_.user = this;
+		audio_sink_.header_cb = &Host::onAudioHeader;
+		audio_sink_.frame_cb = &Host::onAudioFrame;
+		chiaki_session_set_audio_sink(session_.get(), &audio_sink_);
+		err = chiaki_session_start(session_.get());
+		if(err != CHIAKI_ERR_SUCCESS)
+		{
+			chiaki_session_fini(session_.get());
+			session_.reset();
+			finish(QStringLiteral("chiaki_session_start: %1").arg(chiaki_error_string(err)), true, QStringLiteral("Не вдалося підключитись до приставки."));
+			return;
+		}
+		session_running_ = true;
+		connected_at_ = nowMs();
+		say(QStringLiteral("підключаюсь до PS5 %1 (%2 кбіт/с)").arg(addr).arg(ci.video_profile.bitrate));
+		tick_timer_.start();
+	}
+
+	static void onEvent(ChiakiEvent *e, void *user)
+	{
+		Host *me = static_cast<Host *>(user);
+		const int type = e->type;
+		QString why;
+		bool error = false;
+		if(type == CHIAKI_EVENT_QUIT)
+		{
+			why = QString::fromUtf8(chiaki_quit_reason_string(e->quit.reason));
+			if(e->quit.reason_str)
+				why += QStringLiteral(": ") + QString::fromUtf8(e->quit.reason_str);
+			error = chiaki_quit_reason_is_error(e->quit.reason);
+		}
+		QMetaObject::invokeMethod(me, [me, type, why, error]() {
+			if(type == CHIAKI_EVENT_CONNECTED)
+			{
+				say(QStringLiteral("PS5 підключено"));
+				me->ps5_connected_ = true;
+			}
+			else if(type == CHIAKI_EVENT_QUIT)
+			{
+				me->session_running_ = false;
+				if(!me->stopping_)
+					me->finish(QStringLiteral("PS5 закрила з'єднання (%1)").arg(why), error,
+					           error ? QStringLiteral("Зв'язок з приставкою обірвався. Спробуй ще раз.") : QString());
+			}
+			else if(type == CHIAKI_EVENT_LOGIN_PIN_REQUEST)
+				me->finish(QStringLiteral("PS5 просить PIN"), true, QStringLiteral("Приставка просить PIN входу. Напиши нам у підтримку."));
+		}, Qt::QueuedConnection);
+	}
+
+	static bool onVideo(uint8_t *buf, size_t size, int32_t, bool, void *user)
+	{
+		Host *me = static_cast<Host *>(user);
+		if(!buf || size < 5)
+			return true;
+		me->frames_in_.fetch_add(1, std::memory_order_relaxed);
+		const size_t at = buf[2] == 1 ? 3 : (buf[2] == 0 && buf[3] == 1 ? 4 : 0);
+		if(at && at + 1 < size && anyplaylive::headerCodec(buf + at, size - at) != anyplaylive::Codec::Unknown)
+		{
+			anyplaylive::StreamHeader h;
+			if(anyplaylive::parseHeaderSample(buf, size, &h))
+			{
+				{
+					std::lock_guard<std::mutex> lock(me->header_mutex_);
+					me->header_ = std::move(h);
+				}
+				me->header_gen_.fetch_add(1);
+			}
+		}
+		if(me->fwd_on_.load(std::memory_order_acquire))
+			me->fwd_.pushVideo(buf, size, anyplaylive::nowUs());
+		return true;
+	}
+	static void onAudioHeader(ChiakiAudioHeader *h, void *user)
+	{
+		Host *me = static_cast<Host *>(user);
+		if(h->frame_size && h->rate)
+			me->audio_frame_.store(static_cast<unsigned>(static_cast<uint64_t>(h->frame_size) * 48000 / h->rate));
+		say(QStringLiteral("звук гри: %1 кан., %2 Гц, %3 на пакет").arg(h->channels).arg(h->rate).arg(h->frame_size));
+	}
+	static void onAudioFrame(uint8_t *buf, size_t size, void *user)
+	{
+		Host *me = static_cast<Host *>(user);
+		if(me->fwd_on_.load(std::memory_order_acquire))
+			me->fwd_.pushAudio(buf, size, me->audio_frame_.load(std::memory_order_relaxed));
+	}
+
+	anyplaylive::StreamHeader header()
+	{
+		std::lock_guard<std::mutex> lock(header_mutex_);
+		return header_;
+	}
+
+	// ───────── щосекунди: стан гри, кімната ─────────
+	void tick()
+	{
+		if(stopping_)
+			return;
+		const qint64 t = nowMs();
+		if(!live_started_ && session_running_ && header().valid())
+		{
+			live_started_ = true;
+			beginLive();
+		}
+		if(!live_started_ && t - connected_at_ > 45000)
+		{
+			finish(QStringLiteral("за 45 с від PS5 не прийшло картинки"), true, QStringLiteral("Приставка не відповідає. Можливо, вона вимкнена. Спробуй ще раз за хвилину."));
+			return;
+		}
+		if(is_live_)
+		{
+			pollRoom();
+			if(t - last_report_ > 5000)
+			{
+				last_report_ = t;
+				report(QStringLiteral("live"));
+			}
+			if(t - last_beat_ > 30000)
+			{
+				last_beat_ = t;
+				http(QStringLiteral("/api/app/heartbeat"), QJsonObject{{"streaming", true}, {"platform", "webhost"}, {"build", kBuild}},
+				     [](int, const QJsonObject &) {});
+			}
+			// клієнт пішов: нікого в кімнаті 3 хв — звільняємо приставку
+			if(t - last_viewer_ > 180000)
+				finish(QStringLiteral("у кімнаті нікого 3 хв"), false);
+		}
+	}
+
+	// ───────── трансляція (кімната + SFU) ─────────
+	void beginLive()
+	{
+		QJsonObject b{{"quality", "720p"}, {"gameAudio", true}, {"access", "link"}, {"webplay", true}, {"jobId", job_id_}};
+		http(QStringLiteral("/api/live/start"), b, [this](int st, const QJsonObject &o) {
+			if(stopping_)
+				return;
+			member_token_ = o.value("token").toString();
+			if(st != 200 || member_token_.isEmpty())
+			{
+				finish(QStringLiteral("live/start: %1 %2").arg(st).arg(o.value("error").toString()), true, QStringLiteral("Сервер трансляцій не відповів. Спробуй ще раз."));
+				return;
+			}
+			room_code_ = o.value("room").toObject().value("code").toString();
+			last_viewer_ = nowMs();
+			say(QStringLiteral("кімната %1").arg(room_code_));
+			publish();
+		});
+	}
+
+	void publish()
+	{
+		live("/api/live/sfu/session", QJsonObject(), [this](int st, const QJsonObject &o) {
+			if(stopping_)
+				return;
+			const QString sid = o.value("sessionId").toString();
+			if(st != 200 || sid.isEmpty())
+			{
+				finish(QStringLiteral("sfu/session %1").arg(st), true, QStringLiteral("Сервер трансляцій не відповів. Спробуй ще раз."));
+				return;
+			}
+			std::vector<std::string> ice;
+			for(const QJsonValue &v : o.value("iceServers").toArray())
+			{
+				const QJsonValue u = v.toObject().value("urls");
+				if(u.isArray())
+					for(const QJsonValue &x : u.toArray())
+						ice.push_back(x.toString().toStdString());
+				else if(u.isString())
+					ice.push_back(u.toString().toStdString());
+			}
+			if(ice.empty())
+				ice.push_back("stun:stun.cloudflare.com:3478");
+			const anyplaylive::StreamHeader hdr = header();
+			QPointer<Host> self(this);
+			auto post = [self](std::function<void(Host *)> f) {
+				QMetaObject::invokeMethod(QCoreApplication::instance(), [self, f]() { if(self) f(self.data()); }, Qt::QueuedConnection);
+			};
+			anyplaylive::Peer::Callbacks cb;
+			cb.state = [post](const std::string &s) {
+				const QString st = QString::fromStdString(s);
+				post([st](Host *me) {
+					say(QStringLiteral("SFU: %1").arg(st));
+					if((st == QLatin1String("failed") || st == QLatin1String("closed")) && me->is_live_ && !me->stopping_)
+						me->finish(QStringLiteral("з'єднання з SFU обірвалось"), true, QStringLiteral("Зв'язок обірвався. Відкрий гру ще раз."));
+				});
+			};
+			cb.gathered = [post]() { post([](Host *me) { me->onGathered(); }); };
+			cb.keyframe = [post]() { post([](Host *me) { me->requestKey("pli"); }); };
+			cb.binary = [this](int id, const uint8_t *d, size_t n) {
+				if(id == input_channel_.load())
+					onInput(d, n);   // з потоку libdatachannel: лише стан контролера під м'ютексом
+			};
+			cb.channelState = [post](int id, bool open) {
+				post([id, open](Host *me) {
+					say(QStringLiteral("канал %1 %2").arg(id).arg(open ? "відкрито" : "закрито"));
+					if(open && id == me->input_channel_.load())
+						me->sendHello();
+				});
+			};
+			peer_ = std::make_unique<anyplaylive::Peer>(cb);
+			std::string err;
+			if(!peer_->create(ice, &err))
+			{
+				finish(QStringLiteral("peer: %1").arg(QString::fromStdString(err)), true, QStringLiteral("Не вдалося підготувати з'єднання."));
+				return;
+			}
+			const int pace = qBound(3000, kbps_ * 2, 30000);
+			peer_->addVideo(kTrackVideo, hdr.codec, anyplaylive::sdpFmtp(hdr.codec, hdr.annexB), pace);
+			peer_->addAudio(kTrackGame, 2);
+			anyplaylive::Peer *peer = peer_.get();
+			fwd_.setPaceKbps(pace);
+			fwd_.start(hdr.codec, hdr,
+				[peer](const std::vector<uint8_t> &au, bool, int64_t us) { peer->sendVideo(au, us); },
+				[peer](const uint8_t *d, size_t n, uint32_t samples) { peer->sendAudio(kTrackGame, d, n, static_cast<int>(samples)); },
+				[post](const char *why) { const QByteArray w(why); post([w](Host *me) { me->requestKey(w.constData()); }); });
+			fwd_.setVideoOn(false);
+			gathered_sent_ = false;
+			peer_->makeOffer(true);
+			QTimer::singleShot(2500, this, [this]() { onGathered(); });   // STUN може мовчати: шлемо, що є
+		});
+	}
+
+	void onGathered()
+	{
+		if(gathered_sent_ || !peer_ || stopping_)
+			return;
+		gathered_sent_ = true;
+		QJsonArray tracks;
+		for(const char *n : { kTrackVideo, kTrackGame })
+			tracks.append(QJsonObject{{"location", "local"}, {"mid", QString::fromLatin1(n)}, {"trackName", QString::fromLatin1(n)}});
+		QJsonObject b{{"sessionDescription", QJsonObject{{"type", "offer"}, {"sdp", QString::fromStdString(peer_->localSdp())}}}, {"tracks", tracks}};
+		live("/api/live/sfu/tracks", b, [this](int st, const QJsonObject &o) {
+			if(stopping_ || !peer_)
+				return;
+			const QJsonObject a = o.value("sessionDescription").toObject();
+			std::string err;
+			if(st != 200 || a.value("type").toString() != QLatin1String("answer") || !peer_->applyAnswer(a.value("sdp").toString().toStdString(), &err))
+			{
+				finish(QStringLiteral("sfu/tracks: %1 %2").arg(st).arg(QString::fromStdString(err)), true, QStringLiteral("Сервер трансляцій не прийняв відео."));
+				return;
+			}
+			waitConnected(150);
+		});
+	}
+
+	void waitConnected(int left)
+	{
+		if(stopping_ || !peer_)
+			return;
+		if(peer_->connected())
+		{
+			openChannels();
+			return;
+		}
+		if(left <= 0)
+		{
+			finish(QStringLiteral("SFU не з'єдналось за 15 с"), true, QStringLiteral("Не вдалося з'єднатися з сервером трансляцій."));
+			return;
+		}
+		QTimer::singleShot(100, this, [this, left]() { waitConnected(left - 1); });
+	}
+
+	void openChannels()
+	{
+		QJsonArray ch{ QJsonObject{{"location", "local"}, {"dataChannelName", "input"}}, QJsonObject{{"location", "local"}, {"dataChannelName", "events"}} };
+		live("/api/live/sfu/datachannels/new", QJsonObject{{"dataChannels", ch}}, [this](int st, const QJsonObject &o) {
+			if(stopping_ || !peer_)
+				return;
+			int in = -1, ev = -1;
+			for(const QJsonValue &v : o.value("dataChannels").toArray())
+			{
+				const QJsonObject c = v.toObject();
+				if(c.contains("errorCode") || !c.contains("id"))
+					continue;
+				if(c.value("dataChannelName").toString() == QLatin1String("input"))
+					in = c.value("id").toInt(-1);
+				else if(c.value("dataChannelName").toString() == QLatin1String("events"))
+					ev = c.value("id").toInt(-1);
+			}
+			const QJsonObject pol = o.value("policy").toObject().value("input").toObject();
+			if(st != 200 || in < 0 || ev < 0 || !peer_->openChannel(in, "input", pol.value("ordered").toBool(false), pol.value("maxRetransmits").toInt(0))
+				|| !peer_->openChannel(ev, "events", true, -1))
+			{
+				finish(QStringLiteral("datachannels: %1").arg(st), true, QStringLiteral("Сервер трансляцій не відкрив канал керування."));
+				return;
+			}
+			input_channel_.store(in);
+			events_channel_ = ev;
+			goLive();
+		});
+	}
+
+	void goLive()
+	{
+		is_live_ = true;
+		fwd_.setAudioOn(true);
+		fwd_on_.store(true, std::memory_order_release);
+		fwd_.waitKey("live");
+		fwd_.setVideoOn(true);
+		requestKey("start");
+		input_timer_.start();
+		live("/api/live/state", QJsonObject{{"paused", false}, {"muted", true}}, [](int, const QJsonObject &) {});
+		report(QStringLiteral("live"));
+		say(QStringLiteral("в ефірі, кімната %1").arg(room_code_));
+		pollRoom();
+	}
+
+	void requestKey(const char *why)
+	{
+		if(!session_ || !session_running_)
+			return;
+		const qint64 t = nowMs();
+		if(t - last_key_ < kKeyMinGapMs)
+			return;
+		last_key_ = t;
+		say(QStringLiteral("ключовий кадр: %1").arg(QString::fromLatin1(why)));
+		chiaki_session_request_idr(session_.get());
+	}
+
+	void pollRoom()
+	{
+		if(room_polling_ || member_token_.isEmpty())
+			return;
+		room_polling_ = true;
+		live("/api/live/poll", QJsonObject{{"after", 1000000000000LL}}, [this](int st, const QJsonObject &o) {
+			room_polling_ = false;
+			if(stopping_)
+				return;
+			if(st == 410 || st == 401)
+			{
+				finish(QStringLiteral("кімнату закрито"), false);
+				return;
+			}
+			if(st != 200)
+				return;
+			bool someone = false;
+			for(const QJsonValue &v : o.value("members").toArray())
+				if(!v.toObject().value("player").toBool())
+					someone = true;
+			if(someone)
+				last_viewer_ = nowMs();
+			const QJsonValue cv = o.value("control");
+			const qint64 ctl = cv.isObject() ? cv.toObject().value("memberId").toVariant().toLongLong() : 0;
+			const quint32 gen = static_cast<quint32>(o.value("controlGen").toVariant().toLongLong());
+			if(ctl != control_member_ || gen != control_gen_.load())
+			{
+				control_member_ = ctl;
+				control_gen_.store(gen);
+				{
+					std::lock_guard<std::mutex> lock(input_mutex_);
+					seq_valid_ = false;
+				}
+				releaseInput();
+				say(QStringLiteral("керує учасник %1 (покоління %2)").arg(ctl).arg(gen));
+				if(ctl)
+				{
+					hello_timer_.start();
+					sendHello();
+				}
+				else
+					hello_timer_.stop();
+				if(peer_ && events_channel_ >= 0)
+					peer_->send(events_channel_, compact(QJsonObject{{"t", "control"}, {"memberId", ctl}, {"gen", static_cast<qint64>(gen)}}).toStdString());
+			}
+		});
+	}
+
+	void sendHello()
+	{
+		if(!control_member_ || !peer_ || input_channel_.load() < 0)
+			return;
+		if(nowMs() - last_input_.load() < 2000)
+		{
+			hello_timer_.stop();   // ввід іде: привітання більше не треба
+			return;
+		}
+		peer_->send(input_channel_.load(), compact(QJsonObject{{"t", "hello"}, {"gen", static_cast<qint64>(control_gen_.load())}}).toStdString());
+	}
+
+	// з потоку libdatachannel
+	void onInput(const uint8_t *d, size_t n)
+	{
+		if(n != static_cast<size_t>(kInputPacketSize) || d[0] != kInputMagic || d[1] != kInputVersion || !session_running_)
+			return;
+		const quint16 seq = qFromLittleEndian<quint16>(d + 2);
+		const quint32 gen = qFromLittleEndian<quint32>(d + 4);
+		if(gen != control_gen_.load())
+			return;
+		std::lock_guard<std::mutex> lock(input_mutex_);
+		if(seq_valid_ && static_cast<qint16>(seq - seq_) <= 0)
+			return;
+		seq_ = seq;
+		seq_valid_ = true;
+		const quint16 flags = qFromLittleEndian<quint16>(d + 22);
+		ChiakiControllerState st;
+		chiaki_controller_state_set_idle(&st);
+		if(!(flags & 1))
+		{
+			st.buttons = qFromLittleEndian<quint32>(d + 8) & 0xffffu & ~uint32_t(CHIAKI_CONTROLLER_BUTTON_PS);
+			st.left_x = qFromLittleEndian<qint16>(d + 12);
+			st.left_y = qFromLittleEndian<qint16>(d + 14);
+			st.right_x = qFromLittleEndian<qint16>(d + 16);
+			st.right_y = qFromLittleEndian<qint16>(d + 18);
+			st.l2_state = d[20];
+			st.r2_state = d[21];
+		}
+		last_input_.store(nowMs());
+		if(memcmp(&st, &state_, sizeof(st)) != 0)
+		{
+			state_ = st;
+			chiaki_session_set_controller_state(session_.get(), &state_);
+		}
+	}
+
+	void inputWatch()
+	{
+		// від клієнта нічого 0,5 с (вкладку сховали, обрив): відпустити все, щоб персонаж не біг сам
+		if(nowMs() - last_input_.load() > kInputStaleMs)
+			releaseInput();
+	}
+
+	void releaseInput()
+	{
+		std::lock_guard<std::mutex> lock(input_mutex_);
+		ChiakiControllerState idle;
+		chiaki_controller_state_set_idle(&idle);
+		if(memcmp(&idle, &state_, sizeof(idle)) == 0 || !session_ || !session_running_)
+			return;
+		state_ = idle;
+		chiaki_session_set_controller_state(session_.get(), &state_);
+	}
+
+	// ───────── кінець ─────────
+	void finish(const QString &why, bool error, const QString &clientText = QString())
+	{
+		if(stopping_)
+			return;
+		stopping_ = true;
+		say(QStringLiteral("кінець: %1").arg(why));
+		const qint64 job = job_id_;
+		const QString token = member_token_;
+		tick_timer_.stop();
+		input_timer_.stop();
+		hello_timer_.stop();
+		fwd_on_.store(false, std::memory_order_release);
+		if(peer_ && events_channel_ >= 0)
+			peer_->send(events_channel_, compact(QJsonObject{{"t", "bye"}}).toStdString());
+		fwd_.stop();
+		if(peer_)
+			peer_->close();
+		peer_.reset();
+		if(session_)
+		{
+			if(session_running_)
+				chiaki_session_stop(session_.get());
+			chiaki_session_join(session_.get());
+			chiaki_session_fini(session_.get());
+			session_.reset();
+		}
+		session_running_ = false;
+		auto done = [this]() {
+			job_id_ = 0;
+			device_token_.clear();
+			member_token_.clear();
+			room_code_.clear();
+			input_channel_.store(-1);
+			events_channel_ = -1;
+			control_member_ = 0;
+			control_gen_.store(0);
+			is_live_ = live_started_ = ps5_connected_ = false;
+			{
+				std::lock_guard<std::mutex> lock(header_mutex_);
+				header_ = anyplaylive::StreamHeader();
+			}
+			chiaki_controller_state_set_idle(&state_);
+			stopping_ = false;
+			say(QStringLiteral("готовий до нового завдання"));
+		};
+		// сервер: стан завдання (і кімнату закриваємо), потім прибираємо
+		QJsonObject b{{"key", key_}, {"jobId", job}, {"state", error ? "error" : "ended"}, {"text", clientText.isEmpty() ? why : clientText}, {"code", room_code_}};
+		auto after_state = [this, token, done](int, const QJsonObject &) {
+			if(token.isEmpty())
+			{
+				done();
+				return;
+			}
+			http(QStringLiteral("/api/live/stop"), QJsonObject{{"token", token}}, [done](int, const QJsonObject &) { done(); }, false, false);
+		};
+		if(job > 0)
+			http(QStringLiteral("/api/webplay/host/state"), b, after_state, false, false);
+		else
+			after_state(0, QJsonObject());
+	}
+
+	QString server_, key_, ps5_;
+	QNetworkAccessManager nam_;
+	ChiakiLog log_;
+	QTimer poll_timer_, tick_timer_, input_timer_, hello_timer_;
+	bool polling_ = false, room_polling_ = false, stopping_ = false;
+	qint64 job_id_ = 0;
+	QString device_token_, member_token_, room_code_;
+	int kbps_ = 6000;
+	QByteArray host_bytes_;
+	std::unique_ptr<ChiakiSession> session_;
+	ChiakiAudioSink audio_sink_ = {};
+	std::atomic<bool> session_running_{false};
+	bool ps5_connected_ = false, live_started_ = false, is_live_ = false, gathered_sent_ = false;
+	qint64 connected_at_ = 0, last_report_ = 0, last_beat_ = 0, last_viewer_ = 0, last_key_ = 0;
+	std::mutex header_mutex_;
+	anyplaylive::StreamHeader header_;
+	std::atomic<int> header_gen_{0};
+	std::atomic<int> frames_in_{0};
+	std::atomic<unsigned> audio_frame_{480};
+	anyplaylive::Forwarder fwd_;
+	std::atomic<bool> fwd_on_{false};
+	std::unique_ptr<anyplaylive::Peer> peer_;
+	std::atomic<int> input_channel_{-1};
+	int events_channel_ = -1;
+	qint64 control_member_ = 0;
+	std::atomic<quint32> control_gen_{0};
+	std::mutex input_mutex_;
+	bool seq_valid_ = false;
+	quint16 seq_ = 0;
+	ChiakiControllerState state_ = {};
+	std::atomic<qint64> last_input_{0};
+};
+
+int main(int argc, char **argv)
+{
+	QCoreApplication app(argc, argv);
+	QCoreApplication::setApplicationName("anyplay-webhost");
+	QCommandLineParser p;
+	p.addHelpOption();
+	p.addOption({ "server", "Адреса сервера бота", "url", qEnvironmentVariable("ANYPLAY_SERVER", "https://34-123-25-16.sslip.io") });
+	p.addOption({ "key", "Ключ хоста (з CRM)", "key", qEnvironmentVariable("ANYPLAY_HOST_KEY") });
+	p.addOption({ "ps5", "Адреса PS5 у мережі (через WireGuard)", "addr", qEnvironmentVariable("ANYPLAY_PS5") });
+	p.process(app);
+	if(p.value("key").isEmpty())
+	{
+		fprintf(stderr, "немає ключа хоста: --key або ANYPLAY_HOST_KEY\n");
+		return 2;
+	}
+	Host host(p.value("server"), p.value("key"), p.value("ps5"));
+	host.start();
+	return app.exec();
+}

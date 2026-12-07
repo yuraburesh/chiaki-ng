@@ -61,7 +61,7 @@ jobs:
           else
             msg=$(printf '%s' "$MSG" | tr '[:upper:]' '[:lower:]')
             has() { case "$msg" in *"[$1]"*) return 0 ;; esac; return 1; }
-            if has win || has mac || has arm || has intel || has linux || has android || has ios; then
+            if has win || has mac || has arm || has intel || has linux || has android || has ios || has webhost; then
               has win && win=true
               { has mac || has arm; } && arm=true
               { has mac || has intel; } && intel=true

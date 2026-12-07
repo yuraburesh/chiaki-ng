@@ -1,0 +1,58 @@
+name: AnyPlay webhost
+
+# 165: хост гри в браузері для проміжного сервера у Варшаві (Debian 12, x86_64).
+# Збирається в контейнері debian:12, щоб бібліотеки збігались із сервером. Реліз anyplay-webhost-rN з одним файлом.
+on:
+  workflow_dispatch:
+  push:
+    branches: [anyplay]
+    paths:
+      - 'webhost/**'
+      - 'gui/src/anyplaylivemedia.cpp'
+      - 'gui/include/anyplaylivemedia.h'
+      - 'cmake/AnyPlayLibDataChannel.cmake'
+      - '.github/workflows/anyplay-webhost.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: anyplay-webhost-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  webhost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: debian:12
+    steps:
+      - name: Залежності
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates pkg-config python3 python3-protobuf protobuf-compiler \
+            qt6-base-dev libssl-dev libopus-dev libjson-c-dev libminiupnpc-dev libcurl4-openssl-dev zlib1g-dev
+      - uses: actions/checkout@v4
+      - name: Підмодулі
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git submodule update --init --depth 1 third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
+      - name: Збірка
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCHIAKI_ENABLE_GUI=OFF -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_TESTS=OFF -DCHIAKI_ENABLE_SETSU=OFF \
+            -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF -DCHIAKI_ENABLE_FFMPEG_DECODER=OFF -DCHIAKI_ENABLE_PI_DECODER=OFF \
+            -DCHIAKI_ENABLE_RUDP=OFF -DCHIAKI_ENABLE_SPEEX=OFF -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF -DANYPLAY_WEBHOST=ON
+          cmake --build build --target anyplay-webhost
+          strip build/webhost/anyplay-webhost
+          mkdir -p dist && cp build/webhost/anyplay-webhost dist/
+          ldd dist/anyplay-webhost
+      - uses: softprops/action-gh-release@v2
+        if: ${{ github.ref == 'refs/heads/anyplay' }}
+        with:
+          tag_name: anyplay-webhost-r${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: AnyPlay webhost r${{ github.run_number }}
+          make_latest: false
+          body: Хост гри в браузері для проміжного сервера (Debian 12, x86_64).
+          files: dist/anyplay-webhost

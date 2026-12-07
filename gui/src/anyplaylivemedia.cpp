@@ -457,6 +457,9 @@ void Forwarder::handleVideo(Item &it)
 	vq_us_ = now;
 	backlog_ms.store(static_cast<int>(vq_bytes_ / bytes_per_us / 1000.0), std::memory_order_relaxed);
 
+	// 166: H.264 з PS5: кадр із SPS/PPS попереду — це точка входу, навіть якщо зріз не позначено як IDR
+	if(codec_ == Codec::H264 && has_params)
+		key = true;
 	if(waiting_key.load())
 	{
 		if(!key)

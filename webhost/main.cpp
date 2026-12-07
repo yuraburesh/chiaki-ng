@@ -51,10 +51,21 @@ static const int kKeyMinGapMs = 1500;
 
 static qint64 nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
 
+// 166: журнал ще й на сервер (діагностика без SSH): останні рядки кожні 5 с
+static std::mutex g_log_mutex;
+static QStringList g_log;
+
 static void say(const QString &s)
 {
-	fprintf(stderr, "%s %s\n", QDateTime::currentDateTime().toString("HH:mm:ss").toUtf8().constData(), s.toUtf8().constData());
+	const QString line = QDateTime::currentDateTime().toString("HH:mm:ss") + QLatin1Char(' ') + s;
+	fprintf(stderr, "%s\n", line.toUtf8().constData());
 	fflush(stderr);
+	if(s.contains(QLatin1String("offset 0")) || s.startsWith(QLatin1String("[chiaki]      ")))
+		return;   // шістнадцяткові дампи chiaki на сервер не шлемо
+	std::lock_guard<std::mutex> lock(g_log_mutex);
+	g_log.append(line.left(300));
+	while(g_log.size() > 400)
+		g_log.removeFirst();
 }
 
 static QString compact(const QJsonObject &o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)); }
@@ -74,6 +85,9 @@ public:
 		connect(&tick_timer_, &QTimer::timeout, this, &Host::tick);
 		input_timer_.setInterval(250);
 		connect(&input_timer_, &QTimer::timeout, this, &Host::inputWatch);
+		log_timer_.setInterval(5000);
+		connect(&log_timer_, &QTimer::timeout, this, &Host::flushLog);
+		log_timer_.start();
 		hello_timer_.setInterval(1000);
 		connect(&hello_timer_, &QTimer::timeout, this, &Host::sendHello);
 	}
@@ -105,6 +119,17 @@ private:
 			if(done)
 				done(st, o);
 		});
+	}
+	void flushLog()
+	{
+		QStringList lines;
+		{
+			std::lock_guard<std::mutex> lock(g_log_mutex);
+			lines.swap(g_log);
+		}
+		if(lines.isEmpty())
+			return;
+		http(QStringLiteral("/api/webplay/host/log"), QJsonObject{{"key", key_}, {"lines", QJsonArray::fromStringList(lines)}}, nullptr, false, false);
 	}
 	void live(const char *path, QJsonObject body, Done done)
 	{
@@ -309,6 +334,15 @@ private:
 		if(!buf || size < 5)
 			return true;
 		me->frames_in_.fetch_add(1, std::memory_order_relaxed);
+		// 166: діагностика: типи NAL перших кадрів і кожного кадру, поки чекаємо ключовий
+		if(me->nal_logs_.load(std::memory_order_relaxed) < 40 && (me->frames_in_.load() <= 6 || me->fwd_.waiting_key.load()))
+		{
+			me->nal_logs_.fetch_add(1);
+			QStringList types;
+			for(const auto &v : anyplaylive::splitAnnexB(buf, size, anyplaylive::Codec::H264))
+				types << QString::number(v.type);
+			say(QStringLiteral("кадр %1: %2 Б, NAL %3").arg(me->frames_in_.load()).arg(size).arg(types.join(',')));
+		}
 		const size_t at = buf[2] == 1 ? 3 : (buf[2] == 0 && buf[3] == 1 ? 4 : 0);
 		if(at && at + 1 < size && anyplaylive::headerCodec(buf + at, size - at) != anyplaylive::Codec::Unknown)
 		{
@@ -367,9 +401,10 @@ private:
 			if(t - last_stats_ > 10000)
 			{
 				last_stats_ = t;
-				say(QStringLiteral("кадри: з PS5 %1, у пересилання %2, надіслано %3, пропущено %4, ключових %5, чекаю ключовий %6")
+				say(QStringLiteral("кадри: з PS5 %1, у пересилання %2, надіслано %3, пропущено %4, ключових %5, чекаю ключовий %6, відео в мережу %7 КБ")
 				        .arg(frames_in_.load()).arg(fwd_.frames_in.load()).arg(fwd_.frames_sent.load())
-				        .arg(fwd_.frames_skipped.load()).arg(fwd_.keyframes.load()).arg(fwd_.waiting_key.load() ? "так" : "ні"));
+				        .arg(fwd_.frames_skipped.load()).arg(fwd_.keyframes.load()).arg(fwd_.waiting_key.load() ? "так" : "ні")
+				        .arg(peer_ ? peer_->videoBytesSent() / 1024 : -1));
 			}
 			pollRoom();
 			if(t - last_report_ > 5000)
@@ -759,7 +794,7 @@ private:
 	ChiakiLog log_;
 	QJsonObject con_;
 	int attempt_ = 0;
-	QTimer poll_timer_, tick_timer_, input_timer_, hello_timer_;
+	QTimer poll_timer_, tick_timer_, input_timer_, hello_timer_, log_timer_;
 	bool polling_ = false, room_polling_ = false, stopping_ = false;
 	qint64 job_id_ = 0;
 	QString device_token_, member_token_, room_code_;
@@ -774,6 +809,7 @@ private:
 	anyplaylive::StreamHeader header_;
 	std::atomic<int> header_gen_{0};
 	std::atomic<int> frames_in_{0};
+	std::atomic<int> nal_logs_{0};
 	std::atomic<unsigned> audio_frame_{480};
 	anyplaylive::Forwarder fwd_;
 	std::atomic<bool> fwd_on_{false};

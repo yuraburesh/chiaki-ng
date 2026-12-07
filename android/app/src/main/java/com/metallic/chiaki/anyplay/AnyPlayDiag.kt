@@ -55,7 +55,7 @@ object AnyPlayDiag
 		val dir = crashDir(app)
 		crashDir = dir
 		appLog = File(app.filesDir, "anyplay_app.log")
-		i("— процес ${Process.myPid()} запущено, AnyPlay ${AnyPlayCloud.BUILD}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}; ${memoryLine(app)}")
+		i(tr("— процес {0} запущено, AnyPlay {1}, {2} {3}, Android {4}; {5}", Process.myPid(), AnyPlayCloud.BUILD, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, memoryLine(app)))
 
 		// падіння Kotlin/Java: стек у файл, далі — як без нас (система закриє процес)
 		val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -64,9 +64,9 @@ object AnyPlayDiag
 			{
 				val sw = StringWriter()
 				e.printStackTrace(PrintWriter(sw))
-				val text = "\n=== AnyPlay: падіння Java/Kotlin у потоці «${t.name}», ${stamp()}, процес ${Process.myPid()} ===\n$sw"
+				val text = tr("\n=== AnyPlay: падіння Java/Kotlin у потоці «{0}», {1}, процес {2} ===\n{3}", t.name, stamp(), Process.myPid(), sw)
 				File(dir, "java-crash.txt").appendText(text)
-				appendAppLog("E", "Падіння в потоці «${t.name}»: $e")
+				appendAppLog("E", tr("Падіння в потоці «{0}»: {1}", t.name, e))
 			}
 			catch(x: Throwable) {}
 			previous?.uncaughtException(t, e)
@@ -74,7 +74,7 @@ object AnyPlayDiag
 
 		// падіння рідного коду (сигнали): файл відкриває бібліотека заздалегідь
 		try { ChiakiPsn.setCrashFile(File(dir, "native-crash.txt").absolutePath) }
-		catch(e: Throwable) { w("Обробник падінь рідного коду не встановлено: $e") }
+		catch(e: Throwable) { w(tr("Обробник падінь рідного коду не встановлено: {0}", e)) }
 
 		startMainWatchdog()
 		logExitReasons(app)
@@ -88,10 +88,10 @@ object AnyPlayDiag
 		val mi = ActivityManager.MemoryInfo()
 		am.getMemoryInfo(mi)
 		val rt = Runtime.getRuntime()
-		"пам'ять: вільно ${mi.availMem / 1048576} з ${mi.totalMem / 1048576} МБ${if(mi.lowMemory) " (мало!)" else ""}, " +
-			"Java ${(rt.totalMemory() - rt.freeMemory()) / 1048576}/${rt.maxMemory() / 1048576} МБ, клас пам'яті ${am.memoryClass} МБ"
+		tr("пам'ять: вільно {0} з {1} МБ{2}, ", mi.availMem / 1048576, mi.totalMem / 1048576, if(mi.lowMemory) " (мало!)" else "") +
+			tr("Java {0}/{1} МБ, клас пам'яті {2} МБ", (rt.totalMemory() - rt.freeMemory()) / 1048576, rt.maxMemory() / 1048576, am.memoryClass)
 	}
-	catch(e: Throwable) { "пам'ять: ?" }
+	catch(e: Throwable) { tr("пам'ять: ?") }
 
 	private fun appendAppLog(level: String, msg: String)
 	{
@@ -122,7 +122,7 @@ object AnyPlayDiag
 	fun trimMemory(context: Context, level: Int)
 	{
 		if(level >= 10)   // TRIM_MEMORY_RUNNING_LOW і вище: справді мало пам'яті
-			w("Система просить звільнити пам'ять (рівень $level); ${memoryLine(context)}")
+			w(tr("Система просить звільнити пам'ять (рівень {0}); {1}", level, memoryLine(context)))
 	}
 
 	// ── сторож головного потоку ──
@@ -143,7 +143,7 @@ object AnyPlayDiag
 				if(mainAck >= posted)
 				{
 					if(reported)
-						w("Головний потік знову відповідає (завис на ${now - stalledSince} мс)")
+						w(tr("Головний потік знову відповідає (завис на {0} мс)", now - stalledSince))
 					stalledSince = 0L
 					reported = false
 					continue
@@ -154,9 +154,9 @@ object AnyPlayDiag
 				{
 					reported = true
 					val trace = Looper.getMainLooper().thread.stackTrace.take(40).joinToString("\n") { "    at $it" }
-					val text = "Головний потік не відповідає вже ${now - stalledSince} мс; де він зараз:\n$trace"
+					val text = tr("Головний потік не відповідає вже {0} мс; де він зараз:\n{1}", now - stalledSince, trace)
 					w(text)
-					try { crashDir?.let { File(it, "main-stall.txt").appendText("\n=== ${stamp()}, процес ${Process.myPid()} ===\n$text\n") } }
+					try { crashDir?.let { File(it, "main-stall.txt").appendText(tr("\n=== {0}, процес {1} ===\n{2}\n", stamp(), Process.myPid(), text)) } }
 					catch(e: Throwable) {}
 				}
 				// AnyPlay 121: зависання довше 5 с — журнал на сервер одразу, з цього ж потоку, поки система не закрила
@@ -165,7 +165,7 @@ object AnyPlayDiag
 				{
 					uploaded = true
 					val trace = Looper.getMainLooper().thread.stackTrace.take(40).joinToString("\n") { "    at $it" }
-					w("Головний потік не відповідає ${(now - stalledSince) / 1000} с, надсилаю журнал; де він зараз:\n$trace")
+					w(tr("Головний потік не відповідає {0} с, надсилаю журнал; де він зараз:\n{1}", (now - stalledSince) / 1000, trace))
 					appCtx?.let { ctx ->
 						try { AnyPlayCloud.uploadLog(ctx, "error", "Програма зависла: головний потік не відповідає ${(now - stalledSince) / 1000} с", force = true) }
 						catch(e: Throwable) {}
@@ -187,8 +187,8 @@ object AnyPlayDiag
 			val seen = prefs.getLong(KEY_EXIT_SEEN, 0)
 			val list = am.getHistoricalProcessExitReasons(context.packageName, 0, 5).filter { it.timestamp > seen }
 			for(r in list.reversed())
-				w("Минуле завершення процесу ${r.pid}: причина ${r.reason}, стан ${r.status}, важливість ${r.importance}, " +
-					"пам'ять ${r.pss / 1024} МБ, ${SimpleDateFormat("dd.MM HH:mm:ss", Locale.ROOT).format(Date(r.timestamp))}: ${r.description ?: ""}")
+				w(tr("Минуле завершення процесу {0}: причина {1}, стан {2}, важливість {3}, ", r.pid, r.reason, r.status, r.importance) +
+					tr("пам'ять {0} МБ, {1}: {2}", r.pss / 1024, SimpleDateFormat("dd.MM HH:mm:ss", Locale.ROOT).format(Date(r.timestamp)), r.description ?: ""))
 			list.maxOfOrNull { it.timestamp }?.let { prefs.edit().putLong(KEY_EXIT_SEEN, it).apply() }
 		}
 		catch(e: Throwable) {}

@@ -79,10 +79,10 @@ object AnyPlayAdminLink
 	{
 		val account = try { Base64.decode(accountB64, Base64.DEFAULT) } catch(e: Exception) { ByteArray(0) }
 		if(account.size != 8)
-			return null to "Немає даних акаунта PSN. Увійди в PSN ще раз."
+			return null to tr("Немає даних акаунта PSN. Увійди в PSN ще раз.")
 		val digits = pin.filter { it.isDigit() }
 		if(digits.length != 8)
-			return null to "Код має бути з 8 цифр: він на екрані PS5 (Налаштування → Система → Дистанційне відтворення → Прив'язати пристрій)."
+			return null to tr("Код має містити 8 цифр. Його показує PS5: Налаштування → Система → Дистанційне відтворення → Прив'язати пристрій.")
 		var lastError = ""
 		for(host in listOf(findPs5(), null).distinct())
 		{
@@ -104,13 +104,13 @@ object AnyPlayAdminLink
 					latch.countDown()
 				}
 			}
-			catch(e: CreateError) { return null to "Не вдалося почати прив'язку (${e.errorCode})." }
+			catch(e: CreateError) { return null to tr("Не вдалося почати прив'язку ({0}).", e.errorCode) }
 			if(!latch.await(40, TimeUnit.SECONDS))
 				r.stop()
 			r.dispose()
 			result?.let { return hostJson(it) to null }
 			lastError = errors.toString()
-			AnyPlayDiag.w("Прив'язка PS5 з телефона не вдалась (${host ?: "пошук у мережі"}): ${lastError.trim().takeLast(300)}")
+			AnyPlayDiag.w(tr("Прив'язка PS5 з телефона не вдалась ({0}): {1}", host ?: "пошук у мережі", lastError.trim().takeLast(300)))
 			// приставка відхилила код — шукати далі немає сенсу
 			if(lastError.contains("HTTP code") || lastError.contains("Application Reason"))
 				break
@@ -118,8 +118,8 @@ object AnyPlayAdminLink
 		return null to when
 		{
 			lastError.contains("HTTP code") || lastError.contains("Application Reason") ->
-				"Приставка не прийняла код. Код діє кілька хвилин: згенеруй новий на PS5 і введи ще раз."
-			else -> "Приставку не знайдено в мережі. Телефон має бути в тому самому Wi-Fi, що й PS5, а приставка увімкнена (не в режимі спокою)."
+				tr("Приставка не прийняла код. Він діє лише кілька хвилин: згенеруй новий на PS5 і введи його.")
+			else -> tr("Приставку не знайдено в мережі. Телефон має бути в тій самій мережі Wi-Fi, що й PS5, а приставка — увімкнена (не в режимі спокою).")
 		}
 	}
 
@@ -127,14 +127,14 @@ object AnyPlayAdminLink
 	fun linkClient(context: Context, userId: Long, accountB64: String, pin: String): String?
 	{
 		if(accountB64.isEmpty())
-			return "Клієнт ще не увійшов у PSN у своїй програмі: попроси його натиснути «Увійти в PSN»."
+			return tr("Клієнт ще не увійшов у PSN у своїй програмі: попроси його натиснути «Увійти в PSN».")
 		val (host, err) = regist(accountB64, pin)
 		if(host == null)
 			return err
 		val body = JSONObject().put("host", host).put("ownerUserId", userId).put("label", host.optString("server_nickname"))
 		return save(context, body) { r ->
-			if(r.json.optString("error") == "client_psn") "Клієнт ще не увійшов у PSN у своїй програмі."
-			else "Приставка прийняла код, але зберегти на сервері не вдалося (помилка ${r.status}). Згенеруй новий код і спробуй ще раз."
+			if(r.json.optString("error") == "client_psn") tr("Клієнт ще не увійшов у PSN у своїй програмі.")
+			else tr("Приставка прийняла код, але не вдалося зберегти його на сервері (помилка {0}). Згенеруй новий код і спробуй ще раз.", r.status)
 		}
 	}
 
@@ -145,7 +145,7 @@ object AnyPlayAdminLink
 		val account = sharedAccount(context)
 		val refresh = p.getString("refresh", "") ?: ""
 		if(account.isEmpty() || refresh.isEmpty())
-			return "Спершу крок 1: увійди в PSN спільним акаунтом."
+			return tr("Спершу крок 1: увійди в PSN спільним акаунтом.")
 		val (host, err) = regist(account, pin)
 		if(host == null)
 			return err
@@ -154,8 +154,8 @@ object AnyPlayAdminLink
 		val body = JSONObject().put("host", host).put("remote", remote).put("label", host.optString("server_nickname"))
 			.put("psnName", p.getString("online", "")).put("registAccount", account)
 		return save(context, body) { r ->
-			if(r.json.optString("error") == "regist_mismatch") "Приставку прив'язано під іншим профілем PS5, ніж вхід у PSN. На PS5 перемкнись на потрібний профіль і згенеруй код заново."
-			else "Не вдалося передати PS5 на сервер (помилка ${r.status})."
+			if(r.json.optString("error") == "regist_mismatch") tr("Приставку прив'язано не до того профілю PS5, яким виконано вхід у PSN. Перемкнись на PS5 на потрібний профіль і згенеруй новий код.")
+			else tr("Не вдалося передати PS5 на сервер (помилка {0}).", r.status)
 		}
 	}
 

@@ -106,7 +106,7 @@ Item {
         textColor: lh.api && lh.api.friendControls ? ap.cyan : lh.api && lh.api.state === "reconnecting" ? ap.gold : ap.ink
         label: lh.api && lh.api.friendControls ? qsTr("Керує друг") : qsTr("Ефір")
         text: !lh.api ? "" : lh.api.friendControls ? lh.api.controlBy
-            : lh.api.state === "reconnecting" ? qsTr("чекаю зв'язок")
+            : lh.api.state === "reconnecting" ? qsTr("чекаю на зв'язок")
             : lh.api.state === "starting" || lh.api.state === "checking" ? qsTr("підключаю…")
             : qsTr("%1 %2").arg(lh.api.viewers.length).arg(lh.api.viewers.length === 1 ? qsTr("глядач") : lh.api.viewers.length >= 2 && lh.api.viewers.length <= 4 ? qsTr("глядачі") : qsTr("глядачів"))
         detail: !lh.api ? "" : lh.api.friendControls

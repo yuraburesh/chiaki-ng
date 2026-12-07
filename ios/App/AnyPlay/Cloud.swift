@@ -94,6 +94,7 @@ enum Cloud
 		r.setValue("application/json", forHTTPHeaderField: "Content-Type")
 		r.setValue(String(build), forHTTPHeaderField: "X-AnyPlay-Build")
 		r.setValue("ios", forHTTPHeaderField: "X-AnyPlay-Platform")
+		I18n.ensure(); r.setValue(I18n.lang, forHTTPHeaderField: "X-AnyPlay-Lang")   // 166: мова відповідей сервера
 		if auth && !token.isEmpty { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
 		if method != "GET" { r.httpBody = try? JSONSerialization.data(withJSONObject: body ?? [:]) }
 		do
@@ -138,7 +139,7 @@ enum Cloud
 		var model = utsname(); uname(&model)
 		let hw = withUnsafeBytes(of: &model.machine) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
 		let text = "AnyPlay iOS \(build), \(d.model) \(hw), iOS \(d.systemVersion)\n" + (note.isEmpty ? "" : note + "\n")
-			+ "якість: \(Quality.name), кнопки на екрані: \(Prefs.controls), геймпад: \(GamepadInput.shared.connected), клавіатура: \(GamepadInput.shared.keyboardConnected)\n\n" + Log.text()
+			+ tr("якість: {0}, кнопки на екрані: {1}, геймпад: {2}, клавіатура: {3}\n\n", Quality.name, Prefs.controls, GamepadInput.shared.connected, GamepadInput.shared.keyboardConnected) + Log.text()
 		guard !token.isEmpty, let url = URL(string: server + "/api/app/log?reason=" + reason) else { return }
 		var r = URLRequest(url: url, timeoutInterval: 30)
 		r.httpMethod = "POST"

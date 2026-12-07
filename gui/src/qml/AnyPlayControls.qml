@@ -22,9 +22,9 @@ Item {
     readonly property var sideR: ["R2", "R1", "OPTIONS", "PYRAMID", "MOON", "BOX", "CROSS", "R3", "RS", "PS"]
     readonly property var padName: ({ TOUCHPAD: "▭", L1: "L1", L2: "L2", R1: "R1", R2: "R2", SHARE: "⋮", OPTIONS: "≡", DPAD_UP: "↑", DPAD_DOWN: "↓",
                                       DPAD_LEFT: "←", DPAD_RIGHT: "→", PYRAMID: "△", MOON: "○", CROSS: "✕", BOX: "□", L3: "L3", R3: "R3", LS: "L", RS: "R", PS: "PS" })
-    readonly property var padLong: ({ TOUCHPAD: "Тачпад", L1: "L1", L2: "L2", R1: "R1", R2: "R2", SHARE: "Кнопка Create", OPTIONS: "Кнопка Options",
-                                      DPAD_UP: "Хрестовина вгору", DPAD_DOWN: "Хрестовина вниз", DPAD_LEFT: "Хрестовина вліво", DPAD_RIGHT: "Хрестовина вправо",
-                                      PYRAMID: "Трикутник", MOON: "Коло", CROSS: "Хрестик", BOX: "Квадрат", L3: "Лівий стік", R3: "Правий стік", PS: "Кнопка PS" })
+    readonly property var padLong: ({ TOUCHPAD: qsTr("Тачпад"), L1: "L1", L2: "L2", R1: "R1", R2: "R2", SHARE: qsTr("Кнопка Create"), OPTIONS: qsTr("Кнопка Options"),
+                                      DPAD_UP: qsTr("Хрестовина вгору"), DPAD_DOWN: qsTr("Хрестовина вниз"), DPAD_LEFT: qsTr("Хрестовина вліво"), DPAD_RIGHT: qsTr("Хрестовина вправо"),
+                                      PYRAMID: qsTr("Трикутник"), MOON: qsTr("Коло"), CROSS: qsTr("Хрестик"), BOX: qsTr("Квадрат"), L3: qsTr("Лівий стік"), R3: qsTr("Правий стік"), PS: qsTr("Кнопка PS") })
     readonly property var ownOf: ({ LS: "L3", RS: "R3" })
     readonly property real padW: 1084       // одиниці малюнка геймпада (як viewBox прототипу: 0 -16 1084 733)
     readonly property real padH: 733
@@ -45,8 +45,8 @@ Item {
     // 115: пояснення до «Автоматично визначати транспорт» з клавішею ручного перемикання з розкладки (U)
     readonly property string toggleKey: { const g = profOf(cfg, "global"); const t = g ? g.bindings.find((x) => x.profile === "toggle" && x.key) : null; return t ? kname(t.key) : ""; }
     // 118: «сів — одразу їдеш»: перший ефект на газі після F, затиснута W одразу газ; боротьба в машині режим не скидає
-    readonly property string autoVehicleText: qsTr("«Транспорт» вмикається, щойно гра дає опір на курку газу (після F чекаємо до 25 с: злам, витягнути водія), «Пішки» — щойно вийшов. Затиснута W одразу стає газом, а після виходу знову кроком. Короткі провали в машині й боротьба режим не скидають; без F «Пішки» лише коли ефектів нема 6 с і ти йдеш.")
-        + (toggleKey ? qsTr(" Якщо помилилась: %1 перемикає вручну.").arg(toggleKey) : "")
+    readonly property string autoVehicleText: qsTr("«Транспорт» вмикається, щойно гра дає опір на курку газу (після F чекаємо до 25 с, поки йде злам чи витягування водія), а «Пішки» — щойно ти вийшов. Затиснута W одразу стає газом, а після виходу — знову ходьбою. Короткі провали в машині й боротьба режим не скидають. Без F «Пішки» вмикається, лише коли ефектів немає 6 с і ти йдеш.")
+        + (toggleKey ? qsTr(" Якщо програма помилилась, %1 перемикає режим вручну.").arg(toggleKey) : "")
     readonly property alias wireData: wires.wd    // лінії (для перевірки)
 
     // ── живий показ: що натиснуто ──
@@ -75,7 +75,7 @@ Item {
     property string lastKey: ""
     property real wheelAt: 0
     readonly property var onMap: computeOn(engine, clickBtn, rsv, pad)
-    property var logLines: [qsTr("Просто тисни клавіші, кнопки миші, крути колесо над геймпадом і рухай мишею: джойстик покаже, що отримає приставка.")]
+    property var logLines: [qsTr("Тисни клавіші й кнопки миші, крути коліщатко над геймпадом і рухай мишею — геймпад на екрані покаже, що отримає приставка.")]
 
     // ── допоміжне ──
     function clean(n) { return String(n || "").replace(/\s*\((?:утримувати\s*)?[LR][123]\)|\s*\([✕○□△]\)|\s*\(тачпад\)|\s*\(утримувати\)/g, ""); }
@@ -100,18 +100,18 @@ Item {
             // тримаєш клавішу: стік крутиться по колу (↻ за годинниковою, ↺ проти)
             const sp = b.spin || {}, arrow = (v) => v > 0 ? "↻" : "↺";
             if (sp.l && sp.r) return qsTr("тримай: лівий %1, правий %2").arg(arrow(sp.l)).arg(arrow(sp.r));
-            return sp.r ? qsTr("тримай: ↺ або ↻, ще можна колом мишею") : qsTr("тримай: ↺ або ↻");
+            return sp.r ? qsTr("тримай: ↺ або ↻ чи веди мишею по колу") : qsTr("тримай: ↺ або ↻");
         }
         if (d === "precise") return qsTr("тримай: клавіші руху крутять стік по колу");
         if (d === "hold_stick") return qsTr("натисни: правий стік тримає напрям від миші");
         if (d === "hotwire") return qsTr("тримай: стіки назустріч, миша вгору-вниз");
         if (d === "cycle") {
             const z = b.aim && b.aim.btn && b.aim.btn[0];
-            if (z === "DPAD_UP" || z === "DPAD_DOWN") return qsTr("по колу; у прицілі ближче й далі");
+            if (z === "DPAD_UP" || z === "DPAD_DOWN") return qsTr("по колу; у прицілі — наблизити й віддалити");
             return aimPn(b) ? qsTr("по колу; у прицілі: %1").arg(aimPn(b)) : qsTr("по колу");
         }
         if (b.when) return pn + qsTr(", у прицілі");
-        if (d === "tap") return qsTr("на джойстику: %1 коротко").arg(pn);
+        if (d === "tap") return qsTr("на геймпаді: коротко %1").arg(pn);
         if (b.profile === "toggle") return qsTr("вручну, якщо програма помилилась");
         if (b.profile && !b.btn) return qsTr("режим");
         return pn;
@@ -141,10 +141,10 @@ Item {
             const foot = profOf(c, "foot"), tog = glob.find((x) => x.profile === "toggle" && x.key);
             const keys = ["foot", "vehicle", "air"].map(modeKey).filter((k) => k);
             const ent = foot ? tagged(foot).find((x) => x.id === "vehicle" && x.key) : null;
-            v.hint = qsTr("Режим у грі перемикається сам: сів у машину — «Транспорт», вийшов — «Пішки» (програма бачить опір педалей на курках). Затиснуті W A S D одразу діють у новому режимі. ")
-                + (ent ? qsTr("%1 лише дія в грі (△: сісти, взяти, відчинити), режим вона не міняє. ").arg(bold(kname(ent.key))) : "")
-                + (tog ? qsTr("Якщо помилилась: %1 перемикає пішки і транспорт").arg(bold(kname(tog.key))) + (keys.length ? qsTr(", ") : qsTr(". ")) : qsTr("Якщо треба вручну: "))
-                + (keys.length ? qsTr("%1 обирають режим (на MacBook: Fn + F1), або клацни вкладку тут.").arg(keys.map((k) => bold(kname(k))).join(", "))
+            v.hint = qsTr("Режим у грі перемикається сам: сів у машину — «Транспорт», вийшов — «Пішки» (програма розпізнає це за опором курків). Затиснуті W A S D одразу діють у новому режимі. ")
+                + (ent ? qsTr("%1 — лише дія в грі (△: сісти, взяти, відчинити), режиму вона не змінює. ").arg(bold(kname(ent.key))) : "")
+                + (tog ? qsTr("Якщо програма помилилась, %1 перемикає пішки і транспорт").arg(bold(kname(tog.key))) + (keys.length ? qsTr(", ") : qsTr(". ")) : qsTr("Якщо треба вручну: "))
+                + (keys.length ? qsTr("%1 перемикають режим (на MacBook: Fn + F1). Або клацни вкладку тут.").arg(keys.map((k) => bold(kname(k))).join(", "))
                                : qsTr("клацни вкладку тут."));
             // колесо зброї: поки тримаєш його клавішу, сектор обирають ще й клавішами руху
             const wheel = foot ? tagged(foot).find((x) => x.btn && x.btn.length === 1 && x.btn[0] === "L1" && !x["do"]) : null;
@@ -154,11 +154,11 @@ Item {
                 v.hintShort = qsTr("Колесо зброї: тримай %1 і обирай сектор клавішами %2, коліщатком або мишею.")
                     .arg(bold(kname(wheel.key))).arg(["up", "left", "down", "right"].map((id) => { const b = tagged(foot).find((x) => x.id === id); return b && b.key ? bold(kname(b.key)) : ""; }).filter((k) => k).join(" "));
             if (wheel && wheel.key && up)
-                v.hint += qsTr("<br>Колесо зброї: тримай %1 і обирай сектор клавішами %2, коліщатком або мишею. Цифра зброї: натисни, щоб одразу взяти, або тримай, щоб колесо лишилось відкритим.")
+                v.hint += qsTr("<br>Колесо зброї: тримай %1 і обирай сектор клавішами %2, коліщатком або мишею. Клавіша з цифрою: натисни, щоб одразу взяти зброю, або тримай, щоб колесо лишилось відкритим.")
                     .arg(bold(kname(wheel.key))).arg(["up", "left", "down", "right"].map((id) => { const b = tagged(foot).find((x) => x.id === id); return b && b.key ? bold(kname(b.key)) : ""; }).filter((k) => k).join(" "));
             // 118: GTA VI — хрестовина на літерах, як на геймпаді: коротко одна дія, тримай — друга
             if (c.layout === "gta6")
-                v.hint += qsTr("<br>Де в назві дві дії через «/», клавіша працює як кнопка геймпада: коротко — перша, тримай — друга (%1: телефон / WAiNK). У прицілі %1 і %2 — масштаб, %3 — інше плече, %4 — підірвати.")
+                v.hint += qsTr("<br>Якщо в назві дві дії через «/», клавіша працює як кнопка геймпада: коротке натискання — перша дія, утримання — друга (%1: телефон / WAiNK). У прицілі %1 і %2 — масштаб, %3 — інше плече, %4 — підірвати.")
                     .arg(bold(kname((tagged(foot).find((x) => x.id === "phone") || {}).key)))
                     .arg(bold(kname((tagged(foot).find((x) => x.id === "minimap") || {}).key)))
                     .arg(bold(kname((tagged(foot).find((x) => x.id === "radio") || {}).key)))
@@ -168,19 +168,19 @@ Item {
             const vk = (id) => { const b = veh ? tagged(veh).find((x) => x.id === id) : null; return b && b.key ? bold(kname(b.key)) : ""; };
             const fk = (id) => { const b = foot ? tagged(foot).find((x) => x.id === id) : null; return b && b.key ? bold(kname(b.key)) : ""; };
             if (c.layout === "gta6" && !root.tight && vk("exit_running") && vk("exit"))
-                v.hint += qsTr("<br>Комбінації з гри. У машині: %1 — вийти, мотор лишається працювати (△ двічі, так само %2 двічі), тримай %2 — зупинитись і вийти, %3 — радіо вимкнути (← двічі). Пішки: %4 + %5 — огляд від першої особи, %4 + %6 — жест, %7 і тримай %8 — штовхнути чи перевернути авто.")
+                v.hint += qsTr("<br>Комбінації з гри. У машині: %1 — вийти, не глушачи мотор (△ двічі; так само %2 двічі), тримай %2 — зупинитись і вийти, %3 — вимкнути радіо (← двічі). Пішки: %4 + %5 — огляд від першої особи, %4 + %6 — жест, %7 і тримай %8 — штовхнути чи перевернути авто.")
                     .arg(vk("exit_running")).arg(vk("exit")).arg(vk("radio_toggle") || "—")
                     .arg(fk("aim")).arg(fk("look_back")).arg(fk("cover")).arg(fk("run")).arg(fk("melee"));
         } else {
-            v.hint = qsTr("Для цієї розкладки один набір клавіш на все.");
+            v.hint = qsTr("У цій розкладці один набір клавіш для всіх режимів.");
         }
         // 113: плавні стіки з клавіатури — підказка про жести (у «?» в головному вікні і в довідці)
         const byDo = (d) => glob.find((x) => x["do"] === d && x.key);
         const pre = byDo("precise"), hold = byDo("hold_stick"), hot = byDo("hotwire");
         const parts = [];
-        if (hot) parts.push(qsTr("Завести без ключа: тримай %1 — стіки до упору назустріч, мишею вгору-вниз шукай точку дотику (коліщатко і ↑ ↓ дрібно).").arg(bold(kname(hot.key))));
-        if (pre) parts.push(qsTr("Точний рух: тримай %1 — клавіші руху крутять лівий стік по колу плавно, відпустиш їх — стік стоїть; коротке натискання вмикає до наступного.").arg(bold(kname(pre.key))));
-        if (hold) parts.push(qsTr("Утримати камеру: %1 — правий стік тримає напрям від миші, поки не натиснеш ще раз.").arg(bold(kname(hold.key))));
+        if (hot) parts.push(qsTr("Завести без ключа: тримай %1 — стіки до упору назустріч, мишею вгору-вниз шукай точку дотику (точніше — коліщатком і ↑ ↓).").arg(bold(kname(hot.key))));
+        if (pre) parts.push(qsTr("Точний рух: тримай %1, і клавіші руху плавно крутять лівий стік по колу; відпустиш їх — стік зупиниться. Коротке натискання вмикає режим до наступного натискання.").arg(bold(kname(pre.key))));
+        if (hold) parts.push(qsTr("Утримати камеру: %1 — правий стік тримає напрям, заданий мишею, доки не натиснеш ще раз.").arg(bold(kname(hold.key))));
         v.more = parts.join(" ");
         if (v.more && m !== "global" && !root.tight)
             v.hint += "<br>" + v.more;
@@ -336,11 +336,11 @@ Item {
             return;
         const cl = r.cleared || [];
         if (cl.length === 1)
-            toast(qsTr("%1 була на дії «%2». Та дія тепер без клавіші.").arg(kname(key)).arg(clean(cl[0].name)));
+            toast(qsTr("%1 була призначена на «%2». Тепер ця дія без клавіші.").arg(kname(key)).arg(clean(cl[0].name)));
         else if (cl.length > 1)
-            toast(qsTr("%1 була на діях %2. Ці дії тепер без клавіші.").arg(kname(key)).arg(cl.map((x) => "«" + clean(x.name) + "»").filter((x, i, a) => a.indexOf(x) === i).join(", ")));
+            toast(qsTr("%1 була призначена на дії %2. Тепер ці дії без клавіші.").arg(kname(key)).arg(cl.map((x) => "«" + clean(x.name) + "»").filter((x, i, a) => a.indexOf(x) === i).join(", ")));
         else
-            toast(key ? qsTr("«%1» тепер на %2").arg(clean(w.name)).arg(kname(key)) : qsTr("З дії «%1» клавішу прибрано").arg(clean(w.name)));
+            toast(key ? qsTr("«%1» тепер на %2").arg(clean(w.name)).arg(kname(key)) : qsTr("Клавішу прибрано з дії «%1»").arg(clean(w.name)));
         cfg = Chiaki.settings.anyplayControls();
     }
     function resetKeys() {
@@ -389,7 +389,7 @@ Item {
         else if (aimNow(b)) log(lab + " → " + aimPn(b) + qsTr(", поки тримаєш (%1): ").arg(aimWhere(b)) + nm);
         else if (d === "cycle") log(lab + " → " + nm + qsTr(" (по колу)"));
         else if (d === "macro") log(lab + " → " + nm + qsTr(" (комбінація)"));
-        else if (d === "precise") log(lab + " → " + qsTr("точний рух: тримай і крути стік клавішами руху, або відпусти одразу, щоб увімкнути"));
+        else if (d === "precise") log(lab + " → " + qsTr("точний рух: тримай і крути стік клавішами руху або натисни коротко, щоб увімкнути"));
         else if (d === "hold_stick") log(lab + " → " + qsTr("утримати правий стік: рухай мишею над геймпадом, стік стоїть"));
         else if (d === "hotwire") log(lab + " → " + qsTr("завести без ключа: обидва стіки назустріч, веди мишею вгору-вниз над геймпадом"));
         else if (b.l && b.l.length === 2) log(lab + " → " + qsTr("лівий стік: ") + nm);
@@ -433,7 +433,7 @@ Item {
     onLiveChanged: {
         Chiaki.settings.anyplayPadPreview(live);   // поки екран живий, геймпад не ходить по меню, а світить кнопки
         if (live && Chiaki.controllers.length)
-            log(qsTr("Підключено геймпад. Натискай кнопки: на схемі засвітиться те саме"));
+            log(qsTr("Геймпад підключено. Натискай кнопки — на схемі засвітяться ті самі"));
         releaseAll();
         engine = ({ buttons: [], lx: 0, ly: 0, rx: 0, ry: 0, profile: "" });
         rsv = [0, 0];
@@ -450,7 +450,7 @@ Item {
         target: Chiaki
         function onControllersChanged() {
             if (root.live)
-                root.log(Chiaki.controllers.length ? qsTr("Підключено геймпад. Натискай кнопки: на схемі засвітиться те саме") : qsTr("Геймпад відключено"));
+                root.log(Chiaki.controllers.length ? qsTr("Геймпад підключено. Натискай кнопки — на схемі засвітяться ті самі") : qsTr("Геймпад відключено"));
         }
     }
     Connections {
@@ -701,7 +701,7 @@ Item {
                 if (!id) return;
                 root.reload();
                 root.setLayout(id);
-                root.toast(qsTr("Додано «%1». Щоб змінити клавішу, клацни на неї і натисни нову").arg(name));
+                root.toast(qsTr("Додано «%1». Щоб змінити клавішу, клацни на неї й натисни нову.").arg(name));
             }
             close();
         }
@@ -729,7 +729,7 @@ Item {
                 width: parent.width
                 visible: !layoutEdit.item
                 wrapMode: Text.WordWrap
-                text: qsTr("Клавіші спершу як в «Іншої гри»: кожна кнопка геймпада на своїй клавіші. Потім зміни їх під цю гру, усе збережеться окремо для неї.")
+                text: qsTr("Спершу клавіші такі самі, як у розкладці «Інша гра»: кожна кнопка геймпада на своїй клавіші. Зміни їх під цю гру — налаштування збережуться окремо для неї.")
                 color: ap.mute
                 font.family: ap.body; font.pixelSize: 13; lineHeight: 1.25
             }
@@ -1621,8 +1621,8 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: bottomBox.width - 160 - tipsRow.width
-                        text: bottomBox.idle ? (width >= 620 ? qsTr("Зараз клавіші й геймпад ходять меню. Щоб змінити чи перевірити, натисни кнопку праворуч або клацни по геймпаду.")
-                                                             : qsTr("Зараз клавіші й геймпад ходять меню. Щоб змінити, натисни кнопку праворуч."))
+                        text: bottomBox.idle ? (width >= 620 ? qsTr("Зараз клавіші й геймпад керують меню. Щоб змінити чи перевірити керування, натисни кнопку праворуч або клацни по геймпаду.")
+                                                             : qsTr("Зараз клавіші й геймпад керують меню. Щоб змінити клавіші, натисни кнопку праворуч."))
                             : root.logLines.length ? root.logLines[0] : ""
                         elide: Text.ElideRight
                         color: bottomBox.idle ? ap.mute : ap.cyan
@@ -1636,9 +1636,9 @@ Item {
                     spacing: Math.round(14 * root.k)
                     Repeater {
                         model: bottomBox.idle ? []
-                            : root.inGame ? [[qsTr("Змінити:"), qsTr("клацни клавішу")], [qsTr("Прибрати:"), "Backspace"],
+                            : root.inGame ? [[qsTr("Змінити:"), qsTr("натисни клавішу")], [qsTr("Прибрати:"), "Backspace"],
                                              [qsTr("Готово:"), Chiaki.controllers.length ? qsTr("Esc або утримай ○") : "Esc"]]
-                            : [[qsTr("Змінити:"), qsTr("клацни клавішу")], [qsTr("Прибрати:"), "Backspace"], [qsTr("Меню AnyPlay:"), "`"]]
+                            : [[qsTr("Змінити:"), qsTr("натисни клавішу")], [qsTr("Прибрати:"), "Backspace"], [qsTr("Меню AnyPlay:"), "`"]]
                         Text {
                             required property var modelData
                             anchors.verticalCenter: parent.verticalCenter
@@ -1759,16 +1759,16 @@ Item {
                         { name: "auto_vehicle", t: qsTr("Автоматично визначати транспорт"),
                           d: root.autoVehicleText },
                         { name: "haptic_strong", t: qsTr("Віддача на екрані: сильно"),
-                          d: qsTr("Край екрана від вібрації яскравіший і згасає довше. Саму віддачу вмикає перемикач «Віддача на екрані» в меню гри.") },
+                          d: qsTr("Підсвітка країв екрана від вібрації стає яскравішою й згасає повільніше. Сам ефект вмикає перемикач «Віддача на екрані» в меню гри.") },
                         { name: "kick_screen", t: qsTr("Віддача від пострілів і ударів"),
-                          d: qsTr("Постріл (ЛКМ) і удар з клавіатури теж дають поштовх на край екрана, навіть якщо гра не шле вібрацію.") },
+                          d: qsTr("Постріл (ЛКМ) і удар із клавіатури теж дають віддачу на краю екрана, навіть якщо гра не надсилає вібрації.") },
                         { name: "tremor", t: qsTr("Тремор камери від вібрації"),
-                          d: qsTr("Сильна вібрація (вибух, удар) на мить смикає камеру в грі. Лише коли граєш клавіатурою; з геймпадом нічого не міняється.") },
+                          d: qsTr("Сильна вібрація (вибух, удар) на мить смикає камеру в грі. Працює лише з клавіатурою, з геймпадом нічого не змінюється.") },
                         { name: "aim_slow", t: qsTr("Повільніша миша в прицілі"),
-                          d: qsTr("Поки тримаєш приціл (ПКМ) пішки, чутливість миші 60 %: легше вести ціль.") },
-                        { name: "menu_create", t: qsTr("Create на геймпаді 1 с відкриває меню AnyPlay"),
-                          d: qsTr("Коротке натискання Create іде в гру як завжди (з запізненням до секунди).") },
-                        { name: "menu_sticks", t: qsTr("L3 + R3 разом 1 с теж відкриває меню"),
+                          d: qsTr("Коли пішки тримаєш приціл (ПКМ), чутливість миші знижується до 60 % — так легше вести ціль.") },
+                        { name: "menu_create", t: qsTr("Утримання Create на геймпаді (1 с) відкриває меню AnyPlay"),
+                          d: qsTr("Коротке натискання Create передається в гру як зазвичай (із затримкою до секунди).") },
+                        { name: "menu_sticks", t: qsTr("Утримання L3 + R3 протягом 1 с теж відкриває меню"),
                           d: qsTr("Якщо Create на твоєму геймпаді не працює.") }
                     ]
                     Item {
@@ -1892,7 +1892,7 @@ Item {
             const second = [{ t: qsTr("Натиснути: ") + (b ? rowName(cfg, mode, n, b) : qsTr("нічого")) }].concat(b ? [keyChip(b)] : []);
             return first.length ? [first, second] : [second];
         }
-        return b ? [[{ t: rowName(cfg, mode, n, b) }, keyChip(b)]] : [[{ t: qsTr("У цьому режимі нічого") }]];
+        return b ? [[{ t: rowName(cfg, mode, n, b) }, keyChip(b)]] : [[{ t: qsTr("У цьому режимі нічого не призначено") }]];
     }
 
     // ── складові ──
@@ -1990,7 +1990,7 @@ Item {
             Text {
                 id: kcText
                 anchors.centerIn: parent
-                text: kc.isWait ? qsTr("тисни…") : kc.fixed ? kc.fixedText : (kc.chip && kc.chip.key ? kc.chip.keyName : qsTr("немає"))
+                text: kc.isWait ? qsTr("натисни…") : kc.fixed ? kc.fixedText : (kc.chip && kc.chip.key ? kc.chip.keyName : qsTr("немає"))
                 color: kc.isWait ? ap.dark : kc.isEmpty ? "#99ffffff" : "#ffffff"
                 font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: Math.max(11, Math.round(11 * root.k + (root.big ? 1 : 0)))
             }

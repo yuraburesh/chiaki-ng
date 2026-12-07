@@ -13,6 +13,7 @@
 int real_main(int argc, char *argv[]);
 int main(int argc, char *argv[]) { return real_main(argc, argv); }
 
+#include "anyplayi18n.h"
 #include <streamsession.h>
 #include <settings.h>
 #include <host.h>
@@ -152,6 +153,7 @@ int real_main(int argc, char *argv[])
 	QtWebEngineQuick::initialize();
 #endif
 	QApplication app(argc, argv);
+	AnyPlayI18n::install();   // 166: мова програми (вибір або мова системи), до завантаження QML
 
 	// шрифти нового дизайну AnyPlay: Oswald для заголовків, Inter для тексту (обидва під ліцензією OFL, файли в gui/res/fonts)
 	for(const char *f : {"Oswald-Regular", "Oswald-Medium", "Oswald-SemiBold", "Inter-Regular", "Inter-Medium", "Inter-SemiBold"})

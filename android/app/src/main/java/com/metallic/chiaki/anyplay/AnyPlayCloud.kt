@@ -126,6 +126,7 @@ object AnyPlayCloud
 			val token = token(context)
 			if(auth && token.isNotEmpty())
 				conn.setRequestProperty("Authorization", "Bearer $token")
+				conn.setRequestProperty("X-AnyPlay-Lang", AnyPlayI18n.lang)
 			if(method != "GET")
 			{
 				conn.doOutput = true
@@ -216,9 +217,9 @@ object AnyPlayCloud
 		if(!prefs.getBoolean(KEY_LIVE, false) && !crashed)
 			return
 		prefs.edit().putBoolean(KEY_LIVE, false).putLong(KEY_CRASH_REPORTED, maxOf(crashAt, 1L)).apply()
-		AnyPlayDiag.w("Минулого разу програма закрилась несподівано${if(crashed) " (є запис падіння)" else ""}: надсилаю журнал")
+		AnyPlayDiag.w(tr("Минулого разу програма закрилась несподівано{0}: надсилаю журнал", if(crashed) " (є запис падіння)" else ""))
 		uploadLog(context, "error", "Минулого разу гра закрилась несподівано (застосунок перезапустився)" +
-			if(crashed) ", є запис падіння" else "", force = true)
+			if(crashed) tr(", є запис падіння") else "", force = true)
 	}
 
 	// AnyPlay 118.1: журнал для підтримки. До 118 бралися лише 2 останні сесії (хвости по 160 КБ), тож з багатьох спроб
@@ -244,7 +245,7 @@ object AnyPlayCloud
 		fun flush()
 		{
 			if(repeats > 0)
-				sb.append("    … (ще ").append(repeats).append(" разів)\n")
+				sb.append(tr("    … (ще ")).append(repeats).append(tr(" разів)\n"))
 			repeats = 0
 		}
 		for(line in text.split('\n'))
@@ -274,7 +275,7 @@ object AnyPlayCloud
 			java.io.RandomAccessFile(f, "r").use { raf ->
 				val h = ByteArray(headBytes.toInt()); raf.readFully(h)
 				val t = ByteArray(tailBytes.toInt()); raf.seek(size - tailBytes); raf.readFully(t)
-				squeeze(String(h, Charsets.UTF_8)) + "\n… (пропущено ${(size - headBytes - tailBytes) / 1024} КБ) …\n" + squeeze(String(t, Charsets.UTF_8))
+				squeeze(String(h, Charsets.UTF_8)) + tr("\n… (пропущено {0} КБ) …\n", (size - headBytes - tailBytes) / 1024) + squeeze(String(t, Charsets.UTF_8))
 			}
 		if(all.length <= max)
 			return all
@@ -293,7 +294,7 @@ object AnyPlayCloud
 		val nl = all.indexOf('\n', from)
 		if(nl in from until all.length - 1)
 			from = nl + 1   // хвіст — з початку рядка
-		return head + "\n… (пропущено ${from - headEnd} символів) …\n\n" + all.substring(from)
+		return head + tr("\n… (пропущено {0} символів) …\n\n", from - headEnd) + all.substring(from)
 	}
 
 	/** Журнали гри (chiaki) за останні дві години і logcat застосунку */
@@ -309,18 +310,18 @@ object AnyPlayCloud
 		{
 			val crashes = AnyPlayDiag.crashReport(context)
 			if(crashes.isNotEmpty())
-				sb.append("\n===== ПАДІННЯ І ЗАВИСАННЯ =====").append(crashes).append("\n")
+				sb.append(tr("\n===== ПАДІННЯ І ЗАВИСАННЯ =====")).append(crashes).append("\n")
 			val app = AnyPlayDiag.appLogTail(context, 60 * 1024)
 			if(app.isNotEmpty())
-				sb.append("\n===== журнал програми =====\n").append(app).append("\n")
+				sb.append(tr("\n===== журнал програми =====\n")).append(app).append("\n")
 		}
 		catch(e: Exception) {}
 		try
 		{
 			val p = AnyPlayQuality.videoProfile(context)
-			sb.append("Відео для наступної гри: ").append(p.width).append("x").append(p.height).append(", ").append(p.maxFPS)
-				.append(" кадрів, ").append(p.codec).append(", ").append(p.bitrate).append(" кбіт/с; якість ").append(AnyPlayQuality.name(context))
-				.append("; кольори ").append(if(AnyPlayPicture.params(context) == null) "типові" else "змінені (обробка відеокартою)").append("\n")
+			sb.append(tr("Відео для наступної гри: ")).append(p.width).append("x").append(p.height).append(", ").append(p.maxFPS)
+				.append(tr(" кадрів, ")).append(p.codec).append(", ").append(p.bitrate).append(tr(" кбіт/с; якість ")).append(AnyPlayQuality.name(context))
+				.append(tr("; кольори ")).append(if(AnyPlayPicture.params(context) == null) tr("типові") else tr("змінені (обробка відеокартою)")).append("\n")
 		}
 		catch(e: Exception) {}
 		var logcatPart: String
@@ -332,9 +333,9 @@ object AnyPlayCloud
 			val sq = squeeze(text)
 			logcatPart = if(sq.length > LOG_LOGCAT_MAX) "…\n" + sq.substring(sq.length - LOG_LOGCAT_MAX) else sq
 			if(logcatPart.isBlank())
-				logcatPart = "(logcat порожній)\n"
+				logcatPart = tr("(logcat порожній)\n")
 		}
-		catch(e: Exception) { logcatPart = "(logcat недоступний: ${e.javaClass.simpleName})\n" }
+		catch(e: Exception) { logcatPart = tr("(logcat недоступний: {0})\n", e.javaClass.simpleName) }
 		try
 		{
 			val dir = File(context.filesDir, "session_logs")
@@ -342,13 +343,13 @@ object AnyPlayCloud
 			val all = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".log") }?.sortedByDescending { it.lastModified() } ?: listOf()
 			// за дві години (до 6), а якщо таких немає — хоч останній
 			val files = all.filter { now - it.lastModified() <= LOG_SESSIONS_AGE_MS }.take(LOG_SESSIONS_MAX).ifEmpty { all.take(1) }
-			sb.append("Журналів гри за 12 год: ").append(files.size).append(" (усього на телефоні ").append(all.size).append(")\n")
+			sb.append(tr("Журналів гри за 12 год: ")).append(files.size).append(tr(" (усього на телефоні ")).append(all.size).append(")\n")
 			val budget = (LOG_TEXT_MAX - sb.length - logcatPart.length - 2048).coerceAtLeast(64 * 1024)
 			val each = budget / files.size.coerceAtLeast(1)
 			for(f in files.reversed())
 				sb.append("\n===== ").append(f.name).append(" =====\n").append(sessionPart(f, each))
 		}
-		catch(e: Exception) { sb.append("\n(журнал гри недоступний: ").append(e.javaClass.simpleName).append(")\n") }
+		catch(e: Exception) { sb.append(tr("\n(журнал гри недоступний: ")).append(e.javaClass.simpleName).append(")\n") }
 		sb.append("\n===== logcat =====\n").append(logcatPart)
 		return sb.toString()
 	}
@@ -387,7 +388,7 @@ object AnyPlayCloud
 			val last = prefs.getLong(KEY_LOG_SENT, 0)
 			if(now - last in 0 until LOG_AUTO_GAP_MS)
 			{
-				AnyPlayDiag.i("Журнал ($reason: $note) не надсилаю: минулий був ${(now - last) / 1000} с тому")
+				AnyPlayDiag.i(tr("Журнал ({0}: {1}) не надсилаю: минулий був {2} с тому", reason, note, (now - last) / 1000))
 				return
 			}
 			prefs.edit().putLong(KEY_LOG_SENT, now).apply()
@@ -410,10 +411,10 @@ object AnyPlayCloud
 				conn.setFixedLengthStreamingMode(body.size)
 				conn.outputStream.use { it.write(body) }
 				val code = conn.responseCode
-				AnyPlayDiag.i("Журнал ($reason) надіслано: ${text.size / 1024} КБ тексту, ${body.size / 1024} КБ стиснуто, відповідь $code")
+				AnyPlayDiag.i(tr("Журнал ({0}) надіслано: {1} КБ тексту, {2} КБ стиснуто, відповідь {3}", reason, text.size / 1024, body.size / 1024, code))
 				onDone?.invoke(code)
 			}
-			catch(e: Throwable) { AnyPlayDiag.w("Журнал не надіслано: ${e.javaClass.simpleName}"); onDone?.invoke(-1) }   // 130: і нестача пам'яті теж
+			catch(e: Throwable) { AnyPlayDiag.w(tr("Журнал не надіслано: {0}", e.javaClass.simpleName)); onDone?.invoke(-1) }   // 130: і нестача пам'яті теж
 			finally { conn?.disconnect() }
 		}.apply { isDaemon = true; name = "anyplay-log" }.start()
 	}
@@ -467,14 +468,14 @@ object AnyPlayCloud
 
 	private fun findTarget(context: Context, session: JSONObject): PlayTarget
 	{
-		val console = session.optJSONObject("console") ?: return PlayError("Сервер не передав приставку. Спробуй ще раз за хвилину.", "AP-NO-CONSOLE")
+		val console = session.optJSONObject("console") ?: return PlayError(tr("Сервер не надіслав даних приставки. Спробуй ще раз за хвилину."), "AP-NO-CONSOLE")
 		// 128: телефон у тій самій мережі, що й приставка (вдома в адміна) — напряму, як на комп'ютері: за секунди
 		AnyPlayLan.target(context, console, AnyPlayQuality.videoProfile(context))?.let { return PlayReady(it, session.optBoolean("guest")) }
 		val remote = console.optJSONObject("remote") ?: JSONObject()
 		val token = remote.optString("auth_token")
 		val account = try { Base64.decode(remote.optString("account_id"), Base64.DEFAULT) } catch(e: Exception) { ByteArray(0) }
 		if(token.isEmpty() || account.size != 8)
-			return PlayError("Вхід у PSN для цієї приставки ще не готовий. Напиши в підтримку через бота.", "AP-NO-PSN")
+			return PlayError(tr("Вхід у PSN для цієї приставки ще не готовий. Напиши в підтримку через бота."), "AP-NO-PSN")
 		ensureCa(context)
 		val nickname = console.optJSONObject("host")?.optString("server_nickname") ?: ""
 		var list = ChiakiPsn.listDevices(token)
@@ -484,9 +485,9 @@ object AnyPlayCloud
 		val enabled = devices.filter { it.remotePlayEnabled }
 		val device = enabled.firstOrNull { it.name == nickname } ?: enabled.firstOrNull()
 			?: return if(devices.isEmpty())
-				PlayError("Приставку не знайдено в акаунті PSN. Можливо, її відв'язали від акаунта. Напиши в підтримку через бота.", "PSN-LIST 0 PS5")
+				PlayError(tr("Приставку не знайдено в акаунті PSN. Можливо, її відв'язали від акаунта. Напиши в підтримку через бота."), "PSN-LIST 0 PS5")
 			else
-				PlayError("Приставка є в акаунті PSN, але на ній вимкнено дистанційне відтворення або вона вимкнена повністю. Напиши в підтримку через бота.",
+				PlayError(tr("Приставка є в акаунті PSN, але на ній вимкнено дистанційне відтворення або вона вимкнена повністю. Напиши в підтримку через бота."),
 					"PSN-LIST ${devices.size} PS5, RP off")
 		// 155: ключі прив'язки й для гри через PSN — щоб підключитися напряму до зовнішньої адреси приставки,
 		// якщо «пробити» не вдасться (мобільний інтернет)
@@ -520,13 +521,13 @@ object AnyPlayCloud
 	/** Зрозумілий текст за технічними подробицями помилки запиту до Sony */
 	fun sonyText(context: Context, http: Int, curl: Int): String = when
 	{
-		!online(context) -> "Немає інтернету на телефоні. Увімкни Wi-Fi або мобільний інтернет і спробуй ще раз."
-		http == 401 || http == 403 -> "Sony не прийняла вхід у PSN для цієї приставки: ключ входу застарів. Спробуй ще раз за хвилину. Якщо повторюється, напиши в підтримку через бота."
-		http == 429 || http >= 500 -> "Сервери Sony зараз не відповідають (збій на боці Sony). Спробуй ще раз за кілька хвилин."
-		curl in CURL_TLS -> "Не вдалося встановити захищене з'єднання із серверами Sony. Перевір, що на телефоні правильні дата й час (краще автоматично), і спробуй ще раз."
-		curl == 6 -> "Телефон не знаходить сервери Sony у цій мережі. Перевір інтернет або спробуй інший Wi-Fi чи мобільний інтернет."
-		curl == 7 || curl == 28 || curl == 52 || curl == 55 || curl == 56 -> "Сервери Sony не відповідають через цю мережу. Спробуй ще раз або підключись до іншого Wi-Fi чи мобільного інтернету."
-		else -> "Sony зараз не відповідає. Спробуй ще раз за хвилину. Якщо повторюється, напиши в підтримку через бота."
+		!online(context) -> tr("На телефоні немає інтернету. Увімкни Wi-Fi або мобільний інтернет і спробуй ще раз.")
+		http == 401 || http == 403 -> tr("Sony не прийняла вхід у PSN для цієї приставки: ключ входу застарів. Спробуй ще раз за хвилину. Якщо помилка повториться, напиши в підтримку через бота.")
+		http == 429 || http >= 500 -> tr("Сервери Sony зараз не відповідають: збій на їхньому боці. Спробуй ще раз за кілька хвилин.")
+		curl in CURL_TLS -> tr("Не вдалося встановити захищене з'єднання із серверами Sony. Перевір, чи правильні дата й час на телефоні (краще ввімкнути автоматичне налаштування), і спробуй ще раз.")
+		curl == 6 -> tr("Телефон не знаходить сервери Sony у цій мережі. Перевір інтернет або спробуй інший Wi-Fi чи мобільний інтернет.")
+		curl == 7 || curl == 28 || curl == 52 || curl == 55 || curl == 56 -> tr("Сервери Sony не відповідають через цю мережу. Спробуй ще раз або підключись до іншого Wi-Fi чи мобільного інтернету.")
+		else -> tr("Sony зараз не відповідає. Спробуй ще раз за хвилину. Якщо помилка повториться, напиши в підтримку через бота.")
 	}
 
 	private fun listError(context: Context, list: PsnDeviceList): PlayError =
@@ -542,12 +543,12 @@ object AnyPlayCloud
 		val code = techCode("PSN-$step", diag.http, diag.curl, "E$error" + if(online(context)) "" else " offline")
 		val text = when
 		{
-			!online(context) -> "Немає інтернету на телефоні. Увімкни Wi-Fi або мобільний інтернет і спробуй ще раз."
+			!online(context) -> tr("На телефоні немає інтернету. Увімкни Wi-Fi або мобільний інтернет і спробуй ще раз.")
 			diag.http > 0 || diag.curl != 0 || step <= 2 -> sonyText(context, diag.http, diag.curl)
-			step == 3 -> "Не вдалося підготувати з'єднання через твою мережу: вона не пропускає потрібні запити. Спробуй інший Wi-Fi або мобільний інтернет."
-			step == 4 && (error == 8 || error == 15) -> "Приставка не відповіла. Можливо, вона вимкнена повністю (не в режимі спокою) або втратила інтернет. Спробуй ще раз за хвилину, а якщо не допоможе, напиши в підтримку через бота."
-			step == 4 -> "Приставка не прийняла підключення. Спробуй ще раз за хвилину, а якщо не допоможе, напиши в підтримку через бота."
-			else -> "Не вдалося пробити з'єднання з приставкою через твою мережу. Так буває з мобільним інтернетом деяких операторів і з деякими роутерами. Спробуй інший Wi-Fi або мобільний інтернет."
+			step == 3 -> tr("Не вдалося підготувати з'єднання через твою мережу: вона не пропускає потрібні запити. Спробуй інший Wi-Fi або мобільний інтернет.")
+			step == 4 && (error == 8 || error == 15) -> tr("Приставка не відповіла. Можливо, вона повністю вимкнена (не в режимі спокою) або втратила інтернет. Спробуй ще раз за хвилину, а якщо не допоможе, напиши в підтримку через бота.")
+			step == 4 -> tr("Приставка не прийняла підключення. Спробуй ще раз за хвилину, а якщо не допоможе, напиши в підтримку через бота.")
+			else -> tr("Не вдалося встановити з'єднання з приставкою через твою мережу. Таке буває з мобільним інтернетом деяких операторів і з деякими роутерами. Спробуй інший Wi-Fi або мобільний інтернет.")
 		}
 		return PlayError(text, code).also { noteError(context, it) }
 	}

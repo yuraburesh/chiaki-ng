@@ -38,7 +38,7 @@ const char *anyplayPlatform()
 }
 
 static QString textNetwork() { return AnyPlayUpdater::tr("Не вдалося завантажити оновлення. Перевір інтернет."); }
-static QString textCorrupt() { return AnyPlayUpdater::tr("Файл пошкоджений, спробуй ще раз."); }
+static QString textCorrupt() { return AnyPlayUpdater::tr("Файл оновлення пошкоджено. Спробуй ще раз."); }
 
 AnyPlayUpdater::AnyPlayUpdater(AnyPlayCloud *cloud, QmlBackend *backend, QObject *parent)
 	: QObject(parent), cloud(cloud), backend(backend)
@@ -707,7 +707,7 @@ void AnyPlayUpdater::readLastAttempt()
 	if(!mac_manual.isEmpty() && QFileInfo::exists(mac_manual))
 	{
 		reveal_path_ = mac_manual;
-		setPhase(QStringLiteral("error"), tr("macOS не дала замінити програму автоматично. Ми показали нову версію у Finder: перетягни AnyPlay у папку «Програми» і погодься замінити стару."));
+		setPhase(QStringLiteral("error"), tr("macOS не дозволила замінити програму автоматично. Нову версію відкрито у Finder: перетягни AnyPlay у папку «Програми» і погодься замінити стару."));
 		return;
 	}
 	setPhase(QStringLiteral("error"), tr("Оновлення не встановилось. Спробуй ще раз або завантаж вручну."));

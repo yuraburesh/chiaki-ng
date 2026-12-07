@@ -75,7 +75,7 @@ ColumnLayout {
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         role: "small"
-        text: qsTr("Заверши вхід у браузері, програма продовжить сама")
+        text: qsTr("Заверши вхід у браузері — програма продовжить сама")
     }
 
     // ── форма ──
@@ -106,7 +106,7 @@ ColumnLayout {
             id: loginField
             visible: auth.mode === "password" || auth.mode === "register"
             Layout.fillWidth: true
-            placeholderText: auth.mode === "register" ? qsTr("Нік латиницею, наприклад yura_play") : qsTr("Нік")
+            placeholderText: auth.mode === "register" ? qsTr("Нік латиницею, наприклад, yura_play") : qsTr("Нік")
             inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhPreferLowercase
             maximumLength: 24
             onAccepted: pwField.forceActiveFocus()
@@ -169,7 +169,7 @@ ColumnLayout {
             ApButton {
                 visible: auth.mode === "password" || auth.mode === "register"
                 ghost: true; small: true
-                text: auth.mode === "register" ? qsTr("Вже є акаунт") : qsTr("Створити акаунт")
+                text: auth.mode === "register" ? qsTr("Уже є акаунт") : qsTr("Створити акаунт")
                 onClicked: { auth.error = ""; auth.mode = auth.mode === "register" ? "password" : "register"; }
             }
             ApButton {

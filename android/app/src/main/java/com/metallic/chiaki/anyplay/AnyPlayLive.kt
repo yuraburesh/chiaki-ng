@@ -103,7 +103,7 @@ object AnyPlayLive
 	private fun setState(s: String, t: String = "")
 	{
 		synchronized(lock) { state = s; text = t }
-		AnyPlayDiag.i("Трансляція: $s${if(t.isNotEmpty()) " ($t)" else ""}")
+		AnyPlayDiag.i(tr("Трансляція: {0}{1}", s, if(t.isNotEmpty()) " ($t)" else ""))
 		changed()
 	}
 
@@ -121,10 +121,10 @@ object AnyPlayLive
 			return t
 		return when(r.json.optString("error"))
 		{
-			"not_configured" -> "Трансляції ще не налаштовано."
-			"disabled" -> "Трансляції зараз вимкнено."
-			"not_playing" -> "Трансляцію можна ввімкнути лише під час своєї гри."
-			else -> if(r.status == 0) "Немає зв'язку з сервером AnyPlay. Перевір інтернет." else fallback
+			"not_configured" -> tr("Трансляції ще не налаштовано.")
+			"disabled" -> tr("Трансляції зараз вимкнено.")
+			"not_playing" -> tr("Трансляцію можна ввімкнути лише під час своєї гри.")
+			else -> if(r.status == 0) tr("Немає зв'язку з сервером AnyPlay. Перевір інтернет.") else fallback
 		}
 	}
 
@@ -144,12 +144,12 @@ object AnyPlayLive
 				return@post
 			if(!supported)
 			{
-				message("У цій версії програми трансляції немає.")
+				message(tr("Ця версія програми не підтримує трансляції."))
 				return@post
 			}
 			if(!LiveNative.headerReady())
 			{
-				message("Зачекай кілька секунд, поки з'явиться картинка гри, і спробуй ще раз.")
+				message(tr("Зачекай кілька секунд, поки з'явиться картинка гри, і спробуй ще раз."))
 				return@post
 			}
 			// 155: H.265 більшість браузерів не показує (глядач бачив вічне «з'єднуємось») — гру перепідключаємо в H.264,
@@ -159,7 +159,7 @@ object AnyPlayLive
 				AnyPlayQuality.setLiveH264(context, true)
 				gen++
 				val g = gen
-				setState("starting", "Перемикаю гру на формат, який показують усі браузери…")
+				setState("starting", tr("Перемикаю відео на формат, який підтримують усі браузери…"))
 				reconnectGame?.invoke()
 				val until = android.os.SystemClock.elapsedRealtime() + 45000
 				fun waitH264()
@@ -175,13 +175,13 @@ object AnyPlayLive
 							lastChatId = -1
 							synchronized(lock) { chat.clear(); viewers = JSONArray(); code = ""; webLink = ""; tgLink = "" }
 							known.clear()
-							setState("starting", "Запускаю трансляцію…")
+							setState("starting", tr("Запускаю трансляцію…"))
 							beginServer(g)
 						}
 						else if(android.os.SystemClock.elapsedRealtime() > until)
 						{
 							setState("off")
-							message("Гра ще не перепідключилась. Спробуй увімкнути трансляцію ще раз за хвилину.")
+							message(tr("Гра ще не перепідключилась. Спробуй увімкнути трансляцію ще раз за хвилину."))
 						}
 						else
 							waitH264()
@@ -197,7 +197,7 @@ object AnyPlayLive
 			lastChatId = -1
 			synchronized(lock) { chat.clear(); viewers = JSONArray(); code = ""; webLink = ""; tgLink = "" }
 			known.clear()
-			setState("starting", "Запускаю трансляцію…")
+			setState("starting", tr("Запускаю трансляцію…"))
 			beginServer(gen)
 		}
 	}
@@ -226,13 +226,13 @@ object AnyPlayLive
 				lastChatId = -1
 				synchronized(lock) { chat.clear(); viewers = JSONArray(); code = ""; webLink = ""; tgLink = "" }
 				known.clear()
-				AnyPlayDiag.i("Адмін дивиться гру: прихована трансляція для нього")
+				AnyPlayDiag.i(tr("Адмін дивиться гру: прихована трансляція для нього"))
 				setState("starting", "")
 				beginServer(gen)
 			}
 			else if(hidden && state != "off")
 			{
-				AnyPlayDiag.i("Адмін більше не дивиться: прихована трансляція закрита")
+				AnyPlayDiag.i(tr("Адмін більше не дивиться: прихована трансляція закрита"))
 				teardown(true)
 				hidden = false
 				setState("off")
@@ -243,7 +243,7 @@ object AnyPlayLive
 	fun stop()
 	{
 		val hh = h ?: return
-		hh.post { teardown(true); setState("off") ; message("Трансляцію вимкнено.") }
+		hh.post { teardown(true); setState("off") ; message(tr("Трансляцію вимкнено.")) }
 	}
 
 	fun setGameAudio(on: Boolean)
@@ -267,7 +267,7 @@ object AnyPlayLive
 				return@post
 			val r = api("/api/live/chat", JSONObject().put("text", t))
 			if(r.status != 200)
-				message(errText(r, "Повідомлення не надіслано."))
+				message(errText(r, tr("Повідомлення не надіслано.")))
 			poll(gen)
 		}
 	}
@@ -290,7 +290,7 @@ object AnyPlayLive
 		if(r.status != 200 || tok.isEmpty())
 		{
 			if(everLive) { scheduleRepublish(g, 5000); return }
-			fail(errText(r, "Не вдалося почати трансляцію. Спробуй ще раз."))
+			fail(errText(r, tr("Не вдалося почати трансляцію. Спробуй ще раз.")))
 			return
 		}
 		val oldCode = code
@@ -298,7 +298,7 @@ object AnyPlayLive
 		lastPollOk = SystemClock.elapsedRealtime()
 		applyRoom(r.json)
 		if(everLive && oldCode.isNotEmpty() && code != oldCode)
-			message("Інтернету не було довго, тож кімната трансляції нова: надішли друзям нове посилання.")
+			message(tr("Інтернет довго був недоступний, тому створено нову кімнату трансляції. Надішли друзям нове посилання."))
 		publish(g)
 	}
 
@@ -309,7 +309,7 @@ object AnyPlayLive
 		teardown(true)
 		if(hidden)
 		{
-			AnyPlayDiag.i("Перегляд адміна відео не вдався: $t")
+			AnyPlayDiag.i(tr("Перегляд адміна відео не вдався: {0}", t))
 			hidden = false
 			setState("off")
 			return
@@ -325,7 +325,7 @@ object AnyPlayLive
 		val failed = { t: String ->
 			if(everLive)
 			{
-				AnyPlayDiag.w("Трансляція: не вдалося підключитись знову ($t), повтор")
+				AnyPlayDiag.w(tr("Трансляція: не вдалося підключитись знову ({0}), повтор", t))
 				scheduleRepublish(g, minOf(15000L, 3000L * (1 + republishTries++)))
 			}
 			else
@@ -342,7 +342,7 @@ object AnyPlayLive
 				beginServer(g)
 				return
 			}
-			failed(errText(s, "Сервер трансляцій не відповів. Спробуй ще раз."))
+			failed(errText(s, tr("Сервер трансляцій не відповів. Спробуй ще раз.")))
 			return
 		}
 		val ice = ArrayList<String>()
@@ -357,7 +357,7 @@ object AnyPlayLive
 		val err = LiveNative.create(ice.toTypedArray(), paceKbps())
 		if(err.isNotEmpty())
 		{
-			failed(if(err == "no_header") "Немає картинки гри, трансляції нічого показувати." else "Не вдалося підготувати з'єднання трансляції ($err).")
+			failed(if(err == "no_header") tr("Картинки гри ще немає, тож трансляції нічого показувати.") else tr("Не вдалося підготувати з'єднання для трансляції ({0}).", err))
 			return
 		}
 		// кандидати: до 2,5 с (STUN може не відповісти — SFU сам знайде шлях до нас)
@@ -375,14 +375,14 @@ object AnyPlayLive
 		val answer = t.json.optJSONObject("sessionDescription")
 		if(t.status != 200 || answer?.optString("type") != "answer")
 		{
-			failed(errText(t, "Сервер трансляцій не прийняв відео. Спробуй ще раз."))
+			failed(errText(t, tr("Сервер трансляцій не прийняв відео. Спробуй ще раз.")))
 			return
 		}
 		val ae = LiveNative.applyAnswer(answer.optString("sdp"))
 		if(ae.isNotEmpty())
 		{
-			AnyPlayDiag.w("Трансляція: відповідь SFU не застосовано: $ae")
-			failed("Сервер трансляцій не прийняв відео. Спробуй ще раз.")
+			AnyPlayDiag.w(tr("Трансляція: відповідь SFU не застосовано: {0}", ae))
+			failed(tr("Сервер трансляцій не прийняв відео. Спробуй ще раз."))
 			return
 		}
 		// з'єднання з SFU (ICE + DTLS)
@@ -396,8 +396,8 @@ object AnyPlayLive
 		if(LiveNative.state() != "connected")
 		{
 			// 153: у журнал — у якому стані лишилось з'єднання (failed — ICE/DTLS не вдалось; деталі в рядках AnyPlayLive: rtc error)
-			AnyPlayDiag.w("Трансляція: з'єднання з SFU не встановлено, стан ${LiveNative.state()}")
-			failed("Не вдалося з'єднатися з сервером трансляцій. Можливо, мережа блокує WebRTC.")
+			AnyPlayDiag.w(tr("Трансляція: з'єднання з SFU не встановлено, стан {0}", LiveNative.state()))
+			failed(tr("Не вдалося з'єднатися з сервером трансляцій. Можливо, твоя мережа блокує трансляції (WebRTC)."))
 			return
 		}
 		// канали даних (сторінка глядача чекає events; input — керування друга, на телефоні поки без нього)
@@ -423,7 +423,7 @@ object AnyPlayLive
 			|| !LiveNative.openChannel(inId, CH_INPUT, pol?.optBoolean("ordered", false) ?: false, pol?.optInt("maxRetransmits", 0) ?: 0)
 			|| !LiveNative.openChannel(evId, CH_EVENTS, true, -1))
 		{
-			failed(errText(c, "Сервер трансляцій не відкрив канал. Спробуй ще раз."))
+			failed(errText(c, tr("Сервер трансляцій не відкрив канал. Спробуй ще раз.")))
 			return
 		}
 		eventsCh = evId
@@ -439,8 +439,8 @@ object AnyPlayLive
 		lastKeyAt = SystemClock.elapsedRealtime()
 		setState("live")
 		api("/api/live/state", JSONObject().put("paused", false).put("muted", true))
-		message(if(again) "Трансляція знову в ефірі." else "Трансляцію ввімкнено. Надішли друзям посилання.")
-		AnyPlayDiag.i("Трансляція в ефірі: кімната $code, ${LiveNative.codec()}")
+		message(if(again) tr("Трансляція знову в ефірі.") else tr("Трансляцію ввімкнено. Надішли друзям посилання."))
+		AnyPlayDiag.i(tr("Трансляція в ефірі: кімната {0}, {1}", code, LiveNative.codec()))
 		h?.removeCallbacksAndMessages(TICK)
 		tick(g)
 	}
@@ -458,7 +458,7 @@ object AnyPlayLive
 			if(st != "disconnected" || SystemClock.elapsedRealtime() - lastPollOk > 6000)
 			{
 				LiveNative.setVideoOn(false)
-				setState("reconnecting", "Зник інтернет. Ефір повернеться сам, щойно зв'язок з'явиться.")
+				setState("reconnecting", tr("Зник інтернет. Ефір повернеться сам, щойно з'явиться зв'язок."))
 				scheduleRepublish(g, 2000)
 				return
 			}
@@ -528,13 +528,13 @@ object AnyPlayLive
 			{
 				token = ""
 				LiveNative.setVideoOn(false)
-				setState("reconnecting", "Зник інтернет. Ефір повернеться сам, щойно зв'язок з'явиться.")
+				setState("reconnecting", tr("Зник інтернет. Ефір повернеться сам, щойно з'явиться зв'язок."))
 				scheduleRepublish(g, 0)
 				return
 			}
 			teardown(false)
 			setState("off")
-			message("Трансляцію завершено.")
+			message(tr("Трансляцію завершено."))
 			return
 		}
 		if(r.status != 200)
@@ -550,7 +550,7 @@ object AnyPlayLive
 		{
 			teardown(false)
 			setState("off")
-			message("Трансляцію завершено на сервері.")
+			message(tr("Трансляцію завершено на сервері."))
 			return
 		}
 		val list = JSONArray()

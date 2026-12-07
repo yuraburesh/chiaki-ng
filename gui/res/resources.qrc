@@ -7,6 +7,14 @@
     <file alias="Inter-Medium.ttf">fonts/Inter-Medium.ttf</file>
     <file alias="Inter-SemiBold.ttf">fonts/Inter-SemiBold.ttf</file>
   </qresource>
+  <qresource prefix="/i18n">
+    <file alias="en.json">i18n/en.json</file>
+    <file alias="de.json">i18n/de.json</file>
+    <file alias="es.json">i18n/es.json</file>
+    <file alias="pt.json">i18n/pt.json</file>
+    <file alias="pl.json">i18n/pl.json</file>
+    <file alias="ru.json">i18n/ru.json</file>
+  </qresource>
   <qresource prefix="/anyplay">
     <file>anyplay-controls.json</file>
     <file>anyplay-controls-gta6.json</file>

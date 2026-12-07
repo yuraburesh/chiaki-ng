@@ -107,13 +107,14 @@ class AnyPlayPageActivity: AppCompatActivity()
 		else
 		{
 			r.deny()
-			Toast.makeText(this, "Без доступу до мікрофона тебе не чутно, але слухати й писати в чат можна. Увімкнути: Налаштування Android → Програми → AnyPlay → Дозволи.", Toast.LENGTH_LONG).show()
+			Toast.makeText(this, tr("Без доступу до мікрофона тебе не почують, але слухати й писати в чат можна. Щоб увімкнути: Налаштування Android → Програми → AnyPlay → Дозволи."), Toast.LENGTH_LONG).show()
 		}
 	}
 
 	@SuppressLint("SetJavaScriptEnabled")
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
+		com.metallic.chiaki.anyplay.AnyPlayI18n.init(this)   // 166: мова програми
 		super.onCreate(savedInstanceState)
 		val path = intent.getStringExtra(EXTRA_PATH) ?: ""
 		if(!path.startsWith("/app/") || AnyPlayCloud.token(this).isEmpty())
@@ -207,10 +208,10 @@ class AnyPlayPageActivity: AppCompatActivity()
 					return@runOnUiThread
 				if(h != null && h.optString("role") == "friend")
 				{
-					val owner = h.optJSONObject("owner")?.optString("name") ?: "Друг"
+					val owner = h.optJSONObject("owner")?.optString("name") ?: tr("Друг")
 					if(h.optString("state") == "active")
 					{
-						Toast.makeText(this, "$owner передав тобі гру. Підключаюсь…", Toast.LENGTH_LONG).show()
+						Toast.makeText(this, tr("{0} передав тобі гру. Підключаюсь…", owner), Toast.LENGTH_LONG).show()
 						startActivity(Intent(this, AnyPlayActivity::class.java)
 							.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 							.putExtra(AnyPlayActivity.EXTRA_ACTION, "play"))
@@ -220,7 +221,7 @@ class AnyPlayPageActivity: AppCompatActivity()
 					if(h.optString("state") == "ready" && handoffToldId != h.optLong("id"))
 					{
 						handoffToldId = h.optLong("id")
-						Toast.makeText(this, "$owner хоче передати тобі гру. Щойно він натисне «Передати», гра почнеться тут сама.", Toast.LENGTH_LONG).show()
+						Toast.makeText(this, tr("{0} хоче передати тобі гру. Щойно він натисне «Передати», гра почнеться тут сама.", owner), Toast.LENGTH_LONG).show()
 					}
 				}
 				// поки запит ішов, сторінку могли згорнути (тоді перевірки знову почне onResume)
@@ -303,7 +304,7 @@ class AnyPlayPageActivity: AppCompatActivity()
 				request.requestHeaders["Accept-Language"]?.let { conn.setRequestProperty("Accept-Language", it) }
 				val status = conn.responseCode
 				if(status !in 200..299)
-					return errorPage("Сторінка зараз недоступна (помилка $status). Спробуй ще раз за хвилину.")
+					return errorPage(tr("Сторінка зараз недоступна (помилка {0}). Спробуй ще раз за хвилину.", status))
 				val html = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
 				val body = inject(html, appScript()).toByteArray(Charsets.UTF_8)
 				return WebResourceResponse("text/html", "utf-8", 200, "OK",
@@ -312,8 +313,8 @@ class AnyPlayPageActivity: AppCompatActivity()
 			catch(e: Exception)
 			{
 				Log.w(TAG, "page load failed: ${e.javaClass.simpleName}")
-				return errorPage(if(AnyPlayCloud.online(this@AnyPlayPageActivity)) "Немає зв'язку з сервером AnyPlay. Спробуй ще раз за хвилину."
-					else "Немає інтернету на телефоні. Увімкни Wi-Fi або мобільний інтернет і спробуй ще раз.")
+				return errorPage(if(AnyPlayCloud.online(this@AnyPlayPageActivity)) tr("Немає зв'язку з сервером AnyPlay. Спробуй ще раз за хвилину.")
+					else tr("На телефоні немає інтернету. Увімкни Wi-Fi або мобільний інтернет і спробуй ще раз."))
 			}
 			finally
 			{
@@ -331,7 +332,7 @@ class AnyPlayPageActivity: AppCompatActivity()
 			"button{font:600 15px sans-serif;letter-spacing:.08em;text-transform:uppercase;border:0;border-radius:2px;padding:12px 18px;margin:6px;background:#f5f3f7;color:#221d2e}" +
 			"button.g{background:transparent;color:#f5f3f7;border:1px solid rgba(255,255,255,.25)}</style></head><body><div><p>" +
 			text.replace("&", "&amp;").replace("<", "&lt;") +
-			"</p><button onclick=\"location.reload()\">Спробувати ще раз</button><button class=\"g\" onclick=\"window.AnyPlayAndroid&&AnyPlayAndroid.close()\">Закрити</button></div></body></html>"
+			tr("</p><button onclick=\"location.reload()\">Спробувати ще раз</button><button class=\"g\" onclick=\"window.AnyPlayAndroid&&AnyPlayAndroid.close()\">Закрити</button></div></body></html>")
 		return WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"),
 			ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)))
 	}
@@ -379,7 +380,7 @@ class AnyPlayPageActivity: AppCompatActivity()
 		}
 		catch(e: ActivityNotFoundException)
 		{
-			Toast.makeText(this, if(url.startsWith("tg:") || url.contains("t.me/")) "Не вдалося відкрити Telegram." else "Не вдалося відкрити посилання", Toast.LENGTH_LONG).show()
+			Toast.makeText(this, if(url.startsWith("tg:") || url.contains("t.me/")) tr("Не вдалося відкрити Telegram.") else tr("Не вдалося відкрити посилання"), Toast.LENGTH_LONG).show()
 		}
 	}
 
@@ -408,7 +409,7 @@ class AnyPlayPageActivity: AppCompatActivity()
 				return@runOnUiThread
 			try
 			{
-				startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Надіслати запрошення"))
+				startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), tr("Надіслати запрошення")))
 			}
 			catch(e: ActivityNotFoundException) { }
 		}

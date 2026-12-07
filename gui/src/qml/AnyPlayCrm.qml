@@ -88,7 +88,7 @@ Item {
                 Flow {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 10
-                    ApButton { visible: crm.failure !== ""; text: qsTr("Спробувати ще"); onClicked: crm.reload() }
+                    ApButton { visible: crm.failure !== ""; text: qsTr("Спробувати ще раз"); onClicked: crm.reload() }
                     ApButton { ghost: true; text: qsTr("Відкрити в боті"); onClicked: crm.cloud.openBot() }
                 }
             }

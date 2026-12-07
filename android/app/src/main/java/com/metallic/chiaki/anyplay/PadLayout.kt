@@ -49,77 +49,77 @@ object PadLayout
 	val STANDARD = listOf("l2", "l1", "r2", "r1", "touchpad", "dpad", "face", "lstick", "rstick", "l3", "r3", "create", "ps", "options", "menu")
 
 	val TITLES = mapOf(
-		"l2" to "L2", "l1" to "L1", "r2" to "R2", "r1" to "R1", "touchpad" to "Тачпад", "dpad" to "Хрестовина (стрілки)",
-		"face" to "Кнопки ✕ ○ □ △", "lstick" to "Лівий стік", "rstick" to "Правий стік", "create" to "Create",
-		"ps" to "PS", "options" to "Options", "menu" to "Меню AnyPlay ⋯",
-		"l3" to "L3 (лівий стік)", "r3" to "R3 (правий стік)")
+		"l2" to "L2", "l1" to "L1", "r2" to "R2", "r1" to "R1", "touchpad" to tr("Тачпад"), "dpad" to tr("Хрестовина (стрілки)"),
+		"face" to tr("Кнопки ✕ ○ □ △"), "lstick" to tr("Лівий стік"), "rstick" to tr("Правий стік"), "create" to "Create",
+		"ps" to "PS", "options" to "Options", "menu" to tr("Меню AnyPlay ⋯"),
+		"l3" to tr("L3 (лівий стік)"), "r3" to tr("R3 (правий стік)"))
 
 	/** Кнопки геймпада, на які можна повісити додаткову кнопку: код і назва */
 	val BUTTONS = listOf(
-		"CROSS" to "✕ (хрестик)", "MOON" to "○ (коло)", "BOX" to "□ (квадрат)", "PYRAMID" to "△ (трикутник)",
+		"CROSS" to tr("✕ (хрестик)"), "MOON" to tr("○ (коло)"), "BOX" to tr("□ (квадрат)"), "PYRAMID" to tr("△ (трикутник)"),
 		"L1" to "L1", "R1" to "R1", "L2" to "L2", "R2" to "R2",
-		"L3" to "L3 (натиснути лівий стік)", "R3" to "R3 (натиснути правий стік)",
-		"UP" to "Стрілка вгору", "DOWN" to "Стрілка вниз", "LEFT" to "Стрілка вліво", "RIGHT" to "Стрілка вправо",
-		"CREATE" to "Create", "OPTIONS" to "Options", "PS" to "PS", "TOUCHPAD" to "Тачпад (натиснути)")
+		"L3" to tr("L3 (натиснути лівий стік)"), "R3" to tr("R3 (натиснути правий стік)"),
+		"UP" to tr("Стрілка вгору"), "DOWN" to tr("Стрілка вниз"), "LEFT" to tr("Стрілка вліво"), "RIGHT" to tr("Стрілка вправо"),
+		"CREATE" to "Create", "OPTIONS" to "Options", "PS" to "PS", "TOUCHPAD" to tr("Тачпад (натиснути)"))
 
 	/** Короткий знак кнопки під підписом додаткової кнопки */
 	fun buttonMark(code: String): String = when(code)
 	{
 		"CROSS" -> "✕"; "MOON" -> "○"; "BOX" -> "□"; "PYRAMID" -> "△"
 		"UP" -> "↑"; "DOWN" -> "↓"; "LEFT" -> "←"; "RIGHT" -> "→"
-		"CREATE" -> "Create"; "OPTIONS" -> "Options"; "TOUCHPAD" -> "Тачпад"
+		"CREATE" -> "Create"; "OPTIONS" -> "Options"; "TOUCHPAD" -> tr("Тачпад")
 		else -> code
 	}
 
 	// 125: готові кнопки під гру — ті самі дії, що в розкладках комп'ютера (gui/res/anyplay-controls-gta6.json і
 	// anyplay-controls.json для GTA V). Кнопку кожної можна змінити, свої додаються окремо.
-	val GAMES = listOf("gta6" to "GTA VI", "gta5" to "GTA V", "other" to "Інша гра")
+	val GAMES = listOf("gta6" to "GTA VI", "gta5" to "GTA V", "other" to tr("Інша гра"))
 
 	private val GTA6 = listOf(
-		PadPreset("g6_shoot", "Постріл (R2)", "Постріл", "R2"),
-		PadPreset("g6_aim", "Приціл (L2)", "Приціл", "L2"),
-		PadPreset("g6_cover", "Укриття (R1)", "Укриття", "R1"),
-		PadPreset("g6_car", "Взаємодія, сісти в авто (△)", "Авто", "PYRAMID"),
-		PadPreset("g6_jump", "Стрибок, лізти (✕)", "Стрибок", "CROSS"),
-		PadPreset("g6_crouch", "Присісти (○)", "Присісти", "MOON"),
-		PadPreset("g6_melee", "Ближній бій (□)", "Бій", "BOX"),
-		PadPreset("g6_sprint", "Біг (L3)", "Біг", "L3"),
-		PadPreset("g6_weapons", "Колесо зброї (L1)", "Зброя", "L1"),
-		PadPreset("g6_phone", "Телефон (стрілка вгору)", "Телефон", "UP"),
-		PadPreset("g6_handbrake", "Ручне гальмо в авто (✕)", "Ручник", "CROSS"),
-		PadPreset("g6_horn", "Сигнал, нітро (L3)", "Сигнал", "L3"))
+		PadPreset("g6_shoot", tr("Постріл (R2)"), tr("Постріл"), "R2"),
+		PadPreset("g6_aim", tr("Приціл (L2)"), tr("Приціл"), "L2"),
+		PadPreset("g6_cover", tr("Укриття (R1)"), tr("Укриття"), "R1"),
+		PadPreset("g6_car", tr("Взаємодія, сісти в авто (△)"), tr("Авто"), "PYRAMID"),
+		PadPreset("g6_jump", tr("Стрибок, лізти (✕)"), tr("Стрибок"), "CROSS"),
+		PadPreset("g6_crouch", tr("Присісти (○)"), tr("Присісти"), "MOON"),
+		PadPreset("g6_melee", tr("Ближній бій (□)"), tr("Бій"), "BOX"),
+		PadPreset("g6_sprint", tr("Біг (L3)"), tr("Біг"), "L3"),
+		PadPreset("g6_weapons", tr("Колесо зброї (L1)"), tr("Зброя"), "L1"),
+		PadPreset("g6_phone", tr("Телефон (стрілка вгору)"), tr("Телефон"), "UP"),
+		PadPreset("g6_handbrake", tr("Ручне гальмо в авто (✕)"), tr("Ручник"), "CROSS"),
+		PadPreset("g6_horn", tr("Сигнал, нітро (L3)"), tr("Сигнал"), "L3"))
 
 	// GTA V на PS5: постріл R2, приціл L2, перезарядка ○, сісти в машину △, стрибок □, біг ✕, укриття R1, колесо зброї L1,
 	// телефон стрілкою вгору; в авто ручне гальмо R1, сигнал L3, фари стрілкою вправо. id ті самі, що до 125 (збережені кнопки лишаються)
 	private val GTA5 = listOf(
-		PadPreset("shoot", "Постріл (R2)", "Постріл", "R2"),
-		PadPreset("aim", "Приціл (L2)", "Приціл", "L2"),
-		PadPreset("reload", "Перезарядка (○)", "Перезаряд", "MOON"),
-		PadPreset("car", "Сісти в машину (△)", "Машина", "PYRAMID"),
-		PadPreset("jump", "Стрибок (□)", "Стрибок", "BOX"),
-		PadPreset("sprint", "Біг (✕)", "Біг", "CROSS"),
-		PadPreset("cover", "Укриття (R1)", "Укриття", "R1"),
-		PadPreset("weapons", "Колесо зброї (L1)", "Зброя", "L1"),
-		PadPreset("phone", "Телефон (стрілка вгору)", "Телефон", "UP"),
-		PadPreset("handbrake", "Ручне гальмо в авто (R1)", "Ручник", "R1"),
-		PadPreset("horn", "Клаксон (L3)", "Сигнал", "L3"),
-		PadPreset("lights", "Фари (стрілка вправо)", "Фари", "RIGHT"))
+		PadPreset("shoot", tr("Постріл (R2)"), tr("Постріл"), "R2"),
+		PadPreset("aim", tr("Приціл (L2)"), tr("Приціл"), "L2"),
+		PadPreset("reload", tr("Перезарядка (○)"), tr("Перезаряд"), "MOON"),
+		PadPreset("car", tr("Сісти в машину (△)"), tr("Машина"), "PYRAMID"),
+		PadPreset("jump", tr("Стрибок (□)"), tr("Стрибок"), "BOX"),
+		PadPreset("sprint", tr("Біг (✕)"), tr("Біг"), "CROSS"),
+		PadPreset("cover", tr("Укриття (R1)"), tr("Укриття"), "R1"),
+		PadPreset("weapons", tr("Колесо зброї (L1)"), tr("Зброя"), "L1"),
+		PadPreset("phone", tr("Телефон (стрілка вгору)"), tr("Телефон"), "UP"),
+		PadPreset("handbrake", tr("Ручне гальмо в авто (R1)"), tr("Ручник"), "R1"),
+		PadPreset("horn", tr("Клаксон (L3)"), tr("Сигнал"), "L3"),
+		PadPreset("lights", tr("Фари (стрілка вправо)"), tr("Фари"), "RIGHT"))
 
 	/** Що робить кнопка в грі (як підказки на екрані керування комп'ютера); ключ — частина малюнка PadMapView */
 	fun action(game: String, part: String): String = (when(game)
 	{
-		"gta6" -> mapOf("L2" to "Приціл. В авто: гальмо, задній хід", "R2" to "Постріл. В авто: газ", "R1" to "Укриття. В авто: стріляти з авто",
-			"L1" to "Колесо зброї. В авто: зброя", "PYRAMID" to "Взаємодія, сісти в авто. В авто: вийти", "MOON" to "Присісти. В авто: фари",
-			"CROSS" to "Стрибок, лізти. В авто: ручне гальмо", "BOX" to "Ближній бій. В авто: удар", "L3" to "Біг. В авто: сигнал, нітро",
-			"R3" to "Глянути назад", "DPAD_UP" to "Телефон", "DPAD_LEFT" to "Радіо. В авто: поворотник", "DPAD_DOWN" to "Ціль, навігація",
-			"DPAD_RIGHT" to "Підірвати, напарник. В авто: поворотник")
-		"gta5" -> mapOf("L2" to "Приціл. В авто: гальмо, задній хід", "R2" to "Постріл. В авто: газ", "R1" to "Укриття. В авто: ручне гальмо",
-			"L1" to "Колесо зброї. В авто: приціл з авто", "PYRAMID" to "Сісти в транспорт. В авто: вийти", "MOON" to "Перезарядка. В авто: кінокамера",
-			"CROSS" to "Біг. В авто: пригнутися", "BOX" to "Стрибок. В авто: зброя транспорту", "L3" to "Присісти. В авто: клаксон",
-			"R3" to "Глянути назад", "DPAD_UP" to "Телефон", "DPAD_LEFT" to "Радіо", "DPAD_DOWN" to "Колесо персонажів",
-			"DPAD_RIGHT" to "Взаємодія. В авто: фари", "SHARE" to "Змінити камеру")
+		"gta6" -> mapOf("L2" to tr("Приціл. В авто: гальмо, задній хід"), "R2" to tr("Постріл. В авто: газ"), "R1" to tr("Укриття. В авто: стріляти з авто"),
+			"L1" to tr("Колесо зброї. В авто: зброя"), "PYRAMID" to tr("Взаємодія, сісти в авто. В авто: вийти"), "MOON" to tr("Присісти. В авто: фари"),
+			"CROSS" to tr("Стрибок, лізти. В авто: ручне гальмо"), "BOX" to tr("Ближній бій. В авто: удар"), "L3" to tr("Біг. В авто: сигнал, нітро"),
+			"R3" to tr("Глянути назад"), "DPAD_UP" to tr("Телефон"), "DPAD_LEFT" to tr("Радіо. В авто: поворотник"), "DPAD_DOWN" to tr("Ціль, навігація"),
+			"DPAD_RIGHT" to tr("Підірвати, напарник. В авто: поворотник"))
+		"gta5" -> mapOf("L2" to tr("Приціл. В авто: гальмо, задній хід"), "R2" to tr("Постріл. В авто: газ"), "R1" to tr("Укриття. В авто: ручне гальмо"),
+			"L1" to tr("Колесо зброї. В авто: приціл з авто"), "PYRAMID" to tr("Сісти в транспорт. В авто: вийти"), "MOON" to tr("Перезарядка. В авто: кінокамера"),
+			"CROSS" to tr("Біг. В авто: пригнутися"), "BOX" to tr("Стрибок. В авто: зброя транспорту"), "L3" to tr("Присісти. В авто: клаксон"),
+			"R3" to tr("Глянути назад"), "DPAD_UP" to tr("Телефон"), "DPAD_LEFT" to tr("Радіо"), "DPAD_DOWN" to tr("Колесо персонажів"),
+			"DPAD_RIGHT" to tr("Взаємодія. В авто: фари"), "SHARE" to tr("Змінити камеру"))
 		else -> emptyMap()
-	}[part]) ?: when(part) { "TOUCHPAD" -> "Мапа"; "OPTIONS" -> "Пауза, меню гри"; "PS" -> "Меню приставки"; "SHARE" -> "Знімок екрана"; else -> "" }
+	}[part]) ?: when(part) { "TOUCHPAD" -> tr("Мапа"); "OPTIONS" -> tr("Пауза, меню гри"); "PS" -> tr("Меню приставки"); "SHARE" -> tr("Знімок екрана"); else -> "" }
 
 	/** Готові кнопки для гри */
 	fun presets(game: String): List<PadPreset> = when(game) { "gta6" -> GTA6; "gta5" -> GTA5; else -> emptyList() }

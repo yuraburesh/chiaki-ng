@@ -188,9 +188,9 @@ Item {
                     if(Chiaki.settings.dpadTouchEnabled)
                     {
                         if(Chiaki.settings.audioVideoDisabled == 0x01)
-                            qsTr("Звук вимкнено в налаштуваннях\n") + qsTr("Меню AnyPlay: %1").arg(view.anyplayMenuKey) + "\n" + qsTr("Натисніть %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut())
+                            qsTr("Звук вимкнено в налаштуваннях\n") + qsTr("Меню AnyPlay: %1").arg(view.anyplayMenuKey) + "\n" + qsTr("Натисни %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut())
                         else
-                            qsTr("Меню AnyPlay: %1").arg(view.anyplayMenuKey) + "\n" + qsTr("Натисніть %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut())
+                            qsTr("Меню AnyPlay: %1").arg(view.anyplayMenuKey) + "\n" + qsTr("Натисни %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut())
                     }
                     else
                     {
@@ -223,7 +223,7 @@ Item {
                 }
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: 20
-                text: (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("Звук і відео вимкнено в налаштуваннях.\nЩоб увімкнути, у вкладці «Загальні» встановіть «Звук/відео» → «Звук і відео увімкнено».") : qsTr("Відео вимкнено в налаштуваннях.\nЩоб увімкнути, у вкладці «Загальні» встановіть «Звук/відео» → «Звук і відео увімкнено».")
+                text: (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("Звук і відео вимкнено в налаштуваннях.\nЩоб увімкнути, у вкладці «Загальні» обери «Звук/відео» → «Звук і відео увімкнено».") : qsTr("Відео вимкнено в налаштуваннях.\nЩоб увімкнути, на вкладці «Загальні» встанови «Звук/відео» → «Звук і відео увімкнено».")
                 visible: !sessionLoading && !sessionError && (Chiaki.settings.audioVideoDisabled & 0x02)
             }
 
@@ -602,7 +602,7 @@ Item {
         tone: endAp.gold
         detail: Chiaki.cloud.guest === true
             ? (Chiaki.controllers.length ? qsTr("Далі гра іншого гравця. Збережись заздалегідь: меню — ` (під Esc) або %1 на геймпаді").arg(Chiaki.settings.stringForStreamMenuShortcut())
-                                         : qsTr("Далі гра іншого гравця. Збережись заздалегідь: меню — ` (під Esc)"))
+                                         : qsTr("Далі — гра іншого гравця. Збережись заздалегідь: меню ` (під Esc)"))
             : (Chiaki.controllers.length ? qsTr("Продовжити бронювання: ` (під Esc) або %1 на геймпаді").arg(Chiaki.settings.stringForStreamMenuShortcut())
                                          : qsTr("Продовжити бронювання: ` (під Esc)"))
         Timer {
@@ -1364,7 +1364,7 @@ Item {
         parent: Overlay.overlay
         x: Math.round((root.width - width) / 2)
         y: Math.round((root.height - height) / 2)
-        title: qsTr("PIN-код входу на консоль")
+        title: qsTr("PIN-код для входу на приставку")
         modal: true
         closePolicy: Popup.NoAutoClose
         standardButtons: Dialog.Ok | Dialog.Cancel
@@ -1439,7 +1439,7 @@ Item {
 
             Label {
                 Layout.alignment: Qt.AlignCenter
-                text: qsTr("PIN-код входу на консоль")
+                text: qsTr("PIN-код для входу на приставку")
                 font.bold: true
                 font.pixelSize: 24
             }
@@ -1593,7 +1593,7 @@ Item {
 
         // AnyPlay: керування перемкнулось між геймпадом і клавіатурою з мишкою
         function onGamepadModeChanged() {
-            anyplayHud.show(qsTr("Керування"), Chiaki.session.gamepadMode ? qsTr("Геймпад") : qsTr("Клавіатура і мишка"), 2200);
+            anyplayHud.show(qsTr("Керування"), Chiaki.session.gamepadMode ? qsTr("Геймпад") : qsTr("Клавіатура й миша"), 2200);
         }
     }
 

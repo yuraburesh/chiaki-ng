@@ -1,4 +1,5 @@
 #include "anyplaycloud.h"
+#include "anyplayi18n.h"
 #include "anyplaylive.h"
 #include "anyplayupdater.h"
 #include "settings.h"
@@ -125,7 +126,7 @@ AnyPlayCloud::AnyPlayCloud(Settings *settings, QmlBackend *backend, QObject *par
 				oauth_code_.clear();
 				auth_busy_ = false;
 				emit accountsChanged();
-				emit authError(o.value("error").toString() == "cancelled" ? tr("Вхід скасовано") : tr("Не вдалося увійти. Спробуй ще раз"));
+				emit authError(o.value("error").toString() == "cancelled" ? tr("Вхід скасовано") : tr("Не вдалося увійти. Спробуй ще раз."));
 			}
 		}, false);
 	});
@@ -325,6 +326,7 @@ void AnyPlayCloud::request(const QString &method, const QString &path, const QJs
 	req.setTransferTimeout(15000);
 	req.setRawHeader("X-AnyPlay-Build", QByteArray::number(ANYPLAY_BUILD));   // сервер знає, чи програма не застаріла
 	req.setRawHeader("X-AnyPlay-Platform", anyplayPlatform());                // і для якої системи шукати оновлення
+	req.setRawHeader("X-AnyPlay-Lang", AnyPlayI18n::instance()->language().toLatin1());   // 166: мова відповідей сервера
 	if(auth && !token_.isEmpty())
 		req.setRawHeader("Authorization", "Bearer " + token_.toUtf8());
 	QNetworkReply *reply = method == "GET" ? nam.get(req)
@@ -491,7 +493,7 @@ void AnyPlayCloud::authPost(const QString &path, QJsonObject body)
 			return;
 		}
 		const QString text = o.value("text").toString();
-		emit authError(!text.isEmpty() ? text : o.isEmpty() ? tr("Немає зв'язку з сервером") : tr("Не вдалося. Спробуй ще раз"));
+		emit authError(!text.isEmpty() ? text : o.isEmpty() ? tr("Немає зв'язку з сервером") : tr("Не вдалося. Спробуй ще раз."));
 	}, false);
 }
 
@@ -579,7 +581,7 @@ void AnyPlayCloud::uploadAvatar(const QString &fileUrl)
 	QFile f(path);
 	if(path.isEmpty() || !f.open(QIODevice::ReadOnly) || f.size() > 4 * 1024 * 1024)
 	{
-		emit authError(tr("Картинка завелика (до 4 МБ) або не відкривається"));
+		emit authError(tr("Картинка не відкривається або завелика (максимум 4 МБ)."));
 		return;
 	}
 	const QByteArray data = f.readAll();
@@ -745,7 +747,7 @@ void AnyPlayCloud::refresh()
 		{
 			// доступ пристрою закрив адмін або вхід застарів
 			logout();
-			emit message(tr("Доступ цього комп'ютера скасовано — увійди через Telegram знову."));
+			emit message(tr("Доступ для цього комп'ютера скасовано. Увійди через Telegram ще раз."));
 			return;
 		}
 		if(status != 200 || !o.value("ok").toBool())
@@ -929,7 +931,7 @@ void AnyPlayCloud::takeover()
 		{
 			emit takeoverChanged();
 			logout();
-			emit message(tr("Доступ цього комп'ютера скасовано — увійди через Telegram знову."));
+			emit message(tr("Доступ для цього комп'ютера скасовано. Увійди через Telegram ще раз."));
 			return;
 		}
 		if(status != 200 || !o.value("ok").toBool())
@@ -945,7 +947,7 @@ void AnyPlayCloud::takeover()
 			// сервер не віддав гру (бронь скінчилась, сервер старий і не знає «Грати тут»): стан уже показано
 			emit takeoverChanged();
 			if(state_ == "other_device")
-				emit takeoverFailed(tr("Сервер поки не вміє переносити гру. Закрий гру на «%1», і тут з'явиться «Грати».").arg(other_device_));
+				emit takeoverFailed(tr("Сервер поки не підтримує перенесення гри. Закрий гру на «%1» — і тут з'явиться «Грати».").arg(other_device_));
 			return;
 		}
 		const QJsonObject t = o.value("takeover").toObject();
@@ -1119,8 +1121,8 @@ void AnyPlayCloud::heartbeat()
 			QString reason = o.value("reason").toString() == "kicked"
 				? tr("Сеанс завершив адміністратор AnyPlay.")
 				: guest_
-				? tr("Гостьовий доступ призупинено: на приставці почалась оплачена гра. Щойно приставка звільниться, тут знову з'явиться «Грати».")
-				: tr("Час твоєї броні вийшов — дякуємо за гру! Забронювати ще можна тут, кнопкою «Бронювання».");
+				? tr("Гостьовий доступ призупинено: на приставці почалась оплачена гра. Щойно приставка звільниться, тут знову з'явиться кнопка «Грати».")
+				: tr("Час твоєї броні вийшов — дякуємо за гру! Щоб забронювати ще, натисни «Бронювання».");
 			stopPlay(reason);
 			refresh();
 			return;
@@ -1351,7 +1353,7 @@ void AnyPlayCloud::setMyPsn(const QString &psn)
 			refresh();
 		}
 		else if(o.value("error").toString() == "psn_format")
-			emit message(tr("Схоже, це не схоже на PSN ID: лише літери, цифри, «-» і «_», від 3 до 16 символів."));
+			emit message(tr("Це не схоже на PSN ID: потрібно від 3 до 16 символів, лише літери, цифри, «-» і «_»."));
 		else
 			emit message(tr("Не вдалося зберегти акаунт (помилка %1). Спробуй ще раз.").arg(status));
 	});
@@ -1384,7 +1386,7 @@ void AnyPlayCloud::uploadConsole(const QString &mac)
 	QString regist_account = QSettings().value(QStringLiteral("anyplay/regist_account")).toString();
 	if(regist_account != settings->GetPsnAccountId())
 	{
-		emit message(tr("Приставку прив'язано під іншим профілем PS5, ніж вхід у PSN. Зроби крок 2: на PS5 перемкнись на потрібний профіль і прив'яжи приставку заново."));
+		emit message(tr("Приставку прив'язано не під тим профілем PS5, з якого виконано вхід у PSN. Повтори крок 2: на PS5 перемкнись на потрібний профіль і прив'яжи приставку заново."));
 		return;
 	}
 	QJsonObject remote;
@@ -1405,8 +1407,8 @@ void AnyPlayCloud::uploadConsole(const QString &mac)
 			? (name.isEmpty() ? tr("✓ PS5 і вхід PSN передано на сервер. Клієнти гратимуть через нього.")
 			                  : tr("✓ Спільний акаунт «%1» передано на сервер. Клієнти гратимуть через нього.").arg(name))
 			: o.value("error").toString() == "regist_mismatch"
-			? tr("Приставку прив'язано під іншим профілем PS5, ніж вхід у PSN. Прив'яжи її заново (крок 2).")
-			: tr("Не вдалося передати PS5 на сервер (помилка %1).").arg(status));
+			? tr("Приставку прив'язано під іншим профілем PS5, ніж той, яким ти ввійшов у PSN. Прив'яжи її заново (крок 2).")
+			: tr("Не вдалося передати дані PS5 на сервер (помилка %1).").arg(status));
 		refreshAdmin();
 	});
 }
@@ -1438,7 +1440,7 @@ void AnyPlayCloud::adminSharedActive(qint64 consoleId)
 		if(status == 200 && o.value("ok").toBool())
 			emit message(tr("✓ Тепер нові ігри клієнтів на цій приставці йдуть через цей акаунт. Хто вже грає, дограє на попередньому."));
 		else if(e == "action" || (status == 404 && e != "not_found"))
-			emit message(tr("Сервер ще не вміє перемикати спільні акаунти. Онови бота: у Telegram натисни «Встановити»."));
+			emit message(tr("Сервер ще не підтримує перемикання спільних акаунтів. Онови бота: у Telegram натисни «Встановити»."));
 		else
 			emit message(adminError(o, status, tr("Не вдалося перемкнути акаунт (помилка %1).").arg(status)));
 		refreshAdmin();
@@ -1459,7 +1461,7 @@ void AnyPlayCloud::adminSharedRemove(qint64 consoleId)
 		else if(e == "busy" || e == "last")
 			emit message(tr("Цей акаунт зараз єдиний активний на приставці, і на неї є броні. Спершу зроби активним інший."));
 		else if(e == "action" || (status == 404 && e != "not_found"))
-			emit message(tr("Сервер ще не вміє прибирати окремі акаунти. Онови бота: у Telegram натисни «Встановити»."));
+			emit message(tr("Сервер ще не підтримує видалення окремих акаунтів. Онови бота: у Telegram натисни «Встановити»."));
 		else
 			emit message(adminError(o, status, tr("Не вдалося прибрати акаунт (помилка %1).").arg(status)));
 		refreshAdmin();
@@ -1610,7 +1612,7 @@ void AnyPlayCloud::adminKick(qint64 bookingId)
 	body["bookingId"] = bookingId;
 	request("POST", "/api/app/admin", body, [this](int status, const QJsonObject &o) {
 		emit message(status == 200 && o.value("ok").toBool()
-			? tr("Гру клієнта завершено. Йому прийшло повідомлення в боті.")
+			? tr("Гру клієнта завершено. Він отримав повідомлення в боті.")
 			: adminError(o, status, tr("Не вдалося завершити гру (помилка %1).").arg(status)));
 		refreshAdmin();
 	});
@@ -1642,15 +1644,15 @@ void AnyPlayCloud::adminGrant(qint64 userId, int minutes, const QString &name)
 		if(status == 200 && o.value("ok").toBool())
 		{
 			const qint64 end = o.value("end").toVariant().toLongLong();
-			emit message(end > 0 ? tr("✓ Гру подаровано: %1 може грати до %2. Йому прийшло повідомлення в боті.").arg(who, formatTime(end))
-			                     : tr("✓ Гру подаровано: %1 може грати просто зараз. Йому прийшло повідомлення в боті.").arg(who));
+			emit message(end > 0 ? tr("✓ Гру подаровано: %1 може грати до %2. Повідомлення надіслано в бот.").arg(who, formatTime(end))
+			                     : tr("✓ Гру подаровано: %1 може грати просто зараз. Бот уже надіслав сповіщення.").arg(who));
 		}
 		else if(e == "busy")
-			emit message(tr("Приставка зараз зайнята: іде чиясь гра або до наступної броні менше 10 хвилин. Подарувати гру можна, коли вона вільна."));
+			emit message(tr("Приставка зараз зайнята: іде чиясь гра або до наступної броні менше 10 хвилин. Подарувати гру можна, коли приставка вільна."));
 		else if(e == "action" || (status == 404 && e != "not_found"))
-			emit message(tr("Сервер ще не вміє дарувати гру з програми. Подаруй її в CRM: кнопка «CRM» у боті."));
+			emit message(tr("Сервер ще не підтримує подарунки з програми. Подаруй гру в CRM: кнопка «CRM» у боті."));
 		else if(e == "not_found")
-			emit message(tr("Такого клієнта сервер не знайшов. Онови панель і спробуй ще раз."));
+			emit message(tr("Сервер не знайшов цього клієнта. Онови панель і спробуй ще раз."));
 		else
 			emit message(adminError(o, status, tr("Не вдалося подарувати гру (помилка %1).").arg(status)));
 		refreshAdmin();
@@ -1729,7 +1731,7 @@ void AnyPlayCloud::extend(int hours, const QString &method, const QString &pay)
 			if(part.value("amount").toDouble() > 0)
 			{
 				// «Баланс + картка»: частину з балансу відкладено, переказати треба лише решту
-				emit extendResult(true, tr("Час %1–%2 закріплено за тобою на %3 хв. Доплати %4 і натисни «✓ Я оплатив»: ще %5 спишемо з балансу, і гра продовжиться сама, без перезапуску.")
+				emit extendResult(true, tr("Час %1–%2 закріплено за тобою на %3 хв. Доплати %4 і натисни «✓ Я оплатив»: решту (%5) спишемо з балансу, і гра продовжиться без перезапуску.")
 					.arg(formatTime(p.value("start").toVariant().toLongLong())).arg(formatTime(p.value("end").toVariant().toLongLong()))
 					.arg(qMax<qint64>(1, hold / 60))
 					.arg(walletMoney(p.value("amount").toVariant().toDouble(), p.value("currency").toString(), part.value("symbol").toString()))
@@ -1745,7 +1747,7 @@ void AnyPlayCloud::extend(int hours, const QString &method, const QString &pay)
 		else
 		{
 			QString e = o.value("error").toString();
-			emit extendResult(false, e == "busy" ? tr("На жаль, наступні %1 год уже хтось забронював. Спробуй менше годин.").arg(hours)
+			emit extendResult(false, e == "busy" ? tr("На жаль, наступні %1 год уже заброньовано. Спробуй продовжити на менший час.").arg(hours)
 				: e == "funds" ? walletError(e, status)
 				: e == "no_session" ? tr("Продовжити можна лише під час своєї гри.")
 				: e == "pending" ? tr("Твою оплату продовження вже перевіряють — зачекай трохи.")
@@ -1776,7 +1778,7 @@ void AnyPlayCloud::payExtend(qint64 bookingId, const QString &sender)
 			else if(o.value("auto").toBool())
 				emit extendResult(true, tr("Шукаємо твій платіж у виписці — зазвичай до хвилини. Можна повертатися до гри."));
 			else
-				emit extendResult(true, tr("Адміністратор перевіряє оплату — зазвичай кілька хвилин. Гра не перерветься, якщо оплата прийде до кінця часу."));
+				emit extendResult(true, tr("Адміністратор перевіряє оплату — зазвичай це кілька хвилин. Гра не перерветься, якщо оплата надійде до кінця часу."));
 			pay_polls_ = 0;
 			pay_timer.start();
 		}
@@ -1858,7 +1860,7 @@ void AnyPlayCloud::book(qint64 start, const QString &code, const QString &method
 			if(part.value("amount").toDouble() > 0)
 			{
 				// «Баланс + картка»: частину з балансу відкладено, переказати треба лише решту
-				emit bookResult(true, tr("Час закріплено за тобою на %1 хв. Доплати %2 і натисни «✓ Я оплатив»: ще %3 спишемо з балансу, і бронь підтвердиться.")
+				emit bookResult(true, tr("Час закріплено за тобою на %1 хв. Доплати %2 і натисни «✓ Я оплатив»: решту %3 спишемо з балансу, і бронь підтвердиться.")
 					.arg(qMax<qint64>(1, hold / 60))
 					.arg(walletMoney(p.value("amount").toVariant().toDouble(), p.value("currency").toString(), part.value("symbol").toString()))
 					.arg(walletMoney(part.value("amount").toDouble(), part.value("currency").toString(), part.value("symbol").toString())));
@@ -1894,7 +1896,7 @@ void AnyPlayCloud::cancelBooking(qint64 bookingId)
 		// гроші за скасовану бронь повертаються на баланс одразу
 		const QJsonObject refund = o.value("refund").toObject();
 		if(ok && refund.value("to").toString() == QLatin1String("wallet") && refund.value("amount").toDouble() > 0)
-			text = tr("Бронь скасовано. %1 повернули на баланс: їх можна витратити на наступну гру.")
+			text = tr("Бронь скасовано, %1 повернуто на баланс — їх можна витратити на наступну гру.")
 				.arg(walletMoney(refund.value("amount").toDouble(), refund.value("currency").toString(), refund.value("symbol").toString()));
 		if(text.isEmpty())
 			text = ok ? tr("Бронь скасовано, час звільнено.")
@@ -2144,7 +2146,7 @@ void AnyPlayCloud::topUp(const QString &method, double amount)
 			if((e == "amount" || e == "min" || e == "max" || e == "bad") && lo > 0 && hi > 0)
 				emit walletResult(false, tr("Поповнити можна на суму від %1 до %2.").arg(walletMoney(lo, cur), walletMoney(hi, cur)));
 			else if(e == "limit")
-				emit walletResult(false, tr("Уже є відкриті поповнення. Оплати або скасуй їх, тоді можна створити нове."));
+				emit walletResult(false, tr("У тебе вже є неоплачені поповнення. Оплати або скасуй їх, щоб створити нове."));
 			else
 				emit walletResult(false, walletError(e, status));
 		}
@@ -2165,9 +2167,9 @@ void AnyPlayCloud::topUpPaid(qint64 topupId, const QString &sender)
 			if(o.value("paid").toBool())
 				emit walletResult(true, tr("✓ Оплату вже отримано, баланс поповнено."));
 			else if(o.value("auto").toBool())
-				emit walletResult(true, tr("Шукаємо твій платіж у виписці, зазвичай до хвилини. Баланс поповниться сам."));
+				emit walletResult(true, tr("Шукаємо твій платіж у виписці — зазвичай до хвилини. Баланс поповниться сам."));
 			else
-				emit walletResult(true, tr("Адміністратор перевіряє оплату, зазвичай кілька хвилин. Баланс поповниться сам."));
+				emit walletResult(true, tr("Адміністратор перевіряє оплату — зазвичай це кілька хвилин. Баланс поповниться сам."));
 			wallet_polls_ = 0;
 			wallet_timer.start();
 			if(o.value("paid").toBool())
@@ -2406,7 +2408,7 @@ bool AnyPlayCloud::renderLighter()
 		s.setValue(QStringLiteral("anyplay/render_cap_from"), static_cast<int>(p));
 	// повідомлення показує сам екран гри у верхній чорній смузі (тост головного екрана тут не видно): людською мовою,
 	// що саме сталось, а не мовчки. Рядок до \n — головний текст пігулки, після — блідіший додаток
-	emit renderNotice(tr("«%1» не встигала, тепер «%2»\nтак плавніше, змінити: меню ` (під Esc), «Зображення»")
+	emit renderNotice(tr("«%1» не встигала, тепер «%2» — так плавніше.\nЗмінити: меню ` (під Esc) → «Зображення»")
 		.arg(renderLabel(static_cast<int>(p))).arg(renderLabel(static_cast<int>(next))));
 	emit renderChanged();
 	return true;
@@ -2429,7 +2431,7 @@ void AnyPlayCloud::renderUndo()
 	}
 	else
 		dropRenderCapKeys(s);
-	emit renderNotice(tr("Простіша обробка не допомогла, повернули «%1»\nякщо смикається, знизь якість: меню ` (під Esc)")
+	emit renderNotice(tr("Простіша обробка не допомогла, тож повернули «%1».\nЯкщо картинка смикається, знизь якість: меню ` (під Esc).")
 		.arg(renderLabel(render_undo_.preset)));
 	render_undo_.preset = -1;
 	emit renderChanged();
@@ -3008,7 +3010,7 @@ bool AnyPlayCloud::beginMyPsnLogin()
 {
 	if(backend->qmlSession())
 	{
-		emit message(tr("Спершу заверши гру (або зроби це до її початку) — вхід у PSN займе хвилину."));
+		emit message(tr("Вхід у PSN займе хвилину, тож спершу заверши гру (або зроби це до її початку)."));
 		return false;
 	}
 	psn_login_active_ = true;
@@ -3046,7 +3048,7 @@ void AnyPlayCloud::sendMyPsnLogin()
 	request("POST", "/api/app/psn/link", body, [this](int status, const QJsonObject &o) {
 		psn_login_active_ = false;
 		if(status == 200 && o.value("ok").toBool())
-			emit message(tr("✓ Вхід у PSN виконано. Тепер адміністратор додасть твій профіль на приставку — це кілька хвилин."));
+			emit message(tr("✓ Вхід у PSN виконано. Тепер адміністратор додасть твій профіль на приставку — це займе кілька хвилин."));
 		else
 			emit message(tr("Не вдалося передати вхід PSN (помилка %1). Спробуй ще раз.").arg(status));
 		refresh();
@@ -3077,7 +3079,7 @@ void AnyPlayCloud::linkClientConsole(qint64 userId, const QString &accountId, co
 	digits.remove(QRegularExpression("[^0-9]"));
 	if(digits.size() != 8)
 	{
-		emit linkResult(false, tr("Код має бути з 8 цифр — він на екрані PS5."));
+		emit linkResult(false, tr("Код має складатися з 8 цифр — він на екрані PS5."));
 		return;
 	}
 	// спершу пробуємо PS5, яку програма вже бачить у мережі (точна адреса), і лише потім — пошук по всій мережі
@@ -3133,7 +3135,7 @@ void AnyPlayCloud::saveClientLink(const QJsonObject &body, int attempt)
 		if(status == 200 && o.value("ok").toBool())
 		{
 			setBusy(false);
-			emit linkResult(true, tr("✓ Готово! Клієнт тепер грає на своєму акаунті — і наступного разу теж. Йому прийшло повідомлення."));
+			emit linkResult(true, tr("✓ Готово! Клієнт тепер грає на своєму акаунті, і наступного разу теж. Бот надіслав йому сповіщення."));
 			refreshAdmin();
 			return;
 		}
@@ -3157,13 +3159,13 @@ QString AnyPlayCloud::linkErrorText(const QString &errors) const
 	QString last = errors.section(QLatin1Char('\n'), -1).trimmed();
 	QString text;
 	if(errors.contains(QLatin1String("HTTP code")) || errors.contains(QLatin1String("Application Reason")))
-		text = tr("PS5 відхилила код. Зазвичай це означає одне з трьох: код згенеровано не під профілем цього клієнта, код уже використано або минуло 5 хвилин. На PS5 перемкнись на профіль клієнта, відкрий «Прив'язати пристрій» заново і введи новий код.");
+		text = tr("PS5 відхилила код. Можливі причини: код створено не в профілі цього клієнта, його вже використано або минуло 5 хвилин. На PS5 перемкнись на профіль клієнта, знову відкрий «Прив'язати пристрій» і введи новий код.");
 	else if(errors.contains(QLatin1String("refused the registration search")))
-		text = tr("PS5 знайдено, але вона зараз не чекає на прив'язку. Тримай на PS5 відкритим екран «Прив'язати пристрій» з кодом, поки програма прив'язує.");
+		text = tr("PS5 знайдено, але вона не в режимі прив'язки. Відкрий на PS5 екран «Прив'язати пристрій» з кодом і не закривай його, доки прив'язка не завершиться.");
 	else if(errors.contains(QLatin1String("search")) || errors.contains(QLatin1String("connect")))
-		text = tr("Програма не знайшла PS5 у локальній мережі. Перевір: цей комп'ютер і PS5 підключені до одного роутера, VPN вимкнено, на PS5 відкритий екран з кодом. На Mac: Системні налаштування → Приватність і безпека → Локальна мережа → AnyPlay увімкнено. Клієнту бути в цій мережі не потрібно.");
+		text = tr("Програма не знайшла PS5 у локальній мережі. Перевір, що цей комп'ютер і PS5 підключені до одного роутера, VPN вимкнено, а на PS5 відкритий екран з кодом. На Mac увімкни AnyPlay у «Системні налаштування → Приватність і безпека → Локальна мережа». Клієнтові бути в цій мережі не потрібно.");
 	else
-		text = tr("PS5 не вдалося прив'язати. Перевір, що цей комп'ютер і PS5 в одній мережі, а код свіжий (діє 5 хв) і згенерований під профілем клієнта.");
+		text = tr("Не вдалося прив'язати PS5. Перевір, що цей комп'ютер і PS5 в одній мережі, а код свіжий (діє 5 хв) і створений під профілем клієнта.");
 	if(!last.isEmpty())
 		text += QStringLiteral("\n") + tr("Технічно: %1").arg(last);
 	return text;
@@ -3316,7 +3318,7 @@ void AnyPlayCloud::loadSupport()
 		{
 			if(full)
 				emit supportResult(false, status == 404
-					? tr("Чат у програмі ще не працює на сервері. Напиши в бот: кнопка «Підтримка».")
+					? tr("Чат у програмі поки недоступний. Напиши в бот: кнопка «Підтримка».")
 					: tr("Не вдалося завантажити чат. Перевір інтернет і спробуй ще раз."));
 			return;
 		}
@@ -3364,7 +3366,7 @@ void AnyPlayCloud::sendSupportPhoto(const QUrl &file)
 	if(f->size() > 8 * 1024 * 1024)
 	{
 		delete f;
-		emit supportResult(false, tr("Фото завелике: до 8 МБ."));
+		emit supportResult(false, tr("Фото завелике. Максимум — 8 МБ."));
 		return;
 	}
 	QHttpMultiPart *multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
@@ -3398,7 +3400,7 @@ void AnyPlayCloud::sendSupportPhoto(const QUrl &file)
 			loadSupport();
 		}
 		else
-			emit supportResult(false, status == 413 ? tr("Фото завелике: до 8 МБ.") : tr("Не вдалося надіслати фото. Спробуй ще раз."));
+			emit supportResult(false, status == 413 ? tr("Фото завелике. Максимум — 8 МБ.") : tr("Не вдалося надіслати фото. Спробуй ще раз."));
 	});
 }
 

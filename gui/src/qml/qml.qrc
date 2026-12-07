@@ -36,6 +36,7 @@
         <file>AnyPlayProfile.qml</file>
         <file>ApAvatar.qml</file>
         <file>AnyPlayAccountMenu.qml</file>
+        <file>AnyPlayLangMenu.qml</file>
         <file>AnyPlayWebPage.qml</file>
         <file>AnyPlayQr.qml</file>
         <file>AnyPlayGuide.qml</file>

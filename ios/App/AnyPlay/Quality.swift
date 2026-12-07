@@ -11,9 +11,9 @@ struct VideoProfile
 enum Quality
 {
 	static let levels: [(title: String, hint: String, w: UInt32, h: UInt32, fps: UInt32, kbps: UInt32)] = [
-		("Економна", "540p, 30 кадрів: для слабкого або мобільного інтернету", 960, 540, 30, 6000),
-		("Оптимальна", "720p, 60 кадрів: підходить більшості", 1280, 720, 60, 10000),
-		("Максимальна", "1080p, 60 кадрів: потрібен швидкий Wi-Fi", 1920, 1080, 60, 15000)]
+		(tr("Економна"), tr("540p, 30 кадрів: для слабкого або мобільного інтернету"), 960, 540, 30, 6000),
+		(tr("Оптимальна"), tr("720p, 60 кадрів: підходить більшості"), 1280, 720, 60, 10000),
+		(tr("Максимальна"), tr("1080p, 60 кадрів: потрібен швидкий Wi-Fi"), 1920, 1080, 60, 15000)]
 
 	private static let d = UserDefaults.standard
 
@@ -29,7 +29,7 @@ enum Quality
 		set { d.set(newValue.clamped(0, levels.count - 1), forKey: "quality_level") }
 	}
 
-	static var name: String { (auto ? "Авто: " : "") + levels[level].title }
+	static var name: String { (auto ? tr("Авто: ") : "") + levels[level].title }
 
 	static var profile: VideoProfile
 	{

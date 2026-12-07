@@ -74,12 +74,12 @@ enum Psn
 		let (status, tokens) = await sony("POST", tokenURL, body: form([("grant_type", "authorization_code"), ("code", code), ("scope", scope), ("redirect_uri", redirectPage)]))
 		guard status == 200, let access = tokens["access_token"] as? String, let refresh = tokens["refresh_token"] as? String, !access.isEmpty else
 		{
-			return status == 0 ? "Немає зв'язку з Sony. Перевір інтернет і спробуй ще раз."
-				: "Sony не прийняла цей вхід (код діє лише кілька хвилин). Спробуй увійти ще раз."
+			return status == 0 ? tr("Немає зв'язку з Sony. Перевір інтернет і спробуй ще раз.")
+				: tr("Sony не прийняла цей вхід (код діє лише кілька хвилин). Спробуй увійти ще раз.")
 		}
 		let (infoStatus, info) = await sony("GET", tokenURL + "/" + access, body: nil)
 		let uid: Int64? = (info["user_id"] as? String).flatMap { Int64($0) } ?? (info["user_id"] as? NSNumber)?.int64Value
-		guard infoStatus == 200, let userId = uid else { return "Sony не віддала дані акаунта. Спробуй увійти ще раз." }
+		guard infoStatus == 200, let userId = uid else { return tr("Sony не передала дані акаунта. Спробуй увійти ще раз.") }
 		var le = userId.littleEndian
 		let account = withUnsafeBytes(of: &le) { Data($0) }.base64EncodedString()
 		let expires = (tokens["expires_in"] as? NSNumber)?.intValue ?? 3600
@@ -88,8 +88,8 @@ enum Psn
 			"expiry": Int(Date().timeIntervalSince1970) + expires])
 		if !r.ok
 		{
-			return r.status == 0 ? "Немає зв'язку з сервером AnyPlay. Перевір інтернет і спробуй ще раз."
-				: "Не вдалося передати вхід PSN (помилка \(r.status)). Спробуй ще раз."
+			return r.status == 0 ? tr("Немає зв'язку з сервером AnyPlay. Перевір інтернет і спробуй ще раз.")
+				: tr("Не вдалося передати вхід PSN (помилка {0}). Спробуй ще раз.", r.status)
 		}
 		return nil
 	}
@@ -124,7 +124,7 @@ final class PsnLoginViewController: UIViewController, WKNavigationDelegate
 		close.tintColor = .white
 		close.addTarget(self, action: #selector(closeTap), for: .touchUpInside)
 		let title = UILabel()
-		title.text = create ? "РЕЄСТРАЦІЯ Й ВХІД У PSN" : "ВХІД У PSN: ПАРОЛЬ БАЧИТЬ ЛИШЕ SONY"
+		title.text = create ? tr("РЕЄСТРАЦІЯ Й ВХІД У PSN") : tr("ВХІД У PSN: ПАРОЛЬ БАЧИТЬ ЛИШЕ SONY")
 		title.textColor = .white
 		title.font = .systemFont(ofSize: 14, weight: .semibold)
 		title.adjustsFontSizeToFitWidth = true
@@ -153,11 +153,11 @@ final class PsnLoginViewController: UIViewController, WKNavigationDelegate
 		let spin = UIActivityIndicatorView(style: .large)
 		spin.color = .white
 		spin.startAnimating()
-		note.text = "Відкриваємо сторінку входу Sony…"
+		note.text = tr("Відкриваємо сторінку входу Sony…")
 		note.textColor = .white
 		note.numberOfLines = 0
 		note.textAlignment = .center
-		retry.setTitle("Спробувати ще раз", for: .normal)
+		retry.setTitle(tr("Спробувати ще раз"), for: .normal)
 		retry.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
 		retry.tintColor = UIColor(red: 143 / 255, green: 227 / 255, blue: 1, alpha: 1)
 		retry.isHidden = true
@@ -199,13 +199,13 @@ final class PsnLoginViewController: UIViewController, WKNavigationDelegate
 		openedAt = Date()
 		busy.isHidden = false
 		retry.isHidden = true
-		note.text = "Відкриваємо сторінку входу Sony…"
+		note.text = tr("Відкриваємо сторінку входу Sony…")
 		slowWork?.cancel()
 		let w = DispatchWorkItem { [weak self] in
 			guard let self = self, !self.shownPage, !self.finished else { return }
-			self.note.text = "Sony відповідає повільно. Зачекай ще трохи або спробуй ще раз."
+			self.note.text = tr("Sony відповідає повільно. Зачекай ще трохи або спробуй ще раз.")
 			self.retry.isHidden = false
-			Log.add(3, "Вхід PSN: сторінка Sony не відкрилась за 12 с")
+			Log.add(3, tr("Вхід PSN: сторінка Sony не відкрилась за 12 с"))
 		}
 		slowWork = w
 		DispatchQueue.main.asyncAfter(deadline: .now() + 12, execute: w)
@@ -220,13 +220,13 @@ final class PsnLoginViewController: UIViewController, WKNavigationDelegate
 		shownPage = true
 		slowWork?.cancel()
 		busy.isHidden = true
-		Log.add(2, "Вхід PSN: сторінка Sony відкрилась за \(Int(Date().timeIntervalSince(openedAt) * 1000)) мс")
+		Log.add(2, tr("Вхід PSN: сторінка Sony відкрилась за {0} мс", Int(Date().timeIntervalSince(openedAt) * 1000)))
 	}
 
 	func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error)
 	{
 		guard !finished else { return }
-		note.text = "Не вдалося відкрити сторінку Sony. Перевір інтернет і спробуй ще раз."
+		note.text = tr("Не вдалося відкрити сторінку Sony. Перевір інтернет і спробуй ще раз.")
 		retry.isHidden = false
 		busy.isHidden = false
 	}
@@ -243,10 +243,10 @@ final class PsnLoginViewController: UIViewController, WKNavigationDelegate
 		let code = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "code" }?.value ?? ""
 		slowWork?.cancel()
 		retry.isHidden = true
-		note.text = "Перевіряємо вхід у Sony…"
+		note.text = tr("Перевіряємо вхід у Sony…")
 		if code.isEmpty
 		{
-			dismiss(animated: true) { self.onDone("Sony не завершила вхід. Спробуй ще раз.") }
+			dismiss(animated: true) { self.onDone(tr("Sony не завершила вхід. Спробуй ще раз.")) }
 			return true
 		}
 		busy.isHidden = false
@@ -272,7 +272,7 @@ final class PsnLoginViewController: UIViewController, WKNavigationDelegate
 		if handle((error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL) { return }
 		if (error as NSError).code == NSURLErrorCancelled { return }
 		guard !finished, !shownPage else { return }
-		note.text = "Не вдалося відкрити сторінку Sony. Перевір інтернет і спробуй ще раз."
+		note.text = tr("Не вдалося відкрити сторінку Sony. Перевір інтернет і спробуй ще раз.")
 		retry.isHidden = false
 		busy.isHidden = false
 	}

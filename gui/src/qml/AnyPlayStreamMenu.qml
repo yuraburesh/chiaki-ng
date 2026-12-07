@@ -75,9 +75,9 @@ Item {
     function openOverlay(p) {
         if (panel.demo) {
             panel.demoEvent(p === "wallet" ? qsTr("У грі тут відкриється баланс поверх гри, гра йде далі.")
-                          : p === "support" ? qsTr("У грі тут відкриється чат з підтримкою поверх гри, гра йде далі.")
-                          : panel.admin ? qsTr("У грі тут відкриється панель адміна поверх гри, гра йде далі.")
-                          : qsTr("У грі тут відкриється головне вікно AnyPlay поверх гри, гра йде далі."));
+                          : p === "support" ? qsTr("Під час гри тут відкривається чат з підтримкою поверх гри, а гра йде далі.")
+                          : panel.admin ? qsTr("У грі тут відкриється панель адміна поверх гри, а гра йтиме далі.")
+                          : qsTr("Під час гри тут відкриється головне вікно AnyPlay поверх гри, а гра йтиме далі."));
             return;
         }
         panel.page = p;
@@ -451,11 +451,11 @@ Item {
                         ColumnLayout {
                             width: content.width
                             spacing: 12
-                            ApText { role: "cap"; text: qsTr("Гра на паузі не стоїть") }
+                            ApText { role: "cap"; text: qsTr("Гра не ставиться на паузу") }
                             ApText {
                                 Layout.fillWidth: true; Layout.maximumWidth: 620
                                 role: "lead"
-                                text: qsTr("Поки відкрите це меню, гра на приставці йде далі. Повернись пунктом ліворуч або клавішею Esc. Меню AnyPlay: %1.").arg(panel.menuKey)
+                                text: qsTr("Поки відкрите це меню, гра на приставці триває. Повернутися можна пунктом ліворуч або клавішею Esc. Меню AnyPlay: %1.").arg(panel.menuKey)
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -504,7 +504,7 @@ Item {
                                 visible: Qt.platform.os === "osx" && panel.hasModes
                                 Layout.fillWidth: true
                                 role: "small"
-                                text: qsTr("На MacBook клавіші F1, F2, F3 натискай разом з Fn: Fn + F1.")
+                                text: qsTr("На MacBook клавіші F1, F2, F3 натискай разом з Fn, наприклад, Fn + F1.")
                             }
                         }
                     }
@@ -654,7 +654,7 @@ Item {
                                     : panel.page === "support" ? (panel.cloud.supportUnread > 0
                                         ? qsTr("Чат з підтримкою AnyPlay: є нові відповіді (%1). Гра на приставці йде далі.").arg(panel.cloud.supportUnread)
                                         : qsTr("Чат з підтримкою AnyPlay, не виходячи з гри. Гра на приставці йде далі."))
-                                    : panel.admin ? qsTr("Хто грає, наступні броні, спільний PSN і інструменти, не виходячи з гри. Трансляція йде далі.")
+                                    : panel.admin ? qsTr("Хто грає, наступні броні, спільний PSN та інструменти — не виходячи з гри. Трансляція триває.")
                                     : qsTr("Броні, баланс, свій PSN і підтримка, не виходячи з гри. Гра на приставці йде далі.")
                             }
                             Row {
@@ -697,8 +697,8 @@ Item {
                                     if (panel.guest)
                                         return qsTr("Трансляція закриється. Повернутись можна з головного екрана кнопкою «Грати», поки приставка вільна.");
                                     return cl.endTs > 0
-                                        ? qsTr("Трансляція закриється, але час гри йде далі. Повернутись можна з головного екрана кнопкою «Грати» до <b>%1</b>.").arg(cl.formatTime(cl.endTs))
-                                        : qsTr("Трансляція закриється, але час гри йде далі. Повернутись можна з головного екрана кнопкою «Грати» до кінця броні.");
+                                        ? qsTr("Ти вийдеш з гри, але час броні йтиме далі. Повернутися можна до <b>%1</b> кнопкою «Грати» на головному екрані.").arg(cl.formatTime(cl.endTs))
+                                        : qsTr("Трансляція закриється, але час гри йде далі. Повернутись можна до кінця броні: кнопка «Грати» на головному екрані.");
                                 }
                             }
                             Flow {
@@ -710,7 +710,7 @@ Item {
                                     focusPolicy: Qt.StrongFocus
                                     text: qsTr("Вийти з гри")
                                     // адміну закриття вікна показало б стандартне питання про режим спокою: відповідь уже тут, двома кнопками
-                                    onClicked: panel.demo ? panel.demoEvent(qsTr("У грі тут трансляція закрилась би, час броні йде далі."))
+                                    onClicked: panel.demo ? panel.demoEvent(qsTr("У грі тут трансляція закрилася б, а час броні йшов би далі."))
                                              : panel.admin && Chiaki.session ? Chiaki.stopSession(false) : panel.exit()
                                     KeyNavigation.left: exitBtn
                                     KeyNavigation.right: sleepBtn
@@ -755,7 +755,7 @@ Item {
                             .arg(((isFinite(panel.sess.averagePacketLoss) ? panel.sess.averagePacketLoss : 0) * 100).toFixed(1).replace(".", ","))
                 }
                 Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
-                FootText { text: qsTr("Esc: назад, з пунктів — закрити меню. Відкрити й закрити: `") }
+                FootText { text: qsTr("Esc: назад (у головному списку — закрити меню). Відкрити й закрити: `") }
             }
         }
     }

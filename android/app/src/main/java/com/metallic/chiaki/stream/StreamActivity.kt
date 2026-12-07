@@ -2,6 +2,8 @@
 
 package com.metallic.chiaki.stream
 
+import com.metallic.chiaki.anyplay.tr
+
 import com.metallic.chiaki.anyplay.AnyPlayDiag
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
@@ -102,6 +104,7 @@ class StreamActivity : AppCompatActivity()
 
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
+		com.metallic.chiaki.anyplay.AnyPlayI18n.init(this)   // 166: мова програми
 		super.onCreate(savedInstanceState)
 		AnyPlayDiag.install(this)
 
@@ -116,8 +119,8 @@ class StreamActivity : AppCompatActivity()
 		// Такий екран одразу закриваємо: головний екран під ним покаже стан броні, а «Грати» почне гру як слід
 		if(savedInstanceState != null && !gameStartedInProcess && intent.getBooleanExtra(EXTRA_ANYPLAY, false))
 		{
-			AnyPlayDiag.w("Екран гри відновлено після смерті процесу: закриваю, гравець почне гру знову з головного екрана")
-			Toast.makeText(this, "Гру перервано: Android закрив програму. Натисни «Грати», щоб підключитись знову.", Toast.LENGTH_LONG).show()
+			AnyPlayDiag.w(tr("Екран гри відновлено після смерті процесу: закриваю, гравець почне гру знову з головного екрана"))
+			Toast.makeText(this, tr("Гру перервано: Android закрив програму. Натисни «Грати», щоб підключитись знову."), Toast.LENGTH_LONG).show()
 			finish()
 			return
 		}
@@ -194,7 +197,7 @@ class StreamActivity : AppCompatActivity()
 			binding.progressBar.isGone = true
 			anyplayLoading = AnyPlayLoading(this, binding.root,
 				onCancel = { anyplayCancelLoading() },
-				onReconnect = { anyplayReconnect(false, "кнопка «Підключитись заново»") })
+				onReconnect = { anyplayReconnect(false, tr("кнопка «Підключитись заново»")) })
 			val takeoverMs = intent.getLongExtra(EXTRA_ANYPLAY_TAKEOVER_MS, 0L)
 			if(takeoverMs > 0)
 				anyplayTakeoverUntil = SystemClock.elapsedRealtime() + takeoverMs
@@ -443,10 +446,10 @@ class StreamActivity : AppCompatActivity()
 		sharpWinAt = now; sharpWinDec = dec; sharpWinShown = shown
 		if(d >= 150 && sh < d * 0.85)
 		{
-			AnyPlayDiag.w("Чіткість не встигає: за 10 с декодер дав $d кадрів, на екран дійшло $sh — вимикаю до наступної версії")
+			AnyPlayDiag.w(tr("Чіткість не встигає: за 10 с декодер дав {0} кадрів, на екран дійшло {1} — вимикаю до наступної версії", d, sh))
 			AnyPlayPicture.markSharpSlow(this)
 			viewModel.session.setColor(AnyPlayPicture.params(this))
-			Toast.makeText(this, "Чіткість вимкнено: цей телефон не встигає з нею показувати всі кадри.", Toast.LENGTH_LONG).show()
+			Toast.makeText(this, tr("Чіткість вимкнено: з нею цей телефон не встигає показувати всі кадри."), Toast.LENGTH_LONG).show()
 		}
 	}
 
@@ -456,7 +459,7 @@ class StreamActivity : AppCompatActivity()
 		if(s == null || wSnapSession === s)
 			return
 		wSnapSession = s
-		AnyPlayDiag.w("Сторож: $why, надсилаю журнал")
+		AnyPlayDiag.w(tr("Сторож: {0}, надсилаю журнал", why))
 		AnyPlayCloud.uploadLog(this, "error", "Довго немає картинки: $why", force = true)
 	}
 
@@ -479,7 +482,7 @@ class StreamActivity : AppCompatActivity()
 			loadSince = SystemClock.elapsedRealtime()
 		AnyPlayLive.onMessage = liveToast
 		// 155: трансляція просить гру у форматі H.264 (його показують усі браузери) — перепідключаємо гру плавно
-		AnyPlayLive.reconnectGame = { runOnUiThread { if(!isFinishing) anyplaySmoothReconnect("Трансляція: гра в H.264 для всіх браузерів") } }
+		AnyPlayLive.reconnectGame = { runOnUiThread { if(!isFinishing) anyplaySmoothReconnect(tr("Трансляція: гра в H.264 для всіх браузерів")) } }
 		if(anyplayFirstResume)
 		{
 			anyplayFirstResume = false
@@ -490,18 +493,18 @@ class StreamActivity : AppCompatActivity()
 		else if(anyplayBgSince != 0L && !anyplayBgLost && viewModel.session.session != null && viewModel.session.state.value == StreamStateConnected)
 		{
 			// 128: з'єднання пережило блокування екрана — гра одразу далі; декодер отримав нову поверхню, просимо ключовий кадр
-			AnyPlayDiag.i("Повернулись у гру через ${(SystemClock.elapsedRealtime() - anyplayBgSince) / 1000} с: з'єднання збережене, без нового підключення")
+			AnyPlayDiag.i(tr("Повернулись у гру через {0} с: з'єднання збережене, без нового підключення", (SystemClock.elapsedRealtime() - anyplayBgSince) / 1000))
 			anyplayBgJob?.cancel()
 			anyplayBgSince = 0L
 			loadSince = 0L
-			viewModel.session.requestKeyFrame("повернення в гру")
+			viewModel.session.requestKeyFrame(tr("повернення в гру"))
 		}
 		else
 		{
 			if(anyplayBgSince != 0L)
 			{
 				// тримали з'єднання, але воно обірвалось у фоні (телефон приспав Wi-Fi тощо): тихо підключаємось знову
-				AnyPlayDiag.i("Повернулись у гру: з'єднання у фоні обірвалось, підключаємось знову")
+				AnyPlayDiag.i(tr("Повернулись у гру: з'єднання у фоні обірвалось, підключаємось знову"))
 				anyplayBgJob?.cancel()
 				anyplayBgSince = 0L
 				anyplayBgLost = false
@@ -548,17 +551,17 @@ class StreamActivity : AppCompatActivity()
 				if(r.status == 200)
 					AnyPlayLive.adminWatch(this@StreamActivity, r.json.optJSONObject("preview")?.optBoolean("live") == true)
 				if(r.status == 401)
-					anyplayEnd("Доступ скасовано адміністратором.")
+					anyplayEnd(tr("Доступ скасовано адміністратором."))
 				else if(r.status == 200 && !r.json.optBoolean("continue", true))
 					anyplayEnd(when(r.json.optString("reason"))
 					{
-						"kicked" -> "Сеанс завершив адміністратор AnyPlay."
+						"kicked" -> tr("Сеанс завершив адміністратор AnyPlay.")
 						// гру забрали кнопкою «Грати тут» на іншому пристрої клієнта
-						"other_device" -> r.json.optString("text").ifEmpty { "Гра продовжилась на іншому пристрої." }
+						"other_device" -> r.json.optString("text").ifEmpty { tr("Гра продовжилась на іншому пристрої.") }
 						// етап 7 «Допомога друга»: власник броні повернув гру собі або передав іншому (текст дає сервер)
-						"handoff" -> r.json.optString("text").ifEmpty { "Гру передано другу. Повернути її собі можна будь-коли на головному екрані." }
-						"handoff_return" -> r.json.optString("text").ifEmpty { "Власник броні повернув гру собі. Дякуємо за допомогу!" }
-						else -> r.json.optString("text").ifEmpty { "Час твоєї броні вийшов. Дякуємо за гру! Забронювати ще можна в боті." }
+						"handoff" -> r.json.optString("text").ifEmpty { tr("Гру передано другу. Повернути її собі можна будь-коли на головному екрані.") }
+						"handoff_return" -> r.json.optString("text").ifEmpty { tr("Власник броні повернув гру собі. Дякуємо за допомогу!") }
+						else -> r.json.optString("text").ifEmpty { tr("Час твоєї броні вийшов. Дякуємо за гру! Забронювати ще можна в боті.") }
 					})
 				delay(ANYPLAY_BEAT_MS)
 			}
@@ -580,8 +583,8 @@ class StreamActivity : AppCompatActivity()
 				if(h != null && h.optString("role") == "friend" && h.optString("state") == "active")
 					continue
 				val who = h?.optJSONObject("owner")?.optString("name")?.ifEmpty { null } ?: owner
-				anyplayEnd(if(h?.optString("endReason") == "time_over") "Бронь $who закінчилась. Дякуємо за гру!"
-					else "$who повернув гру собі. Дякуємо за допомогу!")
+				anyplayEnd(if(h?.optString("endReason") == "time_over") tr("Бронь {0} закінчилась. Дякуємо за гру!", who)
+					else tr("{0} повернув гру собі. Дякуємо за допомогу!", who))
 				break
 			}
 		}
@@ -649,7 +652,7 @@ class StreamActivity : AppCompatActivity()
 		}
 		val texts = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
 		texts.addView(TextView(c).apply {
-			text = "Лишилось $minutes хв. Продовжити бронювання?"
+			text = tr("Лишилось {0} хв. Продовжити бронювання?", minutes)
 			typeface = AnyPlayStyle.display(c)
 			isAllCaps = true
 			letterSpacing = 0.08f
@@ -657,14 +660,14 @@ class StreamActivity : AppCompatActivity()
 			setTextColor(AnyPlayStyle.GOLD)
 		})
 		texts.addView(TextView(c).apply {
-			text = "Меню AnyPlay: кнопка ⋯ на екрані або «Назад» на телефоні"
+			text = tr("Меню AnyPlay: кнопка ⋯ на екрані або «Назад» на телефоні")
 			typeface = AnyPlayStyle.body(c)
 			textSize = 12f
 			setTextColor(AnyPlayStyle.MUTE)
 		})
 		box.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 		box.addView(TextView(c).apply {
-			text = "Продовжити"
+			text = tr("Продовжити")
 			gravity = Gravity.CENTER
 			minHeight = px(40)
 			AnyPlayStyle.button(this, true)
@@ -675,7 +678,7 @@ class StreamActivity : AppCompatActivity()
 		}, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.marginStart = px(12) })
 		box.addView(TextView(c).apply {
 			text = "✕"
-			contentDescription = "Закрити"
+			contentDescription = tr("Закрити")
 			textSize = 18f
 			setTextColor(AnyPlayStyle.MUTE)
 			setPadding(px(12), px(6), px(8), px(6))
@@ -725,12 +728,12 @@ class StreamActivity : AppCompatActivity()
 				if(r.ok && r.json.optString("state") == "play")
 					AnyPlayCloud.playTarget(this@StreamActivity, r.json)
 				else if(r.ok)
-					PlayError("Час твоєї броні вийшов. Дякуємо за гру!")
+					PlayError(tr("Час твоєї броні вийшов. Дякуємо за гру!"))
 				else if(!AnyPlayCloud.online(this@StreamActivity))
-					PlayError("Немає інтернету на телефоні. Увімкни Wi-Fi або мобільний інтернет і підключись знову з головного екрана.", "NET offline")
+					PlayError(tr("На телефоні немає інтернету. Увімкни Wi-Fi або мобільний інтернет і підключись знову з головного екрана."), "NET offline")
 						.also { AnyPlayCloud.noteError(this@StreamActivity, it) }
 				else
-					PlayError("Немає зв'язку з сервером AnyPlay. Спробуй підключитись знову з головного екрана.", "AP-HTTP ${r.status}")
+					PlayError(tr("Немає зв'язку з сервером AnyPlay. Спробуй підключитись знову з головного екрана."), "AP-HTTP ${r.status}")
 						.also { AnyPlayCloud.noteError(this@StreamActivity, it) }
 			}
 			anyplayConnecting = false
@@ -763,7 +766,7 @@ class StreamActivity : AppCompatActivity()
 	{
 		if(isFinishing || dialogContents == AnyPlayEndDialog)
 			return
-		AnyPlayDiag.i("Підключаюсь заново: $why")
+		AnyPlayDiag.i(tr("Підключаюсь заново: {0}", why))
 		if(!auto)
 			wAutoReconnects = 0
 		dialog?.dismiss()
@@ -777,19 +780,19 @@ class StreamActivity : AppCompatActivity()
 	/** «Скасувати» на екрані завантаження: вийти з гри на головний екран */
 	private fun anyplayCancelLoading()
 	{
-		AnyPlayDiag.i("Завантаження гри скасовано кнопкою")
+		AnyPlayDiag.i(tr("Завантаження гри скасовано кнопкою"))
 		anyplayLoading?.hide(false)
 		finish()
 	}
 
 	private fun psnStepText(step: Int): String = when(step)
 	{
-		0, 1 -> "Готую з'єднання через інтернет."
-		2 -> "Зв'язуюсь із серверами Sony."
-		3 -> "Шукаю шлях до приставки через твою мережу."
-		4 -> "Приставка приймає підключення."
-		5 -> "Встановлюю пряме з'єднання з приставкою."
-		else -> "Приставка на зв'язку, запускаю гру."
+		0, 1 -> tr("Готую з'єднання через інтернет.")
+		2 -> tr("Зв'язуюсь із серверами Sony.")
+		3 -> tr("Шукаю шлях до приставки через твою мережу.")
+		4 -> tr("Приставка приймає підключення.")
+		5 -> tr("Встановлюю пряме з'єднання з приставкою.")
+		else -> tr("Приставка на зв'язку, запускаю гру.")
 	}
 
 	/** Крок відновлення, якщо час біди перейшов поріг (кожен крок — один раз) */
@@ -804,7 +807,7 @@ class StreamActivity : AppCompatActivity()
 	{
 		if(wTrouble == kind)
 			return
-		AnyPlayDiag.i("Сторож картинки: $kind")
+		AnyPlayDiag.i(tr("Сторож картинки: {0}", kind))
 		wTrouble = kind
 		wStep = 0
 		wDecoderReset = false
@@ -819,7 +822,7 @@ class StreamActivity : AppCompatActivity()
 		{
 			// кадри приходили, а декодер H.265 так нічого й не показав: далі цей телефон грає в H.264
 			AnyPlayQuality.hevcFailed(this)
-			Toast.makeText(this, "Перемикаю відео на сумісний формат і підключаюсь заново…", Toast.LENGTH_LONG).show()
+			Toast.makeText(this, tr("Перемикаю відео на сумісний формат і підключаюсь заново…"), Toast.LENGTH_LONG).show()
 		}
 		// після кожної такої спроби (сам журнал не частіше ніж раз на 2 хв)
 		AnyPlayCloud.uploadLog(this, "error", "Немає картинки: $why")
@@ -864,7 +867,7 @@ class StreamActivity : AppCompatActivity()
 				gravity = Gravity.CENTER
 				addView(android.widget.ProgressBar(this@StreamActivity))
 				addView(TextView(this@StreamActivity).apply {
-					text = "Міняємо якість: ${AnyPlayQuality.name(this@StreamActivity)}. Кілька секунд…"
+					text = tr("Змінюємо якість: {0}. Це займе кілька секунд…", AnyPlayQuality.name(this@StreamActivity))
 					setTextColor(AnyPlayStyle.INK)
 					textSize = 15f
 					gravity = Gravity.CENTER
@@ -943,18 +946,18 @@ class StreamActivity : AppCompatActivity()
 			val busyRetry = anyplayTakeoverJob?.isActive == true
 			var detail = when
 			{
-				busyRetry && anyplayRetrySelf -> "Приставка ще закриває попереднє підключення. Пробую ще раз, це кілька секунд."
-				busyRetry -> "Приставка ще зайнята на іншому пристрої. Вона звільниться за кілька секунд."
-				s == null || anyplayConnecting -> "Отримую доступ до приставки від сервера AnyPlay."
-				vs.connectInfo.psnToken == null -> "Приставка поруч, у твоїй мережі: підключаюсь напряму."
+				busyRetry && anyplayRetrySelf -> tr("Приставка ще закриває попереднє підключення. Пробую ще раз, це кілька секунд.")
+				busyRetry -> tr("Приставка ще зайнята на іншому пристрої. Вона звільниться за кілька секунд.")
+				s == null || anyplayConnecting -> tr("Отримую доступ до приставки від сервера AnyPlay.")
+				vs.connectInfo.psnToken == null -> tr("Приставка поруч, у твоїй мережі: підключаюсь напряму.")
 				else -> psnStepText(s.psnStep())
 			}
 			val waited = now - loadSince
 			if(waited > 20000)
-				wSnapshot(s, "підключення триває ${waited / 1000} с (крок ${s?.psnStep() ?: 0})")
+				wSnapshot(s, tr("підключення триває {0} с (крок {1})", waited / 1000, s?.psnStep() ?: 0))
 			if(waited > 25000)
-				detail += "\n\nДовше, ніж звичайно. Перевір інтернет на телефоні або натисни «Підключитись заново»."
-			l.show(AnyPlayLoading.Stage.CONNECT, detail, true, loadSince, waited > 25000, if(everShown) "Вийти з гри" else "Скасувати")
+				detail += tr("\n\nЦе триває довше, ніж зазвичай. Перевір інтернет на телефоні або натисни «Підключитись заново».")
+			l.show(AnyPlayLoading.Stage.CONNECT, detail, true, loadSince, waited > 25000, if(everShown) tr("Вийти з гри") else tr("Скасувати"))
 			return
 		}
 		if(wConnectedAt == 0L)
@@ -981,14 +984,14 @@ class StreamActivity : AppCompatActivity()
 			if(!wShown)
 			{
 				wShown = true
-				AnyPlayDiag.i("Перша картинка через ${now - loadSince} мс від початку підключення" +
-					(if(colorOn) " (з обробкою кольорів)" else "") + ", формат " + vs.connectInfo.videoProfile.codec)
+				AnyPlayDiag.i(tr("Перша картинка через {0} мс від початку підключення", now - loadSince) +
+					(if(colorOn) tr(" (з обробкою кольорів)") else "") + tr(", формат ") + vs.connectInfo.videoProfile.codec)
 			}
 			everShown = true
 			loadSince = 0L
 			wAutoReconnects = 0
 			if(wTrouble != "")
-				AnyPlayDiag.i("Сторож картинки: картинка повернулась ($wTrouble, кроків ${wStep})")
+				AnyPlayDiag.i(tr("Сторож картинки: картинка повернулась ({0}, кроків {1})", wTrouble, wStep))
 			wTrouble = ""
 			wStep = 0
 			l.hide()
@@ -999,7 +1002,7 @@ class StreamActivity : AppCompatActivity()
 		val recreated = if(v.size > 5) v[5] else 0L
 		if(colorOn && recreated >= 1)
 		{
-			AnyPlayDiag.w("Сторож: декодер створювали заново ($recreated) з обробкою кольорів — вимикаю її")
+			AnyPlayDiag.w(tr("Сторож: декодер створювали заново ({0}) з обробкою кольорів — вимикаю її", recreated))
 			vs.blockColor()
 		}
 		if(recreated >= 2 && vs.connectInfo.videoProfile.codec == com.metallic.chiaki.lib.Codec.CODEC_H265 && !wHevcMarked)
@@ -1021,45 +1024,45 @@ class StreamActivity : AppCompatActivity()
 				loadSince = now
 			val t = now - wConnectedAt
 			if(t > 10000)
-				wSnapshot(s, "з приставкою з'єднано ${t / 1000} с, кадрів прийшло $vin, декодер показав $dec, поверхня ${if(vs.hasSurface) "є" else "немає"}, обробка кольорів ${if(colorOn) "увімк." else "вимк."}")
+				wSnapshot(s, tr("з приставкою з'єднано {0} с, кадрів прийшло {1}, декодер показав {2}, поверхня {3}, обробка кольорів {4}", t / 1000, vin, dec, if(vs.hasSurface) "є" else "немає", if(colorOn) "увімк." else "вимк."))
 			val stage: AnyPlayLoading.Stage
 			val detail: String
 			if(wTrouble == "stuck")
 			{
 				stage = AnyPlayLoading.Stage.STUCK
-				detail = "Зв'язок з приставкою є, але картинка так і не з'явилась. Натисни «Підключитись заново». " +
-					"Якщо повториться, вибери в меню «Зображення» нижчу якість або напиши в підтримку: журнал ми вже отримали."
+				detail = tr("Зв'язок з приставкою є, але картинка так і не з'явилась. Натисни «Підключитись заново». ") +
+					tr("Якщо це повториться, вибери в меню «Зображення» нижчу якість або напиши в підтримку: журнал ми вже отримали.")
 			}
 			else if(vin == 0L)
 			{
 				wNewTrouble("start_no_video")
 				stage = AnyPlayLoading.Stage.PICTURE
-				detail = "Приставка на зв'язку, чекаю перший кадр картинки."
+				detail = tr("Приставка на зв'язку, чекаю перший кадр картинки.")
 				when(wDue(t, 3000, 8000, 16000))
 				{
 					0, 1 -> vs.requestKeyFrame("android_start_no_video")
-					2 -> wGiveUpOrReconnect("після підключення ${t / 1000} с не прийшло жодного кадру", false)
+					2 -> wGiveUpOrReconnect(tr("після підключення {0} с не прийшло жодного кадру", t / 1000), false)
 				}
 			}
 			else
 			{
 				wNewTrouble("start_no_picture")
 				stage = AnyPlayLoading.Stage.ALMOST
-				detail = if(!hasCodec) "Картинка вже йде, запускаю відео на телефоні." else "Картинка вже йде, ще мить."
+				detail = if(!hasCodec) tr("Картинка вже йде, запускаю відео на телефоні.") else tr("Картинка вже йде, ще мить.")
 				if(!vs.hasSurface && t > 4000 && wNoSurfaceSession !== s)
 				{
 					wNoSurfaceSession = s
-					AnyPlayDiag.w("Сторож: кадри йдуть (${vin}), а поверхні екрана немає вже ${t / 1000} с")
+					AnyPlayDiag.w(tr("Сторож: кадри йдуть ({0}), а поверхні екрана немає вже {1} с", vin, t / 1000))
 				}
 				when(wDue(t, 2500, 5000, 7500, 11000))
 				{
 					0 -> vs.requestKeyFrame("android_start_no_picture")
-					1 -> { wDecoderReset = true; AnyPlayDiag.i("Сторож: декодер заново (кадрів прийшло $vin, показано $dec)"); vs.resetDecoder() }
+					1 -> { wDecoderReset = true; AnyPlayDiag.i(tr("Сторож: декодер заново (кадрів прийшло {0}, показано {1})", vin, dec)); vs.resetDecoder() }
 					2 -> if(colorOn) vs.blockColor() else vs.requestKeyFrame("android_start_no_picture")
-					3 -> wGiveUpOrReconnect("кадри приходять ($vin), а на екрані нічого${if(!hasCodec) ", декодер не створився" else ""}", true)
+					3 -> wGiveUpOrReconnect(tr("кадри приходять ({0}), а на екрані нічого{1}", vin, if(!hasCodec) ", декодер не створився" else ""), true)
 				}
 			}
-			l.show(stage, detail, true, loadSince, wTrouble == "stuck" || t > 8000, if(everShown) "Вийти з гри" else "Скасувати")
+			l.show(stage, detail, true, loadSince, wTrouble == "stuck" || t > 8000, if(everShown) tr("Вийти з гри") else tr("Скасувати"))
 			return
 		}
 		sharpCheck(now, dec, p, colorOn)
@@ -1080,30 +1083,30 @@ class StreamActivity : AppCompatActivity()
 		else if(netStall)
 		{
 			wNewTrouble("stall_net")
-			detail = "Картинка не приходить від приставки: схоже, інтернет пригальмовує. Чекаю, гра не зупиняється."
+			detail = tr("Від приставки не надходить картинка: схоже, інтернет сповільнився. Чекаю, гра не зупиняється.")
 			when(wDue(outStall, 3000, 9000, 20000))
 			{
 				0, 1 -> vs.requestKeyFrame("android_video_stalled")
-				2 -> wGiveUpOrReconnect("відео не приходить ${outStall / 1000} с (звук і керування могли йти)", false)
+				2 -> wGiveUpOrReconnect(tr("відео не приходить {0} с (звук і керування могли йти)", outStall / 1000), false)
 			}
 		}
 		else
 		{
 			wNewTrouble("stall_decoder")
-			detail = "Кадри приходять, але екран їх не показує. Перезапускаю відео, це кілька секунд."
+			detail = tr("Кадри приходять, але екран їх не показує. Перезапускаю відео, це кілька секунд.")
 			when(wDue(outStall, 2500, 5000, 7500, 11000))
 			{
 				0 -> vs.requestKeyFrame("android_picture_stalled")
-				1 -> { wDecoderReset = true; AnyPlayDiag.i("Сторож: декодер заново посеред гри"); vs.resetDecoder() }
+				1 -> { wDecoderReset = true; AnyPlayDiag.i(tr("Сторож: декодер заново посеред гри")); vs.resetDecoder() }
 				2 -> if(colorOn) vs.blockColor() else vs.requestKeyFrame("android_picture_stalled")
-				3 -> wGiveUpOrReconnect("картинка зависла посеред гри ${outStall / 1000} с, кадри приходять", false)
+				3 -> wGiveUpOrReconnect(tr("картинка зависла посеред гри {0} с, кадри приходять", outStall / 1000), false)
 			}
 		}
 		if(wTrouble == "stuck")
-			l.show(AnyPlayLoading.Stage.STUCK, "Картинка не відновилась. Натисни «Підключитись заново» або вийди з гри й зайди знову.",
-				false, wOutAt, true, "Вийти з гри")
+			l.show(AnyPlayLoading.Stage.STUCK, tr("Картинка не відновилась. Натисни «Підключитись заново» або вийди з гри й зайди знову."),
+				false, wOutAt, true, tr("Вийти з гри"))
 		else
-			l.show(AnyPlayLoading.Stage.RECOVER, detail, false, wOutAt, outStall > 6000, "Вийти з гри")
+			l.show(AnyPlayLoading.Stage.RECOVER, detail, false, wOutAt, outStall > 6000, tr("Вийти з гри"))
 	}
 
 	/**
@@ -1155,7 +1158,7 @@ class StreamActivity : AppCompatActivity()
 				bad = 0
 				good = 0
 				val title = AnyPlayQuality.down(this) ?: continue
-				Toast.makeText(this, "Інтернет не встигає за картинкою. Знижую якість до «$title» і підключаюсь заново…", Toast.LENGTH_LONG).show()
+				Toast.makeText(this, tr("Інтернет не встигає за картинкою. Знижую якість до «{0}» і підключаюсь заново…", title), Toast.LENGTH_LONG).show()
 				viewModel.session.shutdown()
 				anyplaySelfRetryWindow()
 				loadSince = SystemClock.elapsedRealtime()
@@ -1244,7 +1247,7 @@ class StreamActivity : AppCompatActivity()
 		val d = MaterialAlertDialogBuilder(this)
 			.setMessage(AnyPlayStyle.errorMessage(text, code))
 			.setCancelable(false)
-			.setPositiveButton("Зрозуміло") { _, _ ->
+			.setPositiveButton(tr("Зрозуміло")) { _, _ ->
 				dialog = null
 				finish()
 			}
@@ -1311,11 +1314,11 @@ class StreamActivity : AppCompatActivity()
 		AnyPlayHaptics.stopRumble()
 		padEditor?.close(true)
 		gamepad()?.releaseAll()
-		AnyPlayDiag.i("Екран вимкнено або програму згорнуто: з'єднання з приставкою тримаємо до ${BG_KEEP_MS / 60000} хв")
+		AnyPlayDiag.i(tr("Екран вимкнено або програму згорнуто: з'єднання з приставкою тримаємо до {0} хв", BG_KEEP_MS / 60000))
 		anyplayBgJob?.cancel()
 		anyplayBgJob = lifecycleScope.launch {
 			delay(BG_KEEP_MS)
-			AnyPlayDiag.i("Програма у фоні понад ${BG_KEEP_MS / 60000} хв: стрім зупинено, після повернення — нове підключення")
+			AnyPlayDiag.i(tr("Програма у фоні понад {0} хв: стрім зупинено, після повернення — нове підключення", BG_KEEP_MS / 60000))
 			anyplayStopStream()
 		}
 	}
@@ -1345,7 +1348,7 @@ class StreamActivity : AppCompatActivity()
 	private fun anyplaySmoothReconnect(why: String)
 	{
 		val lan = viewModel.session.connectInfo.psnToken == null
-		AnyPlayDiag.i("$why, плавне перепідключення (${if(lan) "домашня мережа" else "PSN"})")
+		AnyPlayDiag.i(tr("{0}, плавне перепідключення ({1})", why, if(lan) "домашня мережа" else "PSN"))
 		showQualityOverlay {
 			viewModel.session.shutdown()
 			anyplaySelfRetryWindow()
@@ -1476,8 +1479,8 @@ class StreamActivity : AppCompatActivity()
 					anyplayMenu?.dismiss()
 					anyplayBeatJob?.cancel()
 					viewModel.session.shutdown()
-					Toast.makeText(this@StreamActivity, if(name == "handedOff") "Гру передано другу. Повернути її собі можна на головному екрані."
-						else "Гру повернуто власнику броні. Дякуємо за допомогу!", Toast.LENGTH_LONG).show()
+					Toast.makeText(this@StreamActivity, if(name == "handedOff") tr("Гру передано другу. Повернути її собі можна на головному екрані.")
+						else tr("Гру повернуто власнику броні. Дякуємо за допомогу!"), Toast.LENGTH_LONG).show()
 					finish()
 				}
 				// 123: коли ховати екранні кнопки (-1 одразу, N с, 0 ніколи)
@@ -1515,7 +1518,7 @@ class StreamActivity : AppCompatActivity()
 			// нова якість діє з нового підключення (так влаштована PS5). 152: плавно — остання картинка лишається
 			// розмитою, посередині «Міняємо якість…», нова картинка з'являється з-під неї
 			anyplayMenu?.dismiss()
-			anyplaySmoothReconnect("Якість: ${AnyPlayQuality.name(this@StreamActivity)}")
+			anyplaySmoothReconnect(tr("Якість: {0}", AnyPlayQuality.name(this@StreamActivity)))
 		}
 	}
 
@@ -1600,7 +1603,7 @@ class StreamActivity : AppCompatActivity()
 			if(anyplayTakeoverJob?.isActive != true)
 			{
 				// пояснення — на екрані завантаження («приставка ще зайнята…»), окреме спливне вікно не потрібне
-				AnyPlayDiag.i("Приставка ще зайнята (${if(anyplayRetrySelf) "попереднє підключення цього телефона" else "інший пристрій"}), повтор за 3 с")
+				AnyPlayDiag.i(tr("Приставка ще зайнята ({0}), повтор за 3 с", if(anyplayRetrySelf) "попереднє підключення цього телефона" else "інший пристрій"))
 				anyplayTakeoverJob = lifecycleScope.launch {
 					delay(TAKEOVER_RETRY_MS)
 					viewModel.session.shutdown()
@@ -1613,7 +1616,7 @@ class StreamActivity : AppCompatActivity()
 		if(anyplay && anyplayBgSince != 0L && (state is StreamStateQuit || state is StreamStatePsnFailed))
 		{
 			anyplayBgLost = true
-			AnyPlayDiag.i("Поки екран був вимкнений, з'єднання обірвалось (${if(state is StreamStateQuit) "QUIT ${state.reason.value}" else "PSN"})")
+			AnyPlayDiag.i(tr("Поки екран був вимкнений, з'єднання обірвалось ({0})", if(state is StreamStateQuit) "QUIT ${state.reason.value}" else "PSN"))
 			return
 		}
 		if(anyplay && (state is StreamStateQuit || state is StreamStatePsnFailed))
@@ -1630,16 +1633,16 @@ class StreamActivity : AppCompatActivity()
 					val reasonStr = state.reasonString?.takeIf { it.isNotBlank() }
 					val code = "QUIT ${state.reason.value}" + (reasonStr?.let { ": ${it.take(60)}" } ?: "")
 					val text = if(state.reason.isError)
-						"Зв'язок з приставкою обірвався. Спробуй підключитись знову. Якщо повториться, напиши в підтримку."
+						tr("Зв'язок з приставкою обірвався. Спробуй підключитись знову. Якщо це повториться, напиши в підтримку.")
 					else
-						"Приставка завершила трансляцію. Так буває, коли PS5 перезапускається або до неї підключився інший пристрій. Можна підключитись знову."
+						tr("Приставка завершила трансляцію. Так буває, коли PS5 перезапускається або до неї підключився інший пристрій. Можна підключитись знову.")
 					AnyPlayCloud.noteError(this, PlayError(text, code))
 					AnyPlayCloud.uploadLog(this, "error", "Трансляція закрилась: $code")
 					dialog?.dismiss()
 					val d = MaterialAlertDialogBuilder(this)
 						.setMessage(AnyPlayStyle.errorMessage(text, code))
 						.setCancelable(false)
-						.setPositiveButton("Підключитись знову") { _, _ ->
+						.setPositiveButton(tr("Підключитись знову")) { _, _ ->
 							dialog = null
 							dialogContents = null
 							viewModel.session.shutdown()
@@ -1647,7 +1650,7 @@ class StreamActivity : AppCompatActivity()
 							anyplaySelfRetryWindow()
 							anyplayFreshConnect(1500)
 						}
-						.setNegativeButton("Вийти") { _, _ ->
+						.setNegativeButton(tr("Вийти")) { _, _ ->
 							dialog = null
 							finish()
 						}
@@ -1697,7 +1700,7 @@ class StreamActivity : AppCompatActivity()
 						AnyPlayCloud.uploadLog(this, "error", "Не вдалося з'єднатись через PSN: ${e.code}")
 					val dialog = MaterialAlertDialogBuilder(this)
 						.setMessage(AnyPlayStyle.errorMessage(e.text, e.code))
-						.setPositiveButton("Спробувати ще раз") { _, _ ->
+						.setPositiveButton(tr("Спробувати ще раз")) { _, _ ->
 							dialog = null
 							if(anyplay)
 							{
@@ -1712,7 +1715,7 @@ class StreamActivity : AppCompatActivity()
 							dialog = null
 							finish()
 						}
-						.setNegativeButton("Вийти") { _, _ ->
+						.setNegativeButton(tr("Вийти")) { _, _ ->
 							dialog = null
 							finish()
 						}

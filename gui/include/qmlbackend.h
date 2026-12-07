@@ -7,6 +7,7 @@
 #include "qmlcontroller.h"
 #include "qmlsettings.h"
 #include "anyplaycloud.h"
+#include "anyplayi18n.h"
 #include "anyplayupdater.h"
 #include "anyplayspeedtest.h"
 #include "anyplaylive.h"
@@ -86,6 +87,7 @@ class QmlBackend : public QObject
     Q_PROPERTY(QmlMainWindow* window READ qmlWindow CONSTANT)
     Q_PROPERTY(QmlSettings* settings READ qmlSettings CONSTANT)
     Q_PROPERTY(AnyPlayCloud* cloud READ anyplayCloud CONSTANT)
+    Q_PROPERTY(AnyPlayI18n* i18n READ anyplayI18n CONSTANT)   // 166: мова програми
     Q_PROPERTY(AnyPlayUpdater* updater READ anyplayUpdater CONSTANT)
     Q_PROPERTY(AnyPlaySpeedTest* speedTest READ anyplaySpeedTest CONSTANT)   // AnyPlay: перевірка інтернету на екрані «Якість»
     Q_PROPERTY(AnyPlayLive* live READ anyplayLive CONSTANT)   // AnyPlay 116: трансляція друзям, голос, чат, допомога друга
@@ -127,6 +129,7 @@ public:
     QmlSettings *qmlSettings() const;
     StreamSession *qmlSession() const;
     AnyPlayCloud *anyplayCloud() const { return anyplay_cloud; }
+    AnyPlayI18n *anyplayI18n() const { return AnyPlayI18n::instance(); }
     AnyPlayUpdater *anyplayUpdater() const { return anyplay_updater; }
     AnyPlaySpeedTest *anyplaySpeedTest() const { return anyplay_speedtest; }
     AnyPlayLive *anyplayLive() const { return anyplay_live; }

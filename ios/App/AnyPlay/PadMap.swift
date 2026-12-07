@@ -21,8 +21,8 @@ final class PadMapView: UIView
 	/** Назва кнопки екрана для підказки */
 	static func title(_ id: String) -> String
 	{
-		["l2": "L2", "l1": "L1", "r2": "R2", "r1": "R1", "touchpad": "Тачпад", "create": "Create", "options": "Options", "ps": "PS",
-		 "dpad": "Стрілки", "face": "✕ ○ □ △", "lstick": "Лівий стік", "rstick": "Правий стік"][id] ?? id
+		["l2": "L2", "l1": "L1", "r2": "R2", "r1": "R1", "touchpad": tr("Тачпад"), "create": "Create", "options": "Options", "ps": "PS",
+		 "dpad": tr("Стрілки"), "face": "✕ ○ □ △", "lstick": tr("Лівий стік"), "rstick": tr("Правий стік")][id] ?? id
 	}
 
 	private static var cached: Art?
@@ -269,13 +269,13 @@ final class PadSettingsViewController: UIViewController
 		super.viewDidLoad()
 		view.backgroundColor = UIColor(red: 0x2b / 255.0, green: 0x27 / 255.0, blue: 0x40 / 255.0, alpha: 1)
 
-		let title = label("ДЖОЙСТИК", 22, ink, bold: true)
+		let title = label(tr("ДЖОЙСТИК"), 22, ink, bold: true)
 		title.textAlignment = .center
 		note.textColor = muted
 		note.font = .systemFont(ofSize: 14)
 		note.numberOfLines = 0
 		note.textAlignment = .center
-		note.text = "Торкнись кнопки на малюнку, щоб сховати її з екрана або повернути. Блакитне світіння — кнопка є на екрані."
+		note.text = tr("Торкнись кнопки на малюнку, щоб сховати її з екрана або повернути. Блакитне світіння — кнопка є на екрані.")
 
 		map.off = Prefs.padHidden
 		map.onToggle = { [weak self] id in self?.toggle(id) }
@@ -287,13 +287,13 @@ final class PadSettingsViewController: UIViewController
 		size.value = Float(Prefs.padScale)
 		opacity.value = Float(Prefs.padAlpha)
 
-		let actions = UIStackView(arrangedSubviews: [button("Скинути", filled: false, #selector(reset)), button("Готово", filled: true, #selector(done))])
+		let actions = UIStackView(arrangedSubviews: [button(tr("Скинути"), filled: false, #selector(reset)), button(tr("Готово"), filled: true, #selector(done))])
 		actions.spacing = 10
 		actions.distribution = .fillEqually
 
-		for v in [row("Окремі кнопки L3 і R3", "L3 і R3 — натиснути стік. Без окремих кнопок: торкнись стіка двічі й тримай другий дотик.", l3),
-			slider("Розмір кнопок", size, sizeValue, 0.7, 1.5),
-			slider("Прозорість кнопок поверх гри", opacity, opacityValue, 0.3, 1), actions] { panel.addArrangedSubview(v) }
+		for v in [row(tr("Окремі кнопки L3 і R3"), tr("L3 і R3 — це натискання стіка. Без окремих кнопок: торкнись стіка двічі й утримуй палець після другого дотику."), l3),
+			slider(tr("Розмір кнопок"), size, sizeValue, 0.7, 1.5),
+			slider(tr("Прозорість кнопок поверх гри"), opacity, opacityValue, 0.3, 1), actions] { panel.addArrangedSubview(v) }
 		panel.axis = .vertical
 		panel.spacing = 10
 		panel.translatesAutoresizingMaskIntoConstraints = false
@@ -357,7 +357,7 @@ final class PadSettingsViewController: UIViewController
 		if hide { h.insert(id) } else { h.remove(id) }
 		Prefs.padHidden = h
 		map.off = h
-		note.text = "\(PadMapView.title(id)): " + (hide ? "сховано з екрана. Торкнись ще раз, щоб повернути." : "знову на екрані.")
+		note.text = "\(PadMapView.title(id)): " + (hide ? tr("сховано з екрана. Торкнись ще раз, щоб повернути.") : tr("знову на екрані."))
 	}
 
 	private func updateValues()
@@ -386,7 +386,7 @@ final class PadSettingsViewController: UIViewController
 		size.setValue(1, animated: true)
 		opacity.setValue(0.8, animated: true)
 		updateValues()
-		note.text = "Усі кнопки на екрані, розмір і прозорість — типові."
+		note.text = tr("Усі кнопки на екрані, розмір і прозорість — типові.")
 	}
 
 	@objc private func done() { dismiss(animated: true) { self.onClose?() } }

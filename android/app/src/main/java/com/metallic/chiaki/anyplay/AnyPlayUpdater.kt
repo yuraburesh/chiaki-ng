@@ -237,7 +237,7 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 				// якщо ж вікно системи закрили, а відповіді так і нема, — даємо скасувати вручну
 				delay(5000)
 				if(resumed && phase == Phase.INSTALLING && confirmLaunched)
-					setStatus("Встановлюємо, AnyPlay відкриється сам", cancellable = true)
+					setStatus(tr("Встановлюємо оновлення, AnyPlay відкриється сам"), cancellable = true)
 			}
 			else -> {}
 		}
@@ -362,7 +362,7 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 			lastFailed = !r.ok
 			if(!r.ok)
 			{
-				AnyPlayDiag.w("Оновлення: перевірка не вдалась (HTTP ${r.status}), повтор за хвилину")
+				AnyPlayDiag.w(tr("Оновлення: перевірка не вдалась (HTTP {0}), повтор за хвилину", r.status))
 				done?.invoke(null)
 				return@launch
 			}
@@ -370,11 +370,11 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 			val raw = r.json.optJSONObject("update")
 			val u = AnyPlayUpdate.parse(raw)
 			if(u != null)
-				AnyPlayDiag.i("Оновлення: доступна збірка ${u.build}${if(u.mandatory) " (обов'язкова)" else ""}, у нас ${BuildConfig.ANYPLAY_BUILD}")
+				AnyPlayDiag.i(tr("Оновлення: доступна збірка {0}{1}, у нас {2}", u.build, if(u.mandatory) " (обов'язкова)" else "", BuildConfig.ANYPLAY_BUILD))
 			else if(raw != null)
-				AnyPlayDiag.w("Оновлення: сервер дав збірку ${raw.optInt("build")}, але без правильного файлу (https, sha256, size) — пропускаю")
+				AnyPlayDiag.w(tr("Оновлення: сервер дав збірку {0}, але без правильного файлу (https, sha256, size) — пропускаю", raw.optInt("build")))
 			else
-				AnyPlayDiag.i("Оновлення: нової збірки немає (у нас ${BuildConfig.ANYPLAY_BUILD})")
+				AnyPlayDiag.i(tr("Оновлення: нової збірки немає (у нас {0})", BuildConfig.ANYPLAY_BUILD))
 			val changed = offer?.build != u?.build || offer?.mandatory != u?.mandatory
 			offer = u
 			if(changed)
@@ -416,23 +416,23 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 		dialog?.dismiss()
 		// поки сервер дозволяє грати (бронь іде), навіть обов'язкове оновлення можна відкласти
 		val blocking = u.mandatory && lastState != "play"
-		var text = "Щоб встановити оновлення, ми ненадовго закриємо AnyPlay і відкриємо знову. Вхід і броні збережуться."
+		var text = tr("Щоб встановити оновлення, ми ненадовго закриємо AnyPlay і відкриємо його знову. Вхід і броні збережуться.")
 		if(u.notes.isNotEmpty())
-			text += "\n\nЩо нового: ${u.notes}"
+			text += tr("\n\nЩо нового: {0}", u.notes)
 		if(blocking)
-			text += "\n\nБез цього оновлення грати не вийде."
+			text += tr("\n\nБез цього оновлення грати не вийде.")
 		val b = MaterialAlertDialogBuilder(activity)
-			.setTitle("Доступна версія ${u.build}")
+			.setTitle(tr("Доступна версія {0}", u.build))
 			.setMessage(text)
 			.setCancelable(!blocking)
-			.setPositiveButton("Оновити") { _, _ -> start(u) }
+			.setPositiveButton(tr("Оновити")) { _, _ -> start(u) }
 		if(!blocking)
 		{
-			b.setNegativeButton("Пізніше") { _, _ -> snooze(u) }
+			b.setNegativeButton(tr("Пізніше")) { _, _ -> snooze(u) }
 			b.setOnCancelListener { snooze(u) }
 		}
 		shownThisRun = u.build
-		AnyPlayDiag.i("Оновлення: показую вікно «Доступна версія ${u.build}»")
+		AnyPlayDiag.i(tr("Оновлення: показую вікно «Доступна версія {0}»", u.build))
 		val d = present(b)
 		offerDialog = if(blocking) d else null
 	}
@@ -471,14 +471,14 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 		phase = Phase.IDLE
 		dismissDialog()
 		val b = MaterialAlertDialogBuilder(activity)
-			.setTitle("Потрібен дозвіл")
-			.setMessage("Щоб AnyPlay міг сам встановити оновлення, Android має це дозволити. Зараз відкриються налаштування: увімкни «Дозволити з цього джерела» і повернись сюди кнопкою «Назад». Оновлення продовжиться само.")
+			.setTitle(tr("Потрібен дозвіл"))
+			.setMessage(tr("Щоб AnyPlay міг сам встановити оновлення, Android має це дозволити. Зараз відкриються налаштування: увімкни «Дозволити з цього джерела» і повернись сюди кнопкою «Назад». Оновлення продовжиться автоматично."))
 			.setCancelable(false)
-			.setPositiveButton("Відкрити налаштування") { _, _ -> openInstallSettings(u) }
+			.setPositiveButton(tr("Відкрити налаштування")) { _, _ -> openInstallSettings(u) }
 		if(u.mandatory)
-			b.setNegativeButton("Завантажити вручну") { _, _ -> manual(u) }
+			b.setNegativeButton(tr("Завантажити вручну")) { _, _ -> manual(u) }
 		else
-			b.setNegativeButton("Пізніше") { _, _ -> later() }
+			b.setNegativeButton(tr("Пізніше")) { _, _ -> later() }
 		present(b)
 	}
 
@@ -528,7 +528,7 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 		}
 		catch(e: ActivityNotFoundException)
 		{
-			Toast.makeText(activity, "Не вдалося відкрити посилання. Відкрий бота @play_any_bot вручну.", Toast.LENGTH_LONG).show()
+			Toast.makeText(activity, tr("Не вдалося відкрити посилання. Відкрий бота @play_any_bot вручну."), Toast.LENGTH_LONG).show()
 		}
 	}
 
@@ -540,7 +540,7 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 			textSize = 15f
 			typeface = AnyPlayStyle.body(activity)
 			setTextColor(0xD9FFFFFF.toInt())
-			text = "Завантаження…"
+			text = tr("Завантаження…")
 		}
 		val bar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
 			max = 1000
@@ -558,10 +558,10 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 			})
 		}
 		present(MaterialAlertDialogBuilder(activity)
-			.setTitle("Оновлення AnyPlay")
+			.setTitle(tr("Оновлення AnyPlay"))
 			.setView(box)
 			.setCancelable(false)
-			.setNegativeButton("Скасувати") { _, _ -> cancelDownload() })
+			.setNegativeButton(tr("Скасувати")) { _, _ -> cancelDownload() })
 		statusText = text
 		progressBar = bar
 	}
@@ -634,7 +634,7 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 				})
 				return@launch
 			}
-			setStatus("Перевіряємо файл…")
+			setStatus(tr("Перевіряємо файл…"))
 			val good = withContext(Dispatchers.IO) { file.length() == u.size && sha256(file) == u.sha256 }
 			if(!good)
 			{
@@ -649,9 +649,9 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 
 	private fun speedText(done: Long, total: Long, speed: Double): String
 	{
-		var t = "Завантаження… ${Math.round(done / MB)} з ${Math.round(total / MB)} МБ"
+		var t = tr("Завантаження… {0} з {1} МБ", Math.round(done / MB), Math.round(total / MB))
 		if(speed > 0)
-			t += ", " + String.format(Locale("uk"), "%.1f", speed / MB) + " МБ/с"
+			t += ", " + String.format(Locale("uk"), "%.1f", speed / MB) + tr(" МБ/с")
 		return t
 	}
 
@@ -814,7 +814,7 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 		confirmLaunched = false
 		if(dialog == null)
 			showProgress()
-		setStatus("Встановлюємо, AnyPlay відкриється сам", cancellable = false)
+		setStatus(tr("Встановлюємо оновлення, AnyPlay відкриється сам"), cancellable = false)
 		prefs(activity).edit().putInt(KEY_RELAUNCH, u.build).apply()
 		activity.lifecycleScope.launch {
 			val ok = withContext(Dispatchers.IO) {
@@ -914,7 +914,7 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 	{
 		phase = Phase.IDLE
 		job = null
-		AnyPlayDiag.w("Оновлення до ${u.build} не вдалось: $why")
+		AnyPlayDiag.w(tr("Оновлення до {0} не вдалось: {1}", u.build, why))
 		onChanged()
 		dismissDialog()
 		whenVisible {
@@ -922,19 +922,19 @@ class AnyPlayUpdater(private val activity: AppCompatActivity, private val canSho
 				return@whenVisible
 			val text = when(why)
 			{
-				Failure.NETWORK -> "Не вдалося завантажити оновлення. Перевір інтернет."
-				Failure.CORRUPT -> "Файл пошкоджений, спробуй ще раз."
-				Failure.INSTALL -> "Не вдалося встановити оновлення. Спробуй ще раз або завантаж нову версію вручну."
-				Failure.SPACE -> "На телефоні не вистачає місця для оновлення. Звільни ще приблизно ${Math.max(1L, Math.round(missingBytes / MB))} МБ і спробуй ще раз."
+				Failure.NETWORK -> tr("Не вдалося завантажити оновлення. Перевір інтернет.")
+				Failure.CORRUPT -> tr("Файл оновлення пошкоджено. Спробуй ще раз.")
+				Failure.INSTALL -> tr("Не вдалося встановити оновлення. Спробуй ще раз або завантаж нову версію вручну.")
+				Failure.SPACE -> tr("На телефоні не вистачає місця для оновлення. Звільни ще приблизно {0} МБ і спробуй ще раз.", Math.max(1L, Math.round(missingBytes / MB)))
 			}
 			val b = MaterialAlertDialogBuilder(activity)
-				.setTitle("Оновлення AnyPlay")
+				.setTitle(tr("Оновлення AnyPlay"))
 				.setMessage(text)
 				.setCancelable(!u.mandatory)
-				.setPositiveButton("Спробувати ще раз") { _, _ -> start(u) }
-				.setNeutralButton("Завантажити вручну") { _, _ -> manual(u) }
+				.setPositiveButton(tr("Спробувати ще раз")) { _, _ -> start(u) }
+				.setNeutralButton(tr("Завантажити вручну")) { _, _ -> manual(u) }
 			if(!u.mandatory)
-				b.setNegativeButton("Пізніше") { _, _ -> later() }
+				b.setNegativeButton(tr("Пізніше")) { _, _ -> later() }
 			present(b)
 		}
 	}

@@ -384,7 +384,7 @@ final class GamepadOverlay: UIView
 		if !touchLogged
 		{
 			touchLogged = true
-			Log.add(2, "Кнопки на екрані: перший дотик (видимість \(alpha), сховано \(isHidden), розмір \(Int(bounds.width))×\(Int(bounds.height)), видно кнопок \(items.filter { vis($0.id) }.count))")
+			Log.add(2, tr("Кнопки на екрані: перший дотик (видимість {0}, сховано {1}, розмір {2}×{3}, видно кнопок {4})", alpha, isHidden, Int(bounds.width), Int(bounds.height), items.filter { vis($0.id) }.count))
 		}
 		reveal()
 		for t in touches

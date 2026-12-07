@@ -174,7 +174,7 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 		qInfo().noquote() << "[anyplay-live]" << QString::fromStdString(line);
 	});
 #else
-	unsupported_text_ = tr("Трансляція не ввійшла в цю збірку програми. Онови програму.");
+	unsupported_text_ = tr("У цій версії програми немає трансляцій. Онови AnyPlay.");
 #endif
 
 	poll_timer_.setInterval(kPollMs);
@@ -438,9 +438,9 @@ QString AnyPlayLive::errorText(int status, const QJsonObject &o, const QString &
 	if(err == QLatin1String("not_playing"))
 		return tr("Трансляцію можна ввімкнути лише під час своєї гри.");
 	if(err == QLatin1String("not_friend"))
-		return tr("Це можна лише для друзів. Спершу додай цю людину в друзі.");
+		return tr("Це доступно лише друзям. Спершу додай цю людину в друзі.");
 	if(status == 404 && err.isEmpty())
-		return tr("Сервер поки не вміє трансляцій. Спробуй пізніше.");
+		return tr("Сервер поки не підтримує трансляції. Спробуй пізніше.");
 	if(status == 0)
 		return tr("Немає зв'язку з сервером AnyPlay. Перевір інтернет.");
 	return fallback;
@@ -550,7 +550,7 @@ void AnyPlayLive::gameTick()
 	{
 		hold_until_ms_ = 0;
 		teardown(true);
-		say(tr("Гра не повернулась за 3 хвилини, трансляцію вимкнено."));
+		say(tr("Гра не відновилася за 3 хвилини, тому трансляцію вимкнено."));
 	}
 #endif
 }
@@ -701,7 +701,7 @@ void AnyPlayLive::checkUplink()
 		uplinkResult(uplink_kbps_, QStringLiteral("cached"));
 		return;
 	}
-	setState(QStringLiteral("checking"), tr("Перевіряю інтернет на відправлення (кілька секунд)…"));
+	setState(QStringLiteral("checking"), tr("Перевіряю швидкість відправлення (кілька секунд)…"));
 	if(!nam_)
 		nam_ = new QNetworkAccessManager(this);
 	// ~2,5 с потоку з потрібною швидкістю, від 1,5 до 12 МБ. Гравець у цей час у меню, гра на паузі.
@@ -813,7 +813,7 @@ void AnyPlayLive::beginServer()
 		last_poll_ok_ms_ = nowMs();
 		applyRoomState(o);
 		if(ever_live_ && !old_code.isEmpty() && code_ != old_code)
-			say(tr("Інтернету не було довго, тож кімната трансляції нова: надішли друзям нове посилання."));
+			say(tr("Інтернету довго не було, тому трансляцію створено заново: надішли друзям нове посилання."));
 		negotiatePublish();
 	});
 }
@@ -874,7 +874,7 @@ void AnyPlayLive::negotiatePublish()
 		const anyplaylive::StreamHeader header = currentHeader();
 		if(!header.valid())
 		{
-			failed(tr("Немає картинки гри, трансляції нічого показувати."));
+			failed(tr("Картинки гри немає, тож трансляції нічого показувати."));
 			return;
 		}
 		AnyPlayLiveMedia *m = media_.get();
@@ -1899,7 +1899,7 @@ void AnyPlayLive::grantControl(qint64 uid)
 		if(sfu.value(QStringLiteral("granted")).isBool() && !sfu.value(QStringLiteral("granted")).toBool())
 			qWarning() << "[anyplay-live] SFU did not grant canReply yet (helper may not be subscribed)";
 		if(control_member_ == uid)
-			say(tr("Керування передано. Керує: %1. Забрати можна кнопкою PS або в меню.").arg(control_name_));
+			say(tr("Керування передано: тепер керує %1. Забрати його можна кнопкою PS або в меню.").arg(control_name_));
 	});
 }
 
@@ -2110,7 +2110,7 @@ void AnyPlayLive::prepareHandover(qint64 uid)
 	const Member p = people_.value(uid);
 	if(!p.userId || !p.isFriend)
 	{
-		say(tr("Передати гру можна лише другові, що увійшов через Telegram або програму."));
+		say(tr("Передати гру можна лише другові, який увійшов через Telegram або програму."));
 		return;
 	}
 	QJsonObject body;
@@ -2409,7 +2409,7 @@ void AnyPlayLive::openMic()
 		qWarning().noquote() << "[anyplay-live] microphone:" << SDL_GetError();
 		mic_on_ = false;
 		emit changed();
-		say(tr("Мікрофон не вдалося відкрити. Перевір, чи він під'єднаний."));
+		say(tr("Не вдалося ввімкнути мікрофон. Перевір, чи він під'єднаний."));
 		return;
 	}
 	SDL_PauseAudioDevice(media_->mic_dev, 0);

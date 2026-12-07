@@ -51,7 +51,7 @@ Popup {
                     Text { width: parent.width; text: row.modelData.name || "?"; color: ap.ink; font.family: ap.body; font.pixelSize: 14; elide: Text.ElideRight }
                     Text {
                         width: parent.width
-                        text: row.modelData.current ? qsTr("зараз тут") : (row.modelData.login ? "@" + row.modelData.login : qsTr("перейти"))
+                        text: row.modelData.current ? qsTr("активний") : (row.modelData.login ? "@" + row.modelData.login : qsTr("перейти"))
                         color: row.modelData.current ? ap.cyan : ap.mute
                         font.family: ap.body; font.pixelSize: 12; elide: Text.ElideRight
                     }

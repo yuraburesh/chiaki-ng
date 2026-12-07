@@ -64,7 +64,7 @@ private fun openExternal(context: Context, url: String)
 	}
 	catch(e: ActivityNotFoundException)
 	{
-		Toast.makeText(context, "Не вдалося відкрити посилання", Toast.LENGTH_LONG).show()
+		Toast.makeText(context, tr("Не вдалося відкрити посилання"), Toast.LENGTH_LONG).show()
 	}
 }
 
@@ -164,7 +164,7 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 	{
 		AnyPlayCloud.uploadLog(activity, "complaint", "Клієнт сам надіслав журнал", force = true) { code ->
 			activity.runOnUiThread {
-				Toast.makeText(activity, if(code == 200) "Журнал надіслано, дякуємо" else "Журнал не надіслано (код $code). Спробуй ще раз", Toast.LENGTH_LONG).show()
+				Toast.makeText(activity, if(code == 200) tr("Журнал надіслано, дякуємо") else tr("Журнал не надіслано (код {0}). Спробуй ще раз.", code), Toast.LENGTH_LONG).show()
 			}
 		}
 	}
@@ -193,12 +193,12 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 			return@runOnUiThread
 		try
 		{
-			activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Надіслати запрошення"))
+			activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), tr("Надіслати запрошення")))
 		}
 		catch(e: ActivityNotFoundException)
 		{
 			copy(text)
-			Toast.makeText(activity, "Посилання скопійовано", Toast.LENGTH_LONG).show()
+			Toast.makeText(activity, tr("Посилання скопійовано"), Toast.LENGTH_LONG).show()
 		}
 	}
 
@@ -227,7 +227,7 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 			if(error != null)
 				Toast.makeText(activity, error, Toast.LENGTH_LONG).show()
 			else
-				Toast.makeText(activity, "Вхід у PSN виконано. Адміністратор додасть твій профіль на приставку: це кілька хвилин.", Toast.LENGTH_LONG).show()
+				Toast.makeText(activity, tr("Вхід у PSN виконано. Адміністратор додасть твій профіль на приставку — це займе кілька хвилин."), Toast.LENGTH_LONG).show()
 			if(alive())
 				web.evaluateJavascript("window.__anyplayEvent && window.__anyplayEvent('psn')", null)
 		}.show()
@@ -413,7 +413,7 @@ class PsnLoginDialog(private val activity: Activity, private val create: Boolean
 			setOnClickListener { dismiss() }
 		})
 		bar.addView(TextView(activity).apply {
-			text = if(admin) "Спільний акаунт: вхід у PSN" else if(create) "Реєстрація й вхід у PSN" else "Вхід у PSN: пароль бачить лише Sony"
+			text = if(admin) tr("Спільний акаунт: вхід у PSN") else if(create) tr("Реєстрація й вхід у PSN") else tr("Вхід у PSN: пароль бачить лише Sony")
 			textSize = 15f
 			typeface = AnyPlayStyle.display(activity)
 			isAllCaps = true
@@ -442,7 +442,7 @@ class PsnLoginDialog(private val activity: Activity, private val create: Boolean
 			// 149: поки сторінка Sony вантажиться — не білий екран, а «Відкриваємо…»; показалась — ховаємо
 			override fun onPageCommitVisible(view: WebView, url: String)
 			{
-				if(!finished && progressText?.text?.startsWith("Відкриваємо") == true)
+				if(!finished && progressText?.text?.startsWith(tr("Відкриваємо")) == true)
 					progress.visibility = View.GONE
 			}
 		}
@@ -456,7 +456,7 @@ class PsnLoginDialog(private val activity: Activity, private val create: Boolean
 			addView(ProgressBar(activity))
 			addView(TextView(activity).apply {
 				progressText = this
-				text = "Відкриваємо сторінку входу Sony…"
+				text = tr("Відкриваємо сторінку входу Sony…")
 				textSize = 16f
 				typeface = AnyPlayStyle.body(activity)
 				setTextColor(AnyPlayStyle.INK)
@@ -500,11 +500,11 @@ class PsnLoginDialog(private val activity: Activity, private val create: Boolean
 		{
 			finished = true
 			dismiss()
-			onDone("Sony не завершила вхід. Спробуй ще раз.")
+			onDone(tr("Sony не завершила вхід. Спробуй ще раз."))
 			return true
 		}
 		finished = true
-		progressText?.text = "Перевіряємо вхід у Sony…"
+		progressText?.text = tr("Перевіряємо вхід у Sony…")
 		progress.visibility = View.VISIBLE
 		web.stopLoading()
 		anyplayIo.execute {

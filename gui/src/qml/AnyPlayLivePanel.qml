@@ -65,7 +65,7 @@ FocusScope {
     // (без його згоди гру не перепідключаємо). Ефір і посилання лишаються, глядачі зачекають кілька секунд.
     signal exitGame()
     function reconnectGame() {
-        if (lp.demo) { say(qsTr("У грі тут гра перепідключилась би на кілька секунд у форматі H.264 (прогрес у грі не зникає).")); return; }
+        if (lp.demo) { say(qsTr("Під час справжньої гри тут вона перепідключилась би на кілька секунд у форматі H.264 (прогрес не зникає).")); return; }
         api.holdForReconnect(180);
         if (lp.cloud) lp.cloud.reconnectOnce = true;
         lp.exitGame();
@@ -209,8 +209,8 @@ FocusScope {
                                 Layout.fillWidth: true
                                 role: "small"; color: ap.mute
                                 text: lp.api && lp.api.takeBackKey
-                                    ? qsTr("Твої клавіші й геймпад зараз не діють. Забрати можна тут, а просто в грі: %1.").arg(lp.api.takeBackKey)
-                                    : qsTr("Твої клавіші й геймпад зараз не діють. Забрати можна тут: меню ` і Enter.")
+                                    ? qsTr("Твої клавіші й геймпад зараз не діють. Забрати керування можна тут або просто в грі: %1.").arg(lp.api.takeBackKey)
+                                    : qsTr("Твої клавіші й геймпад зараз не діють. Забрати керування: меню ` і Enter.")
                             }
                         }
                         ApButton {
@@ -240,7 +240,7 @@ FocusScope {
                         Layout.fillWidth: true; Layout.maximumWidth: 760
                         Layout.topMargin: 10
                         role: "small"
-                        text: qsTr("Голосовий чат і «Допомога друга» працюють разом з трансляцією, тож у цій збірці їх теж немає. Друзі, подарунки й перегляд трансляцій друзів доступні в головному вікні, вкладка «Друзі».")
+                        text: qsTr("Голосовий чат і «Допомога друга» працюють разом з трансляцією, тож у цій збірці їх теж немає. Друзі, подарунки й перегляд трансляцій друзів доступні в головному вікні на вкладці «Друзі».")
                     }
 
                     // вимкнено: що це, скільки інтернету треба, як почати
@@ -258,19 +258,19 @@ FocusScope {
                             ApText {
                                 Layout.fillWidth: true
                                 role: "lead"
-                                text: qsTr("Друзі дивляться твою гру з будь-якого пристрою: телефона, комп'ютера чи телевізора, просто в браузері, без програми й без Telegram. До %1 глядачів.").arg(lp.api ? lp.api.maxViewers : 5)
+                                text: qsTr("Друзі дивляться твою гру в браузері на будь-якому пристрої — телефоні, комп'ютері чи телевізорі, без програми й Telegram. До %1 глядачів.").arg(lp.api ? lp.api.maxViewers : 5)
                             }
                             ApText {
                                 Layout.fillWidth: true
                                 role: "small"
-                                text: qsTr("Твоїй грі це не заважає: програма нічого не перекодовує, а пересилає глядачам ті самі кадри й звук, що приходять з приставки. Тому глядачі бачять гру в тій самій якості, що й ти.")
+                                text: qsTr("Твоїй грі це не заважає: програма нічого не перекодовує, а пересилає глядачам ті самі кадри й звук, що приходять з приставки, тож вони бачать гру в тій самій якості, що й ти.")
                             }
                             // 159: замість переліку можливостей (вони є у вкладках вище) — вибір, хто бачить; без нього
                             // (стара збірка без setAudience) — перелік, як раніше
                             Audience {}
                             Feature { visible: !lp.api || !lp.api.canAudience; Layout.topMargin: 6; title: qsTr("Відео твоєї гри"); sub: qsTr("та сама якість і кадри, що в тебе; звук гри — за бажанням") }
                             Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Голос, як у Discord"); sub: qsTr("ти говориш, друзі коментують і підказують") }
-                            Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Чат"); sub: qsTr("повідомлення видно в чорній смузі під картинкою, гру не закривають") }
+                            Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Чат"); sub: qsTr("повідомлення з'являються в чорній смузі під картинкою й не закривають гру") }
                             Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Допомога друга"); sub: qsTr("друг може пройти складну місію за тебе"); hairline: false }
                         }
                         ColumnLayout {
@@ -282,14 +282,14 @@ FocusScope {
                             ApText {
                                 Layout.fillWidth: true
                                 role: "body"
-                                text: lp.api && lp.api.gameText ? qsTr("Гра зараз: %1").arg(lp.api.gameText) : qsTr("Гра зараз: чекаю картинку…")
+                                text: lp.api && lp.api.gameText ? qsTr("Гра зараз: %1").arg(lp.api.gameText) : qsTr("Гра зараз: чекаю на картинку…")
                             }
                             ApText {
                                 visible: !!lp.api && lp.api.needKbps > 0
                                 Layout.fillWidth: true
                                 Layout.topMargin: 4
                                 role: "small"
-                                text: lp.api ? qsTr("Трансляція відправляє в інтернет стільки ж, скільки гра приходить до тебе. Потрібно вихідного інтернету: від %1 Мбіт/с.").arg(lp.api.mbps(lp.api.needKbps))
+                                text: lp.api ? qsTr("Трансляція відправляє стільки ж даних, скільки ти отримуєш від гри. Потрібна швидкість відправлення від %1 Мбіт/с.").arg(lp.api.mbps(lp.api.needKbps))
                                                + (lp.api.uplinkKbps > 0 ? " " + qsTr("Остання перевірка: %1 Мбіт/с.").arg(lp.api.mbps(lp.api.uplinkKbps)) : "") : ""
                             }
                             ApText {
@@ -329,7 +329,7 @@ FocusScope {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 8
                                 role: "small"
-                                text: qsTr("Перед стартом програма кілька секунд перевіряє інтернет на відправлення. Якщо його бракує, скаже одразу, а не зупинятиме ефір посеред гри.")
+                                text: qsTr("Перед стартом програма кілька секунд перевіряє швидкість відправлення. Якщо її бракує, програма скаже про це одразу, а не зупинятиме ефір посеред гри.")
                             }
                             ApText {   // власник вимкнув трансляції в CRM або ще не вписав ключі
                                 visible: !!lp.api && !lp.api.featLive
@@ -350,7 +350,7 @@ FocusScope {
                         spacing: 8
                         ApChip {
                             kind: !lp.api ? "" : lp.api.state === "reconnecting" ? "wait" : lp.api.state === "on" ? "live" : ""
-                            text: !lp.api ? "" : lp.api.state === "reconnecting" ? qsTr("Чекаю зв'язок")
+                            text: !lp.api ? "" : lp.api.state === "reconnecting" ? qsTr("Чекаю на зв'язок")
                                 : lp.api.state === "checking" ? qsTr("Перевіряю інтернет…")
                                 : lp.api.state === "starting" ? qsTr("Підключаю…") : qsTr("В ефірі")
                         }
@@ -371,7 +371,7 @@ FocusScope {
                         role: "small"
                         color: ap.gold
                         text: !lp.api ? "" : lp.api.reason !== "" ? lp.api.reason
-                            : qsTr("Інтернет на відправлення не встигає за грою, тож у глядачів картинка часом завмирає на мить. Твоя гра йде як є, ефір не зупиняється.")
+                            : qsTr("Швидкості відправлення не вистачає, тож у глядачів картинка часом завмирає на мить. На твою гру це не впливає, ефір не зупиняється.")
                     }
                     GridLayout {
                         visible: !!lp.api && lp.api.on
@@ -443,7 +443,7 @@ FocusScope {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 8
                                 role: "small"
-                                text: qsTr("Посилання чи QR відкриваються в будь-якому браузері. Глядач лише пише ім'я, ні програма, ні Telegram не потрібні.")
+                                text: qsTr("Посилання чи QR відкриваються в будь-якому браузері. Глядачеві досить ввести ім'я — ні програма, ні Telegram не потрібні.")
                             }
                             Flow {
                                 Layout.fillWidth: true
@@ -456,7 +456,7 @@ FocusScope {
                                     onClicked: {
                                         lp.cloud.openExternal("https://t.me/share/url?url=" + encodeURIComponent(lp.api.watchUrl)
                                                               + "&text=" + encodeURIComponent(qsTr("Дивись, як я граю в AnyPlay")));
-                                        lp.say(qsTr("Відкрив Telegram: обери друга. Гра тут іде далі."));
+                                        lp.say(qsTr("Telegram відкрито: обери друга. Гра тут триває."));
                                     }
                                 }
                                 Repeater {   // друзям — запрошення в бот, з кнопкою «Дивитись»
@@ -581,7 +581,7 @@ FocusScope {
                             enabled: !!lp.api && lp.api.micReady
                             text: qsTr("Мікрофон для глядачів")
                             sub: !lp.api || !lp.api.micReady ? qsTr("мікрофона немає або система не дала дозволу")
-                                : lp.api.mic ? (lp.api.speaking ? qsTr("тебе чути зараз") : qsTr("увімкнено: глядачі чують тебе, на приставку не йде"))
+                                : lp.api.mic ? (lp.api.speaking ? qsTr("тебе чути зараз") : qsTr("увімкнено: глядачі чують тебе, на приставку голос не йде"))
                                 : qsTr("вимкнено")
                             checked: !!lp.api && lp.api.mic
                             onClicked: lp.api.setMic(!lp.api.mic)
@@ -597,7 +597,7 @@ FocusScope {
                         ApOpt {
                             radio: false
                             text: qsTr("Голоси глядачів")
-                            sub: lp.api && lp.api.voices ? qsTr("чути у твоїх навушниках поверх гри") : qsTr("вимкнено: глядачі тебе чують, ти їх ні")
+                            sub: lp.api && lp.api.voices ? qsTr("чути у твоїх навушниках поверх гри") : qsTr("вимкнено: глядачі тебе чують, а ти їх — ні")
                             checked: !!lp.api && lp.api.voices
                             onClicked: lp.api.setVoices(!lp.api.voices)
                             ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.voices; onToggled: lp.api.setVoices(!lp.api.voices) }
@@ -629,7 +629,7 @@ FocusScope {
                         Layout.fillWidth: true; Layout.maximumWidth: 900
                         Layout.bottomMargin: 12
                         role: "hint"
-                        text: qsTr("Друг пройде складну місію за тебе, навіть якщо в нього немає броні. Час броні не змінюється, керування завжди повертається до тебе, а кінець броні діє для всіх.")
+                        text: qsTr("Друг може пройти складну місію за тебе, навіть без власної броні. Час броні не змінюється, керування завжди повертається до тебе, а бронь закінчується для всіх одночасно.")
                     }
                     GridLayout {
                         Layout.fillWidth: true
@@ -640,14 +640,14 @@ FocusScope {
                         HelpCard {
                             visible: !!lp.api && lp.api.featHelper
                             title: qsTr("Передати керування")
-                            lead: qsTr("Друг дивиться трансляцію і керує твоєю грою: геймпадом, клавіатурою чи кнопками на телефоні. Без перепідключень, забрати можна будь-коли.")
-                            hint: qsTr("Чесно: у друга затримка 0,3–0,6 с. Для перестрілок і гонок краще «Передати повністю».")
+                            lead: qsTr("Друг дивиться трансляцію і керує твоєю грою: геймпадом, клавіатурою чи кнопками на телефоні. Без перепідключень, а забрати керування можна будь-коли.")
+                            hint: qsTr("Зауваж: у друга затримка 0,3–0,6 с. Для перестрілок і гонок краще «Передати повністю».")
                             ApText {
                                 visible: lp.helpers().length === 0
                                 Layout.fillWidth: true
                                 role: "small"; color: ap.gold
                                 text: lp.api && lp.api.on ? qsTr("Друг має дивитись трансляцію: запроси його в розділі «Трансляція». Керування даємо лише друзям, не гостям за посиланням.")
-                                                          : qsTr("Спершу почни трансляцію і запроси друга: керувати можна, лише коли він дивиться.")
+                                                          : qsTr("Спершу почни трансляцію і запроси друга: передати керування можна, лише коли він дивиться.")
                             }
                             Repeater {
                                 model: lp.helpers()
@@ -663,7 +663,7 @@ FocusScope {
                                         text: lp.api.friendControls && lp.api.controlBy === modelData.name ? qsTr("Забрати") : qsTr("Дати керування")
                                         onClicked: {
                                             if (lp.api.friendControls && lp.api.controlBy === modelData.name) { lp.api.takeControl(); lp.say(qsTr("Керування знову в тебе")); }
-                                            else { lp.api.giveControl(modelData.id); lp.say(qsTr("%1 керує. Забрати: кнопка вгорі або клавіша в грі").arg(modelData.name)); }
+                                            else { lp.api.giveControl(modelData.id); lp.say(qsTr("Керує %1. Щоб забрати керування, натисни кнопку вгорі або клавішу в грі").arg(modelData.name)); }
                                         }
                                     }
                                 }
@@ -673,8 +673,8 @@ FocusScope {
                         HelpCard {
                             visible: !!lp.api && lp.api.featHandoff
                             title: qsTr("Передати повністю")
-                            lead: qsTr("Друг підключається до приставки своєю програмою AnyPlay, без затримки. Твоя гра тут м'яко зупиниться, а ти дивитимешся трансляцію друга, якщо він її ввімкне.")
-                            hint: qsTr("Другу потрібна програма AnyPlay на комп'ютері чи Android. Повернути гру собі можна будь-коли: «Повернути собі» в головному вікні, на вкладці «Гра» чи «Друзі».")
+                            lead: qsTr("Друг підключається до приставки через свою програму AnyPlay, без затримки. Твоя гра тут м'яко зупиниться, а ти дивитимешся трансляцію друга, якщо він її ввімкне.")
+                            hint: qsTr("Другу потрібна програма AnyPlay на комп'ютері чи Android. Повернути гру собі можна будь-коли кнопкою «Повернути собі» в головному вікні на вкладці «Гра» чи «Друзі».")
                             ApText {
                                 visible: !!lp.api && lp.api.handoff === "preparing" && lp.confirmId === null
                                 Layout.fillWidth: true
@@ -885,7 +885,7 @@ FocusScope {
         ApOpt {
             visible: !au.compact
             text: qsTr("Усі друзі")
-            sub: qsTr("ефір з'явиться в них у програмі й прийде в боті")
+            sub: qsTr("ефір з'явиться в них у програмі, а сповіщення прийде в боті")
             checked: au.acc === "friends" && !au.chosen
             onClicked: { au.picking = false; lp.api.setAudience("friends", []); }
         }
@@ -938,8 +938,8 @@ FocusScope {
             radio: false
             text: qsTr("Відео для всіх браузерів")
             sub: lp.api && lp.api.compatVideo
-                ? qsTr("гра йде у форматі H.264: відео відкривається будь-де; у тебе картинка трохи менш чітка при тій самій швидкості")
-                : qsTr("вимкнено: формат, як дає приставка, у тебе найчіткіша картинка")
+                ? qsTr("гра йде у форматі H.264: відео відкривається будь-де, але в тебе картинка трохи менш чітка за тієї самої швидкості")
+                : qsTr("вимкнено: формат від приставки без змін, у тебе найчіткіша картинка")
             checked: !!lp.api && lp.api.compatVideo
             onClicked: lp.api.setCompatVideo(!lp.api.compatVideo)
             ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.compatVideo; onToggled: lp.api.setCompatVideo(!lp.api.compatVideo) }
@@ -949,7 +949,7 @@ FocusScope {
             Layout.fillWidth: true
             Layout.topMargin: 6
             role: "small"; color: ap.gold
-            text: qsTr("Почне діяти після перепідключення гри: це 5–10 секунд, прогрес у грі не зникає. Ефір і посилання лишаються, глядачі зачекають.")
+            text: qsTr("Почне діяти після перепідключення гри (5–10 секунд, прогрес не зникне). Ефір і посилання збережуться, глядачі зачекають.")
         }
         ApButton {
             visible: !!lp.api && lp.api.compatPending

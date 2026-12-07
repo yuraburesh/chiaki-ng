@@ -2,6 +2,8 @@
 
 package com.metallic.chiaki.session
 
+import com.metallic.chiaki.anyplay.tr
+
 import com.metallic.chiaki.anyplay.AnyPlayDiag
 import android.graphics.SurfaceTexture
 import android.util.Log
@@ -49,7 +51,7 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 						state.leftX.toInt() != 0 || state.leftY.toInt() != 0 || state.rightX.toInt() != 0 || state.rightY.toInt() != 0))
 				{
 					inputLogged = s
-					AnyPlayDiag.i("Ввід: перше натискання в цій сесії пішло в гру (кнопки 0x${state.buttons.toString(16)}, стан ${_state.value?.javaClass?.simpleName})")
+					AnyPlayDiag.i(tr("Ввід: перше натискання в цій сесії пішло в гру (кнопки 0x{0}, стан {1})", state.buttons.toString(16), _state.value?.javaClass?.simpleName))
 				}
 			}
 		}
@@ -116,7 +118,7 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 				{
 					relayTried = true
 					relayPsn = connectInfo
-					AnyPlayDiag.i("Підключення через проміжний сервер $relay (PSN — запасний шлях)")
+					AnyPlayDiag.i(tr("Підключення через проміжний сервер {0} (PSN — запасний шлях)", relay))
 					connectInfo = connectInfo.copy(host = relay, psnToken = null, psnAccountId = null, psnDuid = null)
 				}
 			}
@@ -161,7 +163,7 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 							}
 							if(addr.isNotEmpty() && haveKeys(ci))
 							{
-								AnyPlayDiag.i("PSN: «пробити» не вдалось (крок $step), пробуємо напряму на зовнішню адресу приставки")
+								AnyPlayDiag.i(tr("PSN: «пробити» не вдалось (крок {0}), пробуємо напряму на зовнішню адресу приставки", step))
 								psnFallback = failed
 								mainHandler.post {
 									if(this.session !== session)
@@ -206,7 +208,7 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 				{
 					// 158: через проміжний сервер не вийшло — як і раніше, через PSN (він і розбудить приставку)
 					relayPsn = null
-					AnyPlayDiag.i("Через проміжний сервер не вийшло (${event.reason}), пробуємо через PSN")
+					AnyPlayDiag.i(tr("Через проміжний сервер не вийшло ({0}), пробуємо через PSN", event.reason))
 					val failedSession = session
 					mainHandler.post {
 						if(failedSession == null || this.session !== failedSession)
@@ -224,7 +226,7 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 				val fb = psnFallback
 				if(fb != null && !everConnected)
 				{
-					AnyPlayDiag.i("Напряму теж не вийшло (${event.reason}): на роутері приставки не прокинуто порти")
+					AnyPlayDiag.i(tr("Напряму теж не вийшло ({0}): на роутері приставки не прокинуто порти", event.reason))
 					_state.postValue(fb)
 				}
 				else
@@ -273,7 +275,7 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 		if(colorBlocked)
 			return
 		colorBlocked = true
-		AnyPlayDiag.w("Обробка кольорів не показала картинку: до кінця гри картинка напряму")
+		AnyPlayDiag.w(tr("Обробка кольорів не показала картинку: до кінця гри картинка напряму"))
 		colorParams = null
 		routeSurface()
 	}
@@ -321,7 +323,7 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 		{
 			// 118.1: до цього тут був лише return — декодер так і не отримував поверхню, і гра йшла без картинки
 			// («Received video data, but decoder is not initialized» у журналі Galaxy S7). Тепер — картинка напряму
-			AnyPlayDiag.e("Обробка кольорів недоступна на цьому телефоні: картинка напряму")
+			AnyPlayDiag.e(tr("Обробка кольорів недоступна на цьому телефоні: картинка напряму"))
 			r.release()
 			colorBlocked = true
 			colorParams = null
@@ -334,7 +336,7 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 		session?.setSurface(input)
 		if(!r.attachOutput())
 		{
-			AnyPlayDiag.e("Обробка кольорів не підключилась до екрана: картинка напряму")
+			AnyPlayDiag.e(tr("Обробка кольорів не підключилась до екрана: картинка напряму"))
 			colorBlocked = true
 			colorParams = null
 			surface = out

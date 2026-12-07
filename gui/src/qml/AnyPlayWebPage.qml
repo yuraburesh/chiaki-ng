@@ -77,12 +77,12 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     role: "lead"
                     text: wp.failure !== "" ? wp.failure
-                        : qsTr("У цій збірці програми немає вбудованого браузера. Відкрий це в боті: там те саме.")
+                        : qsTr("У цій збірці програми немає вбудованого браузера. Відкрий цю сторінку в боті — там усе те саме.")
                 }
                 Flow {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 10
-                    ApButton { visible: wp.failure !== ""; text: qsTr("Спробувати ще"); onClicked: wp.reload() }
+                    ApButton { visible: wp.failure !== ""; text: qsTr("Спробувати ще раз"); onClicked: wp.reload() }
                     ApButton { ghost: true; text: qsTr("Відкрити в боті"); onClicked: wp.cloud.openBot() }
                 }
             }

@@ -28,16 +28,16 @@ final class GamepadInput
 			if let c = n.object as? GCController { self?.attach(c) }
 		}
 		NotificationCenter.default.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in
-			Log.add(3, "Геймпад відключився")
+			Log.add(3, tr("Геймпад відключився"))
 			self?.padState = PadState()
 			if let s = self?.state { self?.onChange?(s) }
 		}
 		GCController.controllers().forEach(attach)
 		// 134: клавіатура (Bluetooth чи чохол-клавіатура iPad) і миша/трекпад, як у програмі на комп'ютері
-		NotificationCenter.default.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { [weak self] _ in Log.add(2, "Клавіатура підключилась"); self?.attachKeyboard() }
+		NotificationCenter.default.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { [weak self] _ in Log.add(2, tr("Клавіатура підключилась")); self?.attachKeyboard() }
 		// 141: для діагностики — коли клавіатура чи геймпад відпадають
-		NotificationCenter.default.addObserver(forName: .GCKeyboardDidDisconnect, object: nil, queue: .main) { [weak self] _ in Log.add(3, "Клавіатура відключилась"); self?.downKeys = []; KeyLayout.shared.releaseAll(); self?.keyState = PadState() }
-		Log.add(2, "Під час старту: клавіатура \(GCKeyboard.coalesced != nil ? "є" : "немає"), геймпадів \(GCController.controllers().count), мишей \(GCMouse.mice().count)")
+		NotificationCenter.default.addObserver(forName: .GCKeyboardDidDisconnect, object: nil, queue: .main) { [weak self] _ in Log.add(3, tr("Клавіатура відключилась")); self?.downKeys = []; KeyLayout.shared.releaseAll(); self?.keyState = PadState() }
+		Log.add(2, tr("Під час старту: клавіатура {0}, геймпадів {1}, мишей {2}", GCKeyboard.coalesced != nil ? "є" : "немає", GCController.controllers().count, GCMouse.mice().count))
 		NotificationCenter.default.addObserver(forName: .GCMouseDidConnect, object: nil, queue: .main) { [weak self] n in
 			if let m = n.object as? GCMouse { self?.attachMouse(m) }
 		}
@@ -84,7 +84,7 @@ final class GamepadInput
 		if down == downKeys.contains(code) { return }
 		if down { downKeys.insert(code) } else { downKeys.remove(code) }
 		guard let name = KeyLayout.name(hid: code) else { return }
-		if !keyLogged && down { keyLogged = true; Log.add(2, "Клавіатура: перше натискання \(name) (через \(from))") }
+		if !keyLogged && down { keyLogged = true; Log.add(2, tr("Клавіатура: перше натискання {0} (через {1})", name, from)) }
 		if name == KeyLayout.menuKey { if down { onMenuKey?() }; return }
 		KeyLayout.shared.press(name, down)
 	}
@@ -100,7 +100,7 @@ final class GamepadInput
 	private func attachMouse(_ m: GCMouse)
 	{
 		guard let mi = m.mouseInput else { return }
-		Log.add(2, "Миша/трекпад підключились")
+		Log.add(2, tr("Миша/трекпад підключились"))
 		mi.mouseMovedHandler = { [weak self] _, dx, dy in
 			DispatchQueue.main.async { self?.mouseMoved(CGFloat(dx), CGFloat(-dy)) }
 		}
@@ -123,7 +123,7 @@ final class GamepadInput
 	func pointerDelta(_ dx: CGFloat, _ dy: CGFloat)
 	{
 		guard Date().timeIntervalSince(gcMouseAt) > 0.5 else { return }
-		if !hoverLogged { hoverLogged = true; Log.add(2, "Трекпад: рух через курсор (захоплення курсора не спрацювало)") }
+		if !hoverLogged { hoverLogged = true; Log.add(2, tr("Трекпад: рух через курсор (захоплення курсора не спрацювало)")) }
 		accX += dx * 1.5; accY += dy * 1.5
 		startMouseTimer()
 	}
@@ -141,7 +141,7 @@ final class GamepadInput
 	private func mouseMoved(_ dx: CGFloat, _ dy: CGFloat)
 	{
 		gcMouseAt = Date()
-		if !mouseLogged { mouseLogged = true; Log.add(2, "Миша/трекпад: перший рух (\(dx), \(dy))") }
+		if !mouseLogged { mouseLogged = true; Log.add(2, tr("Миша/трекпад: перший рух ({0}, {1})", dx, dy)) }
 		accX += dx; accY += dy
 		if mouseTimer == nil
 		{
@@ -195,7 +195,7 @@ final class GamepadInput
 		for e in [g.buttonHome, g.buttonMenu, g.buttonOptions] as [GCControllerElement?] { e?.preferredSystemGestureState = .disabled }
 		// 142: і всі інші елементи геймпада (на новіших iPadOS кнопка PS — окремий елемент профілю)
 		for e in c.physicalInputProfile.allElements { e.preferredSystemGestureState = .disabled }
-		Log.add(2, "Геймпад: \(c.vendorName ?? "?"), кнопку PS забрали в системи (\(g.buttonHome?.preferredSystemGestureState == .disabled ? "так" : "ні"))")
+		Log.add(2, tr("Геймпад: {0}, кнопку PS забрали в системи ({1})", c.vendorName ?? "?", g.buttonHome?.preferredSystemGestureState == .disabled ? "так" : "ні"))
 		if let ds = g as? GCDualSenseGamepad { ds.touchpadButton.preferredSystemGestureState = .disabled }
 		if let d4 = g as? GCDualShockGamepad { d4.touchpadButton.preferredSystemGestureState = .disabled }
 		g.valueChangedHandler = { [weak self] gp, _ in self?.read(gp) }
@@ -230,7 +230,7 @@ final class GamepadInput
 		let (lx, ly) = Sticks.shape(CGFloat(g.leftThumbstick.xAxis.value), CGFloat(-g.leftThumbstick.yAxis.value))
 		let (rx, ry) = Sticks.shape(CGFloat(g.rightThumbstick.xAxis.value), CGFloat(-g.rightThumbstick.yAxis.value))
 		s.lx = axis(Float(lx)); s.ly = axis(Float(ly)); s.rx = axis(Float(rx)); s.ry = axis(Float(ry))
-		if s.buttons & Btn.ps != 0 && padState.buttons & Btn.ps == 0 { Log.add(2, "Геймпад: PS дійшла до програми") }
+		if s.buttons & Btn.ps != 0 && padState.buttons & Btn.ps == 0 { Log.add(2, tr("Геймпад: PS дійшла до програми")) }
 		padState = s
 		lastPadAt = Date()
 		onChange?(state)
@@ -289,7 +289,7 @@ extension GamepadInput
 			typealias F = @convention(c) (AnyClass, Selector, Int) -> Void
 			let f = unsafeBitCast(method_getImplementation(m), to: F.self)
 			f(GCController.self, sel, 0)   // customizeInAppAction
-			Log.add(2, "Кнопка PS: відкрили налаштування контролера")
+			Log.add(2, tr("Кнопка PS: відкрили налаштування контролера"))
 			return
 		}
 		if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }

@@ -3,6 +3,9 @@
 #include "settings.h"
 
 #include <QCoreApplication>
+
+// 166: переклад текстів для гравця (словник мови програми, див. anyplayi18n)
+static QString apTr(const char *s) { return QCoreApplication::translate("AnyPlay", s); }
 #include <QMutex>
 #include <QMutexLocker>
 #include <QPointF>
@@ -390,13 +393,13 @@ QList<APProfile> AnyPlayInput::ParseProfiles(const QJsonObject &config, const QS
 		const QJsonObject po = p.toObject();
 		APProfile profile;
 		profile.id = po.value("id").toString();
-		profile.name = po.value("name").toString();
+		profile.name = apTr(po.value("name").toString().toUtf8().constData());   // 166: назви з розкладки — мовою програми
 		for(const auto &b : po.value("bindings").toArray())
 		{
 			const QJsonObject bo = b.toObject();
 			APBinding binding;
 			binding.id = bo.value("id").toString();
-			binding.name = bo.value("name").toString();
+			binding.name = apTr(bo.value("name").toString().toUtf8().constData());
 			binding.key = bo.value("key").toString();
 			const QString kind = bo.value("do").toString("hold");
 			binding.kind = kind == "tap" ? APBinding::Kind::Tap
@@ -587,7 +590,7 @@ bool AnyPlayInput::HandleInput(const QString &name, bool pressed)
 			if(held_ms < PreciseTapMs)
 			{
 				// коротко натиснули: точний режим лишається, поки не натиснуть ще раз (зручно з CapsLock на Mac)
-				hint = QStringLiteral("Точний рух увімкнено: %1 — вимкнути").arg(DisplayName(name));
+				hint = apTr(QT_TR_NOOP("Точний рух увімкнено: %1 — вимкнути")).arg(DisplayName(name));
 				emit ProfileChanged(StatusText());
 			}
 			else
@@ -726,7 +729,7 @@ bool AnyPlayInput::HandleInput(const QString &name, bool pressed)
 			// перемикач: стік тримає напрям, який задає миша, і не повертається в центр
 			stick_hold = !stick_hold;
 			mouse_point.Reset();
-			hint = stick_hold ? QStringLiteral("Правий стік утримується: мишею задай напрям, %1 — відпустити").arg(DisplayName(name)) : QString();
+			hint = stick_hold ? apTr(QT_TR_NOOP("Правий стік утримується: мишею задай напрям, %1 — відпустити")).arg(DisplayName(name)) : QString();
 			emit ProfileChanged(StatusText());
 			UpdateSpinTimer();
 			break;
@@ -1043,8 +1046,8 @@ void AnyPlayInput::EndHotwire(bool released)
 		if(!guard || guard->hotwire_active || guard->current_profile != QLatin1String("foot") || guard->vehicle.KeepSig())
 			return;
 		const QString key = guard->ToggleKeyName();
-		guard->hint = key.isEmpty() ? QStringLiteral("Злам: мотор не завівся, тримай V ще раз і шукай точку")
-			: QStringLiteral("Злам: мотор не завівся, тримай V ще раз. Уже за кермом і їдеш — %1").arg(key);
+		guard->hint = key.isEmpty() ? apTr(QT_TR_NOOP("Злам: мотор не завівся, тримай V ще раз і шукай точку"))
+			: apTr(QT_TR_NOOP("Злам: мотор не завівся, тримай V ще раз. Уже за кермом і їдеш — %1")).arg(key);
 		emit guard->VehicleLog(QStringLiteral("злам машини відпущено, курки мовчать: підказка «ще раз V або %1»").arg(key));
 		emit guard->ProfileChanged(guard->StatusText());
 	});
@@ -1135,7 +1138,7 @@ QString AnyPlayInput::ModeHint(const QString &id) const
 	if(key.isEmpty() || (id != QLatin1String("foot") && id != QLatin1String("vehicle")))
 		return QString();
 	const QString other = id == QLatin1String("foot") ? QStringLiteral("vehicle") : QStringLiteral("foot");
-	return QStringLiteral("%1. %2 — назад «%3»").arg(ProfileName(id), key, ProfileName(other));
+	return apTr(QT_TR_NOOP("%1. %2 — назад «%3»")).arg(ProfileName(id), key, ProfileName(other));
 }
 
 void AnyPlayInput::SwitchProfile(const QString &target)
@@ -1264,8 +1267,8 @@ void AnyPlayInput::NoteGameEvent(const APBinding &b)
 	{
 		// адаптивні курки в грі вимкнені (або гра їх не має): автоматика сліпа, підказуємо ручну клавішу
 		const QString key = ToggleKeyName();
-		hint = key.isEmpty() ? QStringLiteral("Режим сам не перемкнеться: увімкни адаптивні курки в налаштуваннях гри")
-			: QStringLiteral("Режим сам не перемкнеться: %1 — пішки або транспорт").arg(key);
+		hint = key.isEmpty() ? apTr(QT_TR_NOOP("Режим сам не перемкнеться: увімкни адаптивні курки в налаштуваннях гри"))
+			: apTr(QT_TR_NOOP("Режим сам не перемкнеться: %1 — пішки або транспорт")).arg(key);
 		emit ProfileChanged(StatusText());
 	}
 }
@@ -1694,16 +1697,16 @@ QString AnyPlayInput::MouseButtonName(Qt::MouseButton button)
 QString AnyPlayInput::DisplayName(const QString &key)
 {
 	static const QHash<QString, QString> names = {
-		{"MouseLeft", "ЛКМ"}, {"MouseRight", "ПКМ"}, {"MouseMiddle", "СКМ"},
-		{"Mouse4", "Миша 4"}, {"Mouse5", "Миша 5"},
-		{"WheelUp", "Колесо↑"}, {"WheelDown", "Колесо↓"},
-		{"Space", "Пробіл"},
+		{"MouseLeft", QT_TR_NOOP("ЛКМ")}, {"MouseRight", QT_TR_NOOP("ПКМ")}, {"MouseMiddle", QT_TR_NOOP("СКМ")},
+		{"Mouse4", QT_TR_NOOP("Миша 4")}, {"Mouse5", QT_TR_NOOP("Миша 5")},
+		{"WheelUp", QT_TR_NOOP("Колесо↑")}, {"WheelDown", QT_TR_NOOP("Колесо↓")},
+		{"Space", QT_TR_NOOP("Пробіл")},
 		{"Up", "↑"}, {"Down", "↓"}, {"Left", "←"}, {"Right", "→"},
 	};
 	if(key.isEmpty())
 		return QStringLiteral("—");
 	if(names.contains(key))
-		return names.value(key);
+		return apTr(names.value(key).toUtf8().constData());
 	if(key.startsWith("Num") && key.size() == 4)
 		return QStringLiteral("Num %1").arg(key.at(3));
 	return key;
@@ -1749,7 +1752,12 @@ QVariantList AnyPlayInput::ProfilesForEditor()
 		QVariantMap profile;
 		profile["id"] = current[p].id;
 		profile["name"] = current[p].name;
-		profile["labels"] = po.value("labels").toObject().toVariantMap();
+		{
+			QVariantMap labels = po.value("labels").toObject().toVariantMap();
+			for(auto it = labels.begin(); it != labels.end(); ++it)
+				it.value() = apTr(it.value().toString().toUtf8().constData());
+			profile["labels"] = labels;
+		}
 		profile["bindings"] = bindings;
 		result.append(profile);
 	}
@@ -1853,12 +1861,12 @@ QVariantList AnyPlayInput::Layouts()
 	static const QHash<QString, QString> names = {
 		{QStringLiteral("gta6"), QStringLiteral("GTA VI")},
 		{QStringLiteral("gta5"), QStringLiteral("GTA V")},
-		{QStringLiteral("universal"), QStringLiteral("Інша гра")},
+		{QStringLiteral("universal"), QStringLiteral(QT_TR_NOOP("Інша гра"))},
 	};
 	static const QHash<QString, QString> info = {
-		{QStringLiteral("gta6"), QStringLiteral("Клавіші під GTA VI")},
-		{QStringLiteral("gta5"), QStringLiteral("Клавіші під GTA V")},
-		{QStringLiteral("universal"), QStringLiteral("Кожна кнопка на клавіші")},
+		{QStringLiteral("gta6"), QStringLiteral(QT_TR_NOOP("Клавіші під GTA VI"))},
+		{QStringLiteral("gta5"), QStringLiteral(QT_TR_NOOP("Клавіші під GTA V"))},
+		{QStringLiteral("universal"), QStringLiteral(QT_TR_NOOP("Кожна кнопка на клавіші"))},
 	};
 	static const QHash<QString, QString> logos = {
 		{QStringLiteral("gta6"), QStringLiteral("qrc:/anyplay-games/gta6.png")},
@@ -1870,8 +1878,8 @@ QVariantList AnyPlayInput::Layouts()
 	{
 		QVariantMap row;
 		row["id"] = id;
-		row["name"] = names.value(id);
-		row["info"] = info.value(id);
+		row["name"] = apTr(names.value(id).toUtf8().constData());
+		row["info"] = apTr(info.value(id).toUtf8().constData());
 		row["logo"] = logos.value(id);
 		result.append(row);
 	}
@@ -1881,7 +1889,7 @@ QVariantList AnyPlayInput::Layouts()
 		QVariantMap row;
 		row["id"] = o.value("id").toString();
 		row["name"] = o.value("name").toString();
-		row["info"] = QStringLiteral("Своя гра");
+		row["info"] = apTr(QT_TR_NOOP("Своя гра"));
 		row["logo"] = o.value("logo").toString().isEmpty() ? logos.value(QStringLiteral("universal")) : o.value("logo").toString();
 		row["custom"] = true;
 		result.append(row);

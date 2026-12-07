@@ -95,7 +95,7 @@ final class KeyLayout
 			let data = FileManager.default.contents(atPath: path),
 			let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else
 		{
-			Log.add(3, "Клавіатура: розкладку \(id) не знайдено")
+			Log.add(3, tr("Клавіатура: розкладку {0} не знайдено", id))
 			return
 		}
 		layout = id
@@ -142,7 +142,7 @@ final class KeyLayout
 		profiles = list
 		current = j["start"] as? String ?? "foot"
 		releaseAll()
-		Log.add(2, "Клавіатура: розкладка \(id), режим \(current)")
+		Log.add(2, tr("Клавіатура: розкладка {0}, режим {1}", id, current))
 	}
 
 	/** Гра почалась: визначник транспорту з нуля */
@@ -335,7 +335,7 @@ final class KeyLayout
 			if aimNow(b) { b.out = b.aimOut }
 			active[k] = b
 		}
-		Log.add(2, "Клавіатура: режим \(was) → \(id)\(manual ? " (вручну)" : "")")
+		Log.add(2, tr("Клавіатура: режим {0} → {1}{2}", was, id, manual ? " (вручну)" : ""))
 		onMode?(profiles.first { $0.id == id }?.name ?? id)
 		changed()
 	}

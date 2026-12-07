@@ -25,11 +25,11 @@ class AnyPlayLoading(private val activity: Activity, private val parent: FrameLa
 {
 	enum class Stage(val step: Int, val title: String)
 	{
-		CONNECT(1, "Підключаюсь до приставки"),
-		PICTURE(2, "Чекаю картинку"),
-		ALMOST(3, "Майже готово"),
-		RECOVER(3, "Відновлюю картинку"),
-		STUCK(3, "Картинка не з'явилась")
+		CONNECT(1, tr("Підключаюсь до приставки")),
+		PICTURE(2, tr("Чекаю картинку")),
+		ALMOST(3, tr("Майже готово")),
+		RECOVER(3, tr("Відновлюю картинку")),
+		STUCK(3, tr("Картинка не з'явилась"))
 	}
 
 	companion object
@@ -61,7 +61,7 @@ class AnyPlayLoading(private val activity: Activity, private val parent: FrameLa
 	 * @param since elapsedRealtime, від якого рахує таймер
 	 * @param canReconnect показати «Підключитись заново»
 	 */
-	fun show(stage: Stage, detailText: String, full: Boolean, since: Long, canReconnect: Boolean, cancelText: String = "Скасувати")
+	fun show(stage: Stage, detailText: String, full: Boolean, since: Long, canReconnect: Boolean, cancelText: String = tr("Скасувати"))
 	{
 		if(root == null || this.full != full)
 		{
@@ -77,9 +77,9 @@ class AnyPlayLoading(private val activity: Activity, private val parent: FrameLa
 				steps.getChildAt(i).alpha = if(i < stage.step) 1f else 0.25f
 			eyebrow.text = when(stage)
 			{
-				Stage.RECOVER -> "Гра триває"
-				Stage.STUCK -> "Щось пішло не так"
-				else -> "Крок ${stage.step}/3"   // 129: «з» великими літерами в Oswald читалось як «3»: «1 3 3»
+				Stage.RECOVER -> tr("Гра триває")
+				Stage.STUCK -> tr("Щось пішло не так")
+				else -> tr("Крок {0}/3", stage.step)   // 129: «з» великими літерами в Oswald читалось як «3»: «1 3 3»
 			}
 			title.setTextColor(if(stage == Stage.STUCK) AnyPlayStyle.BAD else AnyPlayStyle.INK)
 		}
@@ -186,7 +186,7 @@ class AnyPlayLoading(private val activity: Activity, private val parent: FrameLa
 			gravity = Gravity.CENTER_HORIZONTAL
 		}
 		reconnect = TextView(c).apply {
-			text = "Підключитись заново"
+			text = tr("Підключитись заново")
 			gravity = Gravity.CENTER
 			minHeight = px(44f)
 			isSingleLine = true
@@ -195,7 +195,7 @@ class AnyPlayLoading(private val activity: Activity, private val parent: FrameLa
 		}
 		buttons.addView(reconnect, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.bottomMargin = px(10f) })
 		cancel = TextView(c).apply {
-			text = "Скасувати"
+			text = tr("Скасувати")
 			gravity = Gravity.CENTER
 			minHeight = px(44f)
 			isSingleLine = true

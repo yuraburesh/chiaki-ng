@@ -80,12 +80,12 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                ApText { role: "title"; text: qsTr("Картинка глючить?") }
+                ApText { role: "title"; text: qsTr("Проблеми з картинкою?") }
                 ApText {
                     Layout.fillWidth: true
                     role: "small"
-                    text: sup.reported ? qsTr("Надіслано. Ми бачимо, що відбувалось у програмі, і напишемо тобі тут.")
-                                       : qsTr("Блимає, гальмує, смикається: натисни, і ми отримаємо технічний журнал програми.")
+                    text: sup.reported ? qsTr("Надіслано. Ми бачимо, що відбувалось у програмі, і відповімо тобі тут.")
+                                       : qsTr("Картинка блимає, гальмує чи смикається? Натисни — і ми отримаємо технічний журнал програми.")
                 }
             }
             ApButton {

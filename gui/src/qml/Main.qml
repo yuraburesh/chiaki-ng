@@ -562,7 +562,7 @@ Item {
                 if(ps5)
                     root.showConfirmDialog(qsTr("Тип прив'язки"), qsTr("Використати автоматичну прив'язку?"), () => root.autoRegister(true, host, ps5), () => root.autoRegister(false, host, ps5))
                 else
-                    root.showConfirmDialog(qsTr("Тип прив'язки"), qsTr("Використати автоматичну прив'язку (PS4 має бути основною консоллю вашого PSN)?"), () => root.autoRegister(true, host, ps5), () => root.autoRegister(false, host, ps5))
+                    root.showConfirmDialog(qsTr("Тип прив'язки"), qsTr("Використати автоматичну прив'язку? PS4 має бути основною консоллю у твоєму акаунті PSN."), () => root.autoRegister(true, host, ps5), () => root.autoRegister(false, host, ps5))
             }
         }
 

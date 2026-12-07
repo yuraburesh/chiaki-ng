@@ -42,7 +42,7 @@ class PadMapView(context: Context): View(context)
 		fun markOf(name: String) = when(name)
 		{
 			"DPAD_UP" -> "↑"; "DPAD_DOWN" -> "↓"; "DPAD_LEFT" -> "←"; "DPAD_RIGHT" -> "→"; "CROSS" -> "✕"; "MOON" -> "○"; "BOX" -> "□"; "PYRAMID" -> "△"
-			"SHARE" -> "Create"; "OPTIONS" -> "Options"; "TOUCHPAD" -> "Тачпад"; else -> name
+			"SHARE" -> "Create"; "OPTIONS" -> "Options"; "TOUCHPAD" -> tr("Тачпад"); else -> name
 		}
 
 		/** Частина малюнка → код кнопки для своєї кнопки (PadLayout.BUTTONS) */

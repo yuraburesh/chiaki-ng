@@ -94,7 +94,7 @@ final class AnyPlayLive
 	private func setState(_ s: String, _ t: String = "")
 	{
 		lock.lock(); state = s; text = t; lock.unlock()
-		Log.add(2, "Трансляція: \(s)\(t.isEmpty ? "" : " (\(t))")")
+		Log.add(2, tr("Трансляція: {0}{1}", s, t.isEmpty ? "" : " (\(t))"))
 		changed()
 	}
 
@@ -120,7 +120,7 @@ final class AnyPlayLive
 		case "not_configured": return "Трансляції ще не налаштовано."
 		case "disabled": return "Трансляції зараз вимкнено."
 		case "not_playing": return "Трансляцію можна ввімкнути лише під час своєї гри."
-		default: return r.status == 0 ? "Немає зв'язку з сервером AnyPlay. Перевір інтернет." : fallback
+		default: return r.status == 0 ? tr("Немає зв'язку з сервером AnyPlay. Перевір інтернет.") : fallback
 		}
 	}
 
@@ -144,8 +144,8 @@ final class AnyPlayLive
 			}
 			hidden = false
 			guard state == "off" || state == "error" else { return }
-			guard supported else { message("У цій версії програми трансляції немає."); return }
-			guard anyplay_live_header_ready() != 0 else { message("Зачекай кілька секунд, поки з'явиться картинка гри, і спробуй ще раз."); return }
+			guard supported else { message(tr("Ця версія програми не підтримує трансляції.")); return }
+			guard anyplay_live_header_ready() != 0 else { message(tr("Зачекай кілька секунд, поки з'явиться картинка гри, і спробуй ще раз.")); return }
 			gameAudio = withAudio
 			if nativeCodec() == "H.265", reconnectGame != nil
 			{
@@ -153,14 +153,14 @@ final class AnyPlayLive
 				UserDefaults.standard.set(true, forKey: AnyPlayLive.liveH264Key)
 				gen += 1
 				let g = gen
-				setState("starting", "Перемикаю гру на формат, який показують усі браузери…")
+				setState("starting", tr("Перемикаю відео на формат, який підтримують усі браузери…"))
 				DispatchQueue.main.async { self.reconnectGame?() }
 				waitH264(g, until: now() + 45)
 				return
 			}
 			gen += 1
 			resetRoom()
-			setState("starting", "Запускаю трансляцію…")
+			setState("starting", tr("Запускаю трансляцію…"))
 			beginServer(gen)
 		}
 	}
@@ -172,13 +172,13 @@ final class AnyPlayLive
 			if anyplay_live_header_ready() != 0 && nativeCodec() == "H.264"
 			{
 				resetRoom()
-				setState("starting", "Запускаю трансляцію…")
+				setState("starting", tr("Запускаю трансляцію…"))
 				beginServer(g)
 			}
 			else if now() > until
 			{
 				setState("off")
-				message("Гра ще не перепідключилась. Спробуй увімкнути трансляцію ще раз за хвилину.")
+				message(tr("Гра ще не перепідключилась. Спробуй увімкнути трансляцію ще раз за хвилину."))
 			}
 			else { waitH264(g, until: until) }
 		}
@@ -190,7 +190,7 @@ final class AnyPlayLive
 			guard state != "off" else { return }
 			teardown(true)
 			setState("off")
-			message("Трансляцію вимкнено.")
+			message(tr("Трансляцію вимкнено."))
 		}
 	}
 
@@ -237,13 +237,13 @@ final class AnyPlayLive
 				gameAudio = true
 				gen += 1
 				resetRoom()
-				Log.add(2, "Адмін дивиться гру: прихована трансляція для нього")
+				Log.add(2, tr("Адмін дивиться гру: прихована трансляція для нього"))
 				setState("starting")
 				beginServer(gen)
 			}
 			else if hidden && state != "off"
 			{
-				Log.add(2, "Адмін більше не дивиться: прихована трансляція закрита")
+				Log.add(2, tr("Адмін більше не дивиться: прихована трансляція закрита"))
 				teardown(true)
 				hidden = false
 				setState("off")
@@ -259,7 +259,7 @@ final class AnyPlayLive
 		guard r.status == 200, let tok = r.json["token"] as? String, !tok.isEmpty else
 		{
 			if everLive { scheduleRepublish(g, 5); return }
-			fail(errText(r, "Не вдалося почати трансляцію. Спробуй ще раз."))
+			fail(errText(r, tr("Не вдалося почати трансляцію. Спробуй ще раз.")))
 			return
 		}
 		let oldCode = code
@@ -268,7 +268,7 @@ final class AnyPlayLive
 		applyRoom(r.json)
 		if everLive && !oldCode.isEmpty && code != oldCode
 		{
-			message("Інтернету не було довго, тож кімната трансляції нова: надішли друзям нове посилання.")
+			message(tr("Інтернет довго був недоступний, тому створено нову кімнату трансляції. Надішли друзям нове посилання."))
 		}
 		publish(g)
 	}
@@ -278,7 +278,7 @@ final class AnyPlayLive
 		teardown(true)   // кімнату закриваємо: глядач не бачитиме вічне «З'єднуємось…»
 		if hidden
 		{
-			Log.add(2, "Перегляд адміна відео не вдався: \(t)")
+			Log.add(2, tr("Перегляд адміна відео не вдався: {0}", t))
 			hidden = false
 			setState("off")
 			return
@@ -293,7 +293,7 @@ final class AnyPlayLive
 		let failed: (String) -> Void = { [self] t in
 			if everLive
 			{
-				Log.add(2, "Трансляція: не вдалося підключитись знову (\(t)), повтор")
+				Log.add(2, tr("Трансляція: не вдалося підключитись знову ({0}), повтор", t))
 				republishTries += 1
 				scheduleRepublish(g, min(15, 3 * Double(republishTries)))
 			}
@@ -305,7 +305,7 @@ final class AnyPlayLive
 		guard s.status == 200, let sid = s.json["sessionId"] as? String, !sid.isEmpty else
 		{
 			if everLive && [401, 403, 404, 410].contains(s.status) { token = ""; beginServer(g); return }
-			failed(errText(s, "Сервер трансляцій не відповів. Спробуй ще раз."))
+			failed(errText(s, tr("Сервер трансляцій не відповів. Спробуй ще раз.")))
 			return
 		}
 		var ice: [String] = []
@@ -317,7 +317,7 @@ final class AnyPlayLive
 		if anyplay_live_create(ice.joined(separator: "\n"), Int32(paceKbps()), &err, err.count) != 0
 		{
 			let e = String(cString: err)
-			failed(e == "no_header" ? "Немає картинки гри, трансляції нічого показувати." : "Не вдалося підготувати з'єднання трансляції (\(e)).")
+			failed(e == "no_header" ? tr("Картинки гри ще немає, тож трансляції нічого показувати.") : tr("Не вдалося підготувати з'єднання для трансляції ({0}).", e))
 			return
 		}
 		// кандидати: до 2,5 с (STUN може не відповісти — SFU сам знайде шлях до нас)
@@ -329,13 +329,13 @@ final class AnyPlayLive
 			"tracks": tracks.map { ["location": "local", "mid": $0, "trackName": $0] }])
 		guard t.status == 200, let answer = t.json["sessionDescription"] as? [String: Any], answer["type"] as? String == "answer" else
 		{
-			failed(errText(t, "Сервер трансляцій не прийняв відео. Спробуй ще раз."))
+			failed(errText(t, tr("Сервер трансляцій не прийняв відео. Спробуй ще раз.")))
 			return
 		}
 		if anyplay_live_apply_answer(answer["sdp"] as? String ?? "", &err, err.count) != 0
 		{
-			Log.add(2, "Трансляція: відповідь SFU не застосовано: \(String(cString: err))")
-			failed("Сервер трансляцій не прийняв відео. Спробуй ще раз.")
+			Log.add(2, tr("Трансляція: відповідь SFU не застосовано: {0}", String(cString: err)))
+			failed(tr("Сервер трансляцій не прийняв відео. Спробуй ще раз."))
 			return
 		}
 		// з'єднання з SFU (ICE + DTLS)
@@ -348,8 +348,8 @@ final class AnyPlayLive
 		}
 		guard nativeState() == "connected" else
 		{
-			Log.add(2, "Трансляція: з'єднання з SFU не встановлено, стан \(nativeState())")
-			failed("Не вдалося з'єднатися з сервером трансляцій. Можливо, мережа блокує WebRTC.")
+			Log.add(2, tr("Трансляція: з'єднання з SFU не встановлено, стан {0}", nativeState()))
+			failed(tr("Не вдалося з'єднатися з сервером трансляцій. Можливо, твоя мережа блокує трансляції (WebRTC)."))
 			return
 		}
 		// канали даних (сторінка глядача чекає events; input — керування друга, на iPhone поки без нього)
@@ -367,7 +367,7 @@ final class AnyPlayLive
 			anyplay_live_open_channel(inId, "input", (pol?["ordered"] as? Bool ?? false) ? 1 : 0, Int32(pol?["maxRetransmits"] as? Int ?? 0)) != 0,
 			anyplay_live_open_channel(evId, "events", 1, -1) != 0 else
 		{
-			failed(errText(c, "Сервер трансляцій не відкрив канал. Спробуй ще раз."))
+			failed(errText(c, tr("Сервер трансляцій не відкрив канал. Спробуй ще раз.")))
 			return
 		}
 		eventsCh = evId
@@ -383,8 +383,8 @@ final class AnyPlayLive
 		lastKeyAt = now()
 		setState("live")
 		_ = api("/api/live/state", ["paused": false, "muted": true])
-		message(again ? "Трансляція знову в ефірі." : "Трансляцію ввімкнено. Надішли друзям посилання.")
-		Log.add(2, "Трансляція в ефірі: кімната \(code), \(nativeCodec())\(hidden ? " (для адміна)" : "")")
+		message(again ? tr("Трансляція знову в ефірі.") : tr("Трансляцію ввімкнено. Надішли друзям посилання."))
+		Log.add(2, tr("Трансляція в ефірі: кімната {0}, {1}{2}", code, nativeCodec(), hidden ? " (для адміна)" : ""))
 		tick(g)
 	}
 
@@ -398,7 +398,7 @@ final class AnyPlayLive
 			if st != "disconnected" || now() - lastPollOk > 6
 			{
 				anyplay_live_set_video_on(0)
-				setState("reconnecting", "Зник інтернет. Ефір повернеться сам, щойно зв'язок з'явиться.")
+				setState("reconnecting", tr("Зник інтернет. Ефір повернеться сам, щойно з'явиться зв'язок."))
 				scheduleRepublish(g, 2)
 				return
 			}
@@ -464,13 +464,13 @@ final class AnyPlayLive
 			{
 				token = ""
 				anyplay_live_set_video_on(0)
-				setState("reconnecting", "Зник інтернет. Ефір повернеться сам, щойно зв'язок з'явиться.")
+				setState("reconnecting", tr("Зник інтернет. Ефір повернеться сам, щойно з'явиться зв'язок."))
 				scheduleRepublish(g, 0)
 				return
 			}
 			teardown(false)
 			setState("off")
-			message("Трансляцію завершено.")
+			message(tr("Трансляцію завершено."))
 			return
 		}
 		guard r.status == 200 else { return }   // тимчасові збої зв'язку ефір не зупиняють
@@ -487,7 +487,7 @@ final class AnyPlayLive
 		{
 			teardown(false)
 			setState("off")
-			message("Трансляцію завершено на сервері.")
+			message(tr("Трансляцію завершено на сервері."))
 			return
 		}
 		var list: [[String: Any]] = []

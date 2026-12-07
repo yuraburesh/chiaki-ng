@@ -67,7 +67,7 @@ object AnyPlayLan
 		}
 		catch(e: Exception)
 		{
-			AnyPlayDiag.i("Домашня мережа: пошук приставки не запустився ($e), підключення через PSN")
+			AnyPlayDiag.i(tr("Домашня мережа: пошук приставки не запустився ({0}), підключення через PSN", e))
 			return null
 		}
 		try
@@ -89,7 +89,7 @@ object AnyPlayLan
 			var h = waitFor(SEARCH_MS) { it.state == DiscoveryHost.State.READY }
 			if(h == null)
 			{
-				AnyPlayDiag.i("Домашня мережа: приставки поруч немає, підключення через PSN")
+				AnyPlayDiag.i(tr("Домашня мережа: приставки поруч немає, підключення через PSN"))
 				return null
 			}
 			if(h.state == DiscoveryHost.State.STANDBY)
@@ -97,16 +97,16 @@ object AnyPlayLan
 				val cred = credential(regist)
 				if(cred == null)
 					return null
-				AnyPlayDiag.i("Домашня мережа: приставка ${h.hostAddr} у режимі спокою, будимо")
+				AnyPlayDiag.i(tr("Домашня мережа: приставка {0} у режимі спокою, будимо", h.hostAddr))
 				DiscoveryService.wakeup(service, h.hostAddr!!, cred, true)
 				h = waitFor(WAKE_MS) { it.state == DiscoveryHost.State.READY }
 				if(h?.state != DiscoveryHost.State.READY)
 				{
-					AnyPlayDiag.i("Домашня мережа: приставка не прокинулась, підключення через PSN")
+					AnyPlayDiag.i(tr("Домашня мережа: приставка не прокинулась, підключення через PSN"))
 					return null
 				}
 			}
-			AnyPlayDiag.i("Домашня мережа: приставка ${h.hostAddr} поруч, підключаємось напряму (пошук ${SystemClock.elapsedRealtime() - started} мс)")
+			AnyPlayDiag.i(tr("Домашня мережа: приставка {0} поруч, підключаємось напряму (пошук {1} мс)", h.hostAddr, SystemClock.elapsedRealtime() - started))
 			return ConnectInfo(ps5 = true, host = h.hostAddr!!, registKey = regist, morning = morning, videoProfile = profile)
 		}
 		finally

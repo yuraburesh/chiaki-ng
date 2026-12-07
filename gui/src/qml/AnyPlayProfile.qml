@@ -144,7 +144,7 @@ GridLayout {
             ApText {
                 Layout.fillWidth: true
                 role: "small"
-                text: qsTr("Як у Steam: кілька акаунтів на одному пристрої, перемикайся одним натиском.")
+                text: qsTr("Як у Steam: кілька акаунтів на одному пристрої, перемикання одним натисканням.")
             }
             Repeater {
                 model: prof.cloud ? prof.cloud.accounts : []

@@ -30,6 +30,8 @@ set(SOURCE_FILES
 	src/anyplayinput.cpp
 	include/anyplaycloud.h
 	src/anyplaycloud.cpp
+	include/anyplayi18n.h
+	src/anyplayi18n.cpp
 	include/anyplaybrowser.h
 	src/anyplaybrowser.cpp
 	include/anyplayupdater.h

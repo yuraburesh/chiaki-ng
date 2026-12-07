@@ -767,7 +767,7 @@ void QmlBackend::checkNickname(QString nickname)
         return;
     if(!settings->GetNicknameRegisteredHostRegistered(nickname))
     {
-        emit error(tr("PS4 не прив'язана"), tr("Неможливо продовжити: прив'яжіть консоль PS4 у локальній мережі"));
+        emit error(tr("PS4 не прив'язана"), tr("Неможливо продовжити: прив'яжи приставку PS4 у локальній мережі"));
         session->Stop();
     }
 }
@@ -1579,7 +1579,7 @@ void QmlBackend::finishAutoRegister(const ChiakiRegisteredHost &host)
     QString nickname(host.server_nickname);
     if(!regist_dialog_server.discovery_host.ps5 && regist_dialog_server.discovery_host.host_name != nickname)
     {
-        emit error(tr("PS4 не основна консоль"), tr("Неможливо продовжити: %1 не є основною консоллю PS4 у вашому PSN").arg(regist_dialog_server.discovery_host.host_name));
+        emit error(tr("PS4 — не основна консоль"), tr("Не вдалося продовжити: %1 — не основна консоль PS4 у твоєму акаунті PSN").arg(regist_dialog_server.discovery_host.host_name));
         return;
     }
     settings->AddRegisteredHost(host);
@@ -1944,7 +1944,7 @@ bool QmlBackend::sendWakeup(const QString &host, const QByteArray &regist_key, b
         discovery_manager.SendWakeup(host, regist_key, ps5);
         return true;
     } catch (const Exception &e) {
-        emit error(tr("Не вдалося розбудити"), tr("Не вдалося надіслати сигнал пробудження:\n%1").arg(e.what()));
+        emit error(tr("Не вдалося розбудити приставку"), tr("Не вдалося надіслати сигнал пробудження:\n%1").arg(e.what()));
         return false;
     }
 }

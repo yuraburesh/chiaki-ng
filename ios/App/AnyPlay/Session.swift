@@ -102,7 +102,7 @@ final class Session
 				}
 			}
 		}
-		guard let created = c else { return "Не вдалося підготувати гру (помилка \(err)). Спробуй ще раз." }
+		guard let created = c else { return tr("Не вдалося підготувати гру (помилка {0}). Спробуй ще раз.", err) }
 		core = created
 		return nil
 	}

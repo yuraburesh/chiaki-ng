@@ -26,26 +26,26 @@ enum PlayTarget
 	static func find(_ session: [String: Any]) -> PlayTarget
 	{
 		guard let console = session["console"] as? [String: Any] else
-		{ return .error("Сервер не передав приставку. Спробуй ще раз за хвилину.", "AP-NO-CONSOLE") }
+		{ return .error(tr("Сервер не надіслав даних приставки. Спробуй ще раз за хвилину."), "AP-NO-CONSOLE") }
 		let remote = console["remote"] as? [String: Any] ?? [:]
 		let token = remote["auth_token"] as? String ?? ""
 		let account = Data(base64Encoded: remote["account_id"] as? String ?? "").map { [UInt8]($0) } ?? []
 		let guest = session["guest"] as? Bool ?? false
 		if let lan = lanTarget(console["host"] as? [String: Any] ?? [:], guest: guest) { return .ready(lan) }
 		if token.isEmpty || account.count != 8
-		{ return .error("Вхід у PSN для цієї приставки ще не готовий. Напиши в підтримку через бота.", "AP-NO-PSN") }
+		{ return .error(tr("Вхід у PSN для цієї приставки ще не готовий. Напиши в підтримку через бота."), "AP-NO-PSN") }
 		CA.ensure()
 		let nickname = (console["host"] as? [String: Any])?["server_nickname"] as? String ?? ""
 		var list = devices(token)
 		if list == nil { list = devices(token) }   // один повтор: мережа часто «прокидається» не одразу
 		guard let all = list else
-		{ return .error("Sony зараз не відповідає. Спробуй ще раз за хвилину. Якщо повторюється, напиши в підтримку через бота.", "PSN-LIST") }
+		{ return .error(tr("Sony зараз не відповідає. Спробуй ще раз за хвилину. Якщо помилка повториться, напиши в підтримку через бота."), "PSN-LIST") }
 		let enabled = all.filter { $0.rp }
 		guard let dev = enabled.first(where: { $0.name == nickname }) ?? enabled.first else
 		{
 			return all.isEmpty
-				? .error("Приставку не знайдено в акаунті PSN. Напиши в підтримку через бота.", "PSN-LIST 0 PS5")
-				: .error("На приставці вимкнено дистанційне відтворення або вона вимкнена повністю. Напиши в підтримку через бота.", "PSN-LIST RP off")
+				? .error(tr("Приставку не знайдено в акаунті PSN. Напиши в підтримку через бота."), "PSN-LIST 0 PS5")
+				: .error(tr("На приставці вимкнено дистанційне відтворення або вона вимкнена повністю. Напиши в підтримку через бота."), "PSN-LIST RP off")
 		}
 		// 155: ключі прив'язки й для гри через PSN — щоб підключитися напряму до зовнішньої адреси, якщо «пробити» не вдасться
 		let host = console["host"] as? [String: Any] ?? [:]
@@ -69,11 +69,11 @@ enum PlayTarget
 		let ms = Int(Date().timeIntervalSince(started) * 1000)
 		if r != 0
 		{
-			Log.add(2, "Домашня мережа: приставки не знайдено (\(r), \(ms) мс), підключення через PSN")
+			Log.add(2, tr("Домашня мережа: приставки не знайдено ({0}, {1} мс), підключення через PSN", r, ms))
 			return nil
 		}
 		let addr = String(cString: buf)
-		Log.add(2, "Домашня мережа: приставка \(addr) поруч, підключаємось напряму (пошук \(ms) мс)")
+		Log.add(2, tr("Домашня мережа: приставка {0} поруч, підключаємось напряму (пошук {1} мс)", addr, ms))
 		return PlayReady(token: "", accountId: [], duid: "", guest: guest, lanAddr: addr, registKey: regist, morning: morning)
 	}
 

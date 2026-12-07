@@ -204,7 +204,7 @@ object AnyPlayHaptics
 		val r = parse(typeRight, right)
 		effL = l.first; strL = l.second; hzL = l.third
 		effR = r.first; strR = r.second; hzR = r.third
-		AnyPlayDiag.i("Курки: L2 ${l.first} ${"%.2f".format(l.second)}, R2 ${r.first} ${"%.2f".format(r.second)}")
+		AnyPlayDiag.i(tr("Курки: L2 {0} {1}, R2 {2} {3}", l.first, "%.2f".format(l.second), r.first, "%.2f".format(r.second)))
 	}
 
 	/** Нова гра: ефекти курків з минулої гри не діють */

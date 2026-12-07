@@ -109,15 +109,15 @@ final class ServerPageViewController: UIViewController, WKNavigationDelegate, WK
 	func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void)
 	{
 		let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-		a.addAction(UIAlertAction(title: "Зрозуміло", style: .default) { _ in completionHandler() })
+		a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .default) { _ in completionHandler() })
 		present(a, animated: true)
 	}
 
 	func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void)
 	{
 		let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-		a.addAction(UIAlertAction(title: "Скасувати", style: .cancel) { _ in completionHandler(false) })
-		a.addAction(UIAlertAction(title: "Так", style: .default) { _ in completionHandler(true) })
+		a.addAction(UIAlertAction(title: tr("Скасувати"), style: .cancel) { _ in completionHandler(false) })
+		a.addAction(UIAlertAction(title: tr("Так"), style: .default) { _ in completionHandler(true) })
 		present(a, animated: true)
 	}
 }

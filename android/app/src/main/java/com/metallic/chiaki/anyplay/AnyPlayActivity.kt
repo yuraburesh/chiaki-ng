@@ -65,6 +65,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
+		com.metallic.chiaki.anyplay.AnyPlayI18n.init(this)   // 166: мова програми
 		super.onCreate(savedInstanceState)
 		AnyPlayDiag.install(this)   // 118.2: журнал програми, записи падінь і зависань
 		state = if(loggedIn) "wait" else "login"
@@ -193,6 +194,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			"loginCode" -> if(state == "login") login(false)
 			"openTg" -> if(state == "pairing" && pairLink.isNotEmpty()) openLink(pairLink)
 			"cancelLogin" -> cancelLogin()
+			"lang" -> { AnyPlayI18n.setChoice(this, arg); render() }   // 166: мову вибрали на сторінці
 			// 164: вхід без Telegram (сторінка вже отримала токен від сервера), профіль і кілька акаунтів
 			"auth" -> {
 				val o = try { JSONObject(arg) } catch(e: Exception) { JSONObject() }
@@ -201,7 +203,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 				{
 					adoptToken(token)
 					o.optJSONObject("profile")?.let { if(it.length() > 0) AnyPlayCloud.rememberAccount(this, token, it) }
-					toast("Вхід виконано ✓")
+					toast(tr("Вхід виконано ✓"))
 				}
 			}
 			"profile" -> if(loggedIn) { try { AnyPlayCloud.rememberAccount(this, AnyPlayCloud.token(this), JSONObject(arg)) } catch(e: Exception) {}; render() }
@@ -213,7 +215,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 					if(a.optString("id") == arg && a.optString("token").isNotEmpty())
 					{
 						adoptToken(a.optString("token"))
-						toast("Акаунт: " + a.optString("name"))
+						toast(tr("Акаунт: ") + a.optString("name"))
 						break
 					}
 				}
@@ -236,13 +238,13 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			"retry", "refresh" -> if(loggedIn && state != "pairing") lifecycleScope.launch { refresh() }
 			"update" -> updater.updateNow {
 				openBot()
-				toast("Нову версію можна завантажити в боті: кнопка «Програма».")
+				toast(tr("Нову версію можна завантажити в боті: кнопка «Програма»."))
 			}
 			"bot" -> openBot()
 			"logout" -> AnyPlayStyle.show(MaterialAlertDialogBuilder(this)
-				.setMessage("Вийти з цього акаунта на цьому телефоні?")
-				.setPositiveButton("Вийти") { _, _ -> logout() }
-				.setNegativeButton("Скасувати", null))
+				.setMessage(tr("Вийти з цього акаунта на цьому телефоні?"))
+				.setPositiveButton(tr("Вийти")) { _, _ -> logout() }
+				.setNegativeButton(tr("Скасувати"), null))
 			// 129: CRM у самій програмі (та сама сторінка, що в боті й на комп'ютері)
 			"crm" -> if(isAdmin) AnyPlayPageActivity.open(this, "/app/admin.html")
 			"adminPsn" -> showPsnClients()
@@ -252,7 +254,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			"adminPsnLogin" -> if(isAdmin) PsnLoginDialog(this, false, admin = true) { err ->
 				val online = AnyPlayAdminLink.sharedOnline(this)
 				adminEvent(JSONObject().put("kind", "login").put("ok", err == null).put("online", online)
-					.put("text", err ?: "Вхід виконано: $online. Тепер крок 2."))
+					.put("text", err ?: tr("Вхід виконано: {0}. Тепер крок 2.", online)))
 			}.show()
 			"adminLink", "adminSharedLink" -> if(isAdmin && !adminLinking)
 			{
@@ -266,8 +268,8 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 					adminLinking = false
 					val ok = err == null
 					adminEvent(JSONObject().put("kind", name).put("ok", ok).put("userId", o.optLong("userId")).put("text", err ?: if(name == "adminLink")
-						"Готово! Клієнт тепер грає на своєму акаунті, і наступного разу теж. Йому прийшло повідомлення."
-						else "Готово! Спільний акаунт «${AnyPlayAdminLink.sharedOnline(this@AnyPlayActivity)}» передано на сервер, клієнти гратимуть через нього."))
+						tr("Готово! Відтепер клієнт грає на своєму акаунті. Йому прийшло повідомлення.")
+						else tr("Готово! Спільний акаунт «{0}» передано на сервер, клієнти гратимуть через нього.", AnyPlayAdminLink.sharedOnline(this@AnyPlayActivity))))
 					refresh()
 				}
 			}
@@ -295,7 +297,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		if(r.status == 401)
 		{
 			logout()
-			toast("Доступ цього телефона скасовано. Увійди через Telegram знову.")
+			toast(tr("Доступ для цього телефона скасовано. Увійди через Telegram ще раз."))
 			return
 		}
 		if(!r.ok)
@@ -387,7 +389,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			{
 				state = "login"
 				render()
-				toast("Сервер AnyPlay недоступний. Перевір інтернет і спробуй ще раз.")
+				toast(tr("Сервер AnyPlay недоступний. Перевір інтернет і спробуй ще раз."))
 				return@launch
 			}
 			pairShort = start.json.optString("short")
@@ -405,14 +407,14 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 				if(token.isNotEmpty())
 				{
 					adoptToken(token)
-					toast("Вхід виконано ✓")
+					toast(tr("Вхід виконано ✓"))
 					return@launch
 				}
 				if(r.status == 404)
 				{
 					state = "login"
 					render()
-					toast("Посилання для входу застаріло. Спробуй ще раз.")
+					toast(tr("Посилання для входу застаріло. Спробуй ще раз."))
 					return@launch
 				}
 			}
@@ -420,7 +422,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			{
 				state = "login"
 				render()
-				toast("Час на вхід вийшов. Натисни «Увійти через Telegram» ще раз.")
+				toast(tr("Час на вхід вийшов. Натисни «Увійти через Telegram» ще раз."))
 			}
 		}
 	}
@@ -476,14 +478,14 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 					offerTakeover = r.json.optBoolean("canTakeover")
 				}
 				if(!r.ok)
-					(if(!AnyPlayCloud.online(this@AnyPlayActivity)) PlayError("Немає інтернету на телефоні. Увімкни Wi-Fi або мобільний інтернет і спробуй ще раз.", "NET offline")
-					else PlayError("Немає зв'язку з сервером AnyPlay. Спробуй ще раз за хвилину.", "AP-HTTP ${r.status}"))
+					(if(!AnyPlayCloud.online(this@AnyPlayActivity)) PlayError(tr("На телефоні немає інтернету. Увімкни Wi-Fi або мобільний інтернет і спробуй ще раз."), "NET offline")
+					else PlayError(tr("Немає зв'язку з сервером AnyPlay. Спробуй ще раз за хвилину."), "AP-HTTP ${r.status}"))
 						.also { AnyPlayCloud.noteError(this@AnyPlayActivity, it) }
 				else if(r.json.optString("state") == "other_device")
-					PlayError("Зараз ти граєш на «${r.json.optString("otherDevice").ifEmpty { "іншому пристрої" }}». " +
-						"Приставка тримає лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться кнопка «Грати».")
+					PlayError(tr("Зараз ти граєш на «{0}». ", r.json.optString("otherDevice").ifEmpty { "іншому пристрої" }) +
+						tr("Приставка приймає лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться кнопка «Грати»."))
 				else if(r.json.optString("state") != "play")
-					PlayError("Зараз грати не можна: час броні ще не настав або вже минув.")
+					PlayError(tr("Зараз грати не можна: час броні ще не настав або вже минув."))
 				else
 					AnyPlayCloud.playTarget(this@AnyPlayActivity, r.json)
 			}
@@ -494,10 +496,10 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 				state = "other_device"
 				render()
 				AnyPlayStyle.show(MaterialAlertDialogBuilder(this@AnyPlayActivity)
-					.setMessage("Гра вже йде на «${session.optString("otherDevice").ifEmpty { "іншому пристрої" }}». " +
-						"Продовжити гру на цьому телефоні? Там гра зупиниться, твій час не змінюється.")
-					.setPositiveButton("Грати тут") { _, _ -> play(true) }
-					.setNegativeButton("Скасувати", null))
+					.setMessage(tr("Гра вже йде на «{0}». ", session.optString("otherDevice").ifEmpty { "іншому пристрої" }) +
+						tr("Продовжити гру на цьому телефоні? Там гра зупиниться, а твій час не зміниться."))
+					.setPositiveButton(tr("Грати тут")) { _, _ -> play(true) }
+					.setNegativeButton(tr("Скасувати"), null))
 				return@launch
 			}
 			when(target)
@@ -511,7 +513,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 						AnyPlayCloud.uploadLog(this@AnyPlayActivity, "error", "Не вдалося почати гру: ${target.code}")
 					AnyPlayStyle.show(MaterialAlertDialogBuilder(this@AnyPlayActivity)
 						.setMessage(AnyPlayStyle.errorMessage(target.text, target.code))
-						.setPositiveButton("Зрозуміло", null))
+						.setPositiveButton(tr("Зрозуміло"), null))
 				}
 			}
 		}
@@ -603,7 +605,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		AnyPlayStyle.show(MaterialAlertDialogBuilder(this)
 			.setMessage(text)
 			.setPositiveButton(yes) { _, _ -> action() }
-			.setNegativeButton("Скасувати", null))
+			.setNegativeButton(tr("Скасувати"), null))
 	}
 
 	/**
@@ -620,16 +622,16 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		if(c == null)
 			play()
 		else if(c.let { streaming(it) })
-			confirm("Зараз на приставці грає ${c.optString("user")}. Якщо підключишся, його трансляція перерветься. Підключитись?", "Підключитись") { play() }
+			confirm(tr("Зараз на приставці грає {0}. Якщо підключишся, його трансляція перерветься. Підключитись?", c.optString("user")), tr("Підключитись")) { play() }
 		else
-			confirm("Зараз час броні ${c.optString("user")} (він ще не підключився). Поки ти на приставці, клієнт не зможе зайти. Підключитись?", "Підключитись") { play() }
+			confirm(tr("Зараз бронь клієнта {0} (він ще не підключився). Поки ти на приставці, він не зможе зайти. Підключитись?", c.optString("user")), tr("Підключитись")) { play() }
 	}
 
 	private fun adminSend(body: JSONObject, done: String, fail: String)
 	{
 		lifecycleScope.launch {
 			val r = withContext(Dispatchers.IO) { AnyPlayCloud.adminAction(this@AnyPlayActivity, body) }
-			toast(if(r.ok) done else "$fail (помилка ${r.status}).")
+			toast(if(r.ok) done else tr("{0} (помилка {1}).", fail, r.status))
 			refresh()
 		}
 	}
@@ -637,9 +639,9 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 	private fun adminKick()
 	{
 		val c = adminCurrent ?: return
-		confirm("Завершити гру ${c.optString("user")} просто зараз? Приставка відключиться, клієнт отримає повідомлення в боті.", "Завершити") {
+		confirm(tr("Завершити гру {0} просто зараз? Приставка відключиться, клієнт отримає повідомлення в боті.", c.optString("user")), tr("Завершити")) {
 			adminSend(JSONObject().put("action", "kick").put("bookingId", c.optLong("id")),
-				"Гру клієнта завершено. Йому прийшло повідомлення в боті.", "Не вдалося завершити гру")
+				tr("Гру клієнта завершено. Йому прийшло повідомлення в боті."), tr("Не вдалося завершити гру"))
 		}
 	}
 
@@ -647,10 +649,10 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 	{
 		val a = adminInfo ?: return
 		if(a.optBoolean("closed"))
-			adminSend(JSONObject().put("action", "open"), "Доступ відкрито: клієнти знову грають у свій час.", "Не вдалося змінити доступ")
+			adminSend(JSONObject().put("action", "open"), tr("Доступ відкрито: клієнти знову грають у свій час."), tr("Не вдалося змінити доступ"))
 		else
-			confirm("Тимчасово закрити доступ усім клієнтам? Хто грає, відключиться, бот показуватиме «технічні роботи», поки не відкриєш знову.", "Закрити доступ") {
-				adminSend(JSONObject().put("action", "close"), "Доступ закрито: клієнти не можуть грати, бот показує «технічні роботи».", "Не вдалося змінити доступ")
+			confirm(tr("Тимчасово закрити доступ усім клієнтам? Ті, хто грає, відключаться, а бот показуватиме «технічні роботи», доки ти знову не відкриєш доступ."), tr("Закрити доступ")) {
+				adminSend(JSONObject().put("action", "close"), tr("Доступ закрито: клієнти не можуть грати, бот показує «технічні роботи»."), tr("Не вдалося змінити доступ"))
 			}
 	}
 
@@ -664,18 +666,18 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			val u = list!!.optJSONObject(i) ?: continue
 			val status = when(u.optString("status"))
 			{
-				"signed_in" -> "уже увійшов на PS5, чекає прив'язки"
-				"created" -> "профіль на PS5 створено, чекаємо, поки клієнт увійде"
-				else -> "нова заявка"
+				"signed_in" -> tr("уже увійшов на PS5, чекає прив'язки")
+				"created" -> tr("профіль на PS5 створено, чекаємо, поки клієнт увійде")
+				else -> tr("нова заявка")
 			}
 			lines.add("${u.optString("user")}\nPSN: ${u.optString("psn")}\n$status")
 		}
 		AnyPlayStyle.show(MaterialAlertDialogBuilder(this)
-			.setTitle("Свої PSN клієнтів")
-			.setMessage(if(lines.isEmpty()) "Заявок немає: усі клієнти зі своїм акаунтом уже підключені."
-				else lines.joinToString("\n\n") + "\n\nПідключити клієнта можна в боті: там є кнопка «Клієнт уже на PS5: пустити без коду».")
-			.setPositiveButton("Відкрити бота") { _, _ -> openBot() }
-			.setNegativeButton("Закрити", null))
+			.setTitle(tr("Свої PSN клієнтів"))
+			.setMessage(if(lines.isEmpty()) tr("Заявок немає: усі клієнти зі своїм акаунтом уже підключені.")
+				else lines.joinToString("\n\n") + tr("\n\nПідключити клієнта можна в боті: там є кнопка «Клієнт уже на PS5: пустити без коду»."))
+			.setPositiveButton(tr("Відкрити бота")) { _, _ -> openBot() }
+			.setNegativeButton(tr("Закрити"), null))
 	}
 
 	/** Спільний акаунт PSN, з якого грають клієнти без свого акаунта */
@@ -683,24 +685,24 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 	{
 		val c = adminInfo?.optJSONObject("console")
 		val text = if(c == null)
-			"Спільний акаунт PSN ще не передано. Це робиться в програмі AnyPlay на комп'ютері: плитка «Спільний PSN»."
+			tr("Спільний акаунт PSN ще не передано. Передати його можна в програмі AnyPlay на комп'ютері: плитка «Спільний PSN».")
 		else
 		{
-			val name = c.optString("psn_name").ifEmpty { "акаунт на ${c.optString("label").ifEmpty { "PS5" }}" }
-			"Спільний акаунт: $name\nПриставка: ${c.optString("label").ifEmpty { "PS5" }}\n" +
-				(if(c.optBoolean("tokenOk")) "Вхід у PSN діє, клієнти можуть грати." else "Вхід у PSN не діє: зайди в програму AnyPlay на комп'ютері й увійди в PSN знову.") +
-				"\n\nЗмінити спільний акаунт можна в програмі на комп'ютері."
+			val name = c.optString("psn_name").ifEmpty { tr("акаунт на {0}", c.optString("label").ifEmpty { "PS5" }) }
+			tr("Спільний акаунт: {0}\nПриставка: {1}\n", name, c.optString("label").ifEmpty { "PS5" }) +
+				(if(c.optBoolean("tokenOk")) tr("Вхід у PSN діє, клієнти можуть грати.") else tr("Вхід у PSN більше не діє: відкрий програму AnyPlay на комп'ютері й увійди в PSN знову.")) +
+				tr("\n\nЗмінити спільний акаунт можна в програмі на комп'ютері.")
 		}
 		AnyPlayStyle.show(MaterialAlertDialogBuilder(this)
-			.setTitle("Спільний PSN")
+			.setTitle(tr("Спільний PSN"))
 			.setMessage(text)
-			.setPositiveButton("Зрозуміло", null))
+			.setPositiveButton(tr("Зрозуміло"), null))
 	}
 
 	private fun duration(seconds: Long): String
 	{
 		val m = (if(seconds > 0) seconds else 0L) / 60
-		return if(m >= 60) "${m / 60} год ${m % 60} хв" else "$m хв"
+		return if(m >= 60) tr("{0} год {1} хв", m / 60, m % 60) else tr("{0} хв", m)
 	}
 
 	private fun psnLine(b: JSONObject): String
@@ -708,10 +710,10 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		val psn = b.optString("psn")
 		if(psn.isEmpty())
 			return ""
-		var t = if(b.optBoolean("psnOwn")) "PSN: $psn (свій акаунт клієнта)" else "PSN: $psn (спільний акаунт AnyPlay)"
+		var t = if(b.optBoolean("psnOwn")) tr("PSN: {0} (свій акаунт клієнта)", psn) else tr("PSN: {0} (спільний акаунт AnyPlay)", psn)
 		val own = b.optString("clientPsn")
 		if(!b.optBoolean("psnOwn") && own.isNotEmpty())
-			t += "; свій $own ще підключається"
+			t += tr("; свій {0} ще підключається", own)
 		return t
 	}
 
@@ -725,23 +727,23 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		if(c != null)
 		{
 			val left = c.optLong("end") - (System.currentTimeMillis() / 1000 + skew)
-			lines.add((if(c.let { streaming(it) }) "у грі" else "ще не підключився") +
-				", ${formatTime(c.optLong("start"))}–${formatTime(c.optLong("end"))}, лишилось ${duration(left)}")
+			lines.add((if(c.let { streaming(it) }) tr("у грі") else tr("ще не підключився")) +
+				tr(", {0}–{1}, лишилось {2}", formatTime(c.optLong("start")), formatTime(c.optLong("end")), duration(left)))
 			psnLine(c).let { if(it.isNotEmpty()) lines.add(it) }
 		}
 		else if(next != null && next.length() > 0)
 		{
 			val n = next.optJSONObject(0)
-			lines.add("Наступна бронь: ${n.optString("user")}, ${formatTime(n.optLong("start"))}–${formatTime(n.optLong("end"))}")
+			lines.add(tr("Наступна бронь: {0}, {1}–{2}", n.optString("user"), formatTime(n.optLong("start")), formatTime(n.optLong("end"))))
 			psnLine(n).let { if(it.isNotEmpty()) lines.add(it) }
 			from = 1
 		}
 		else
-			lines.add("Найближчих оплачених броней немає.")
+			lines.add(tr("Найближчих оплачених броней немає."))
 		for(i in from until minOf(from + 2, next?.length() ?: 0))
 		{
 			val n = next!!.optJSONObject(i) ?: continue
-			lines.add("далі: ${n.optString("user")}, ${formatTime(n.optLong("start"))}–${formatTime(n.optLong("end"))}")
+			lines.add(tr("далі: {0}, {1}–{2}", n.optString("user"), formatTime(n.optLong("start")), formatTime(n.optLong("end"))))
 		}
 		val shared = a.optJSONObject("console")
 		return JSONObject()
@@ -750,7 +752,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 			.put("current", c != null)
 			.put("lines", JSONArray(lines))
 			.put("waiting", a.optJSONArray("psnClients")?.length() ?: 0)
-			.put("shared", shared?.optString("psn_name")?.ifEmpty { null } ?: if(shared != null) "передано" else "не передано")
+			.put("shared", shared?.optString("psn_name")?.ifEmpty { null } ?: if(shared != null) tr("передано") else tr("не передано"))
 	}
 
 	// ── вигляд ──
@@ -768,8 +770,8 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		return when
 		{
 			sameDay(cal, today) -> time
-			sameDay(cal, tomorrow) -> "завтра о $time"
-			else -> SimpleDateFormat("d.MM", Locale.getDefault()).format(date) + " о $time"
+			sameDay(cal, tomorrow) -> tr("завтра о {0}", time)
+			else -> SimpleDateFormat("d.MM", Locale.getDefault()).format(date) + tr(" о {0}", time)
 		}
 	}
 
@@ -819,7 +821,7 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		}
 		catch(e: ActivityNotFoundException)
 		{
-			toast("Не вдалося відкрити Telegram. Встанови Telegram або відкрий бота @play_any_bot вручну.")
+			toast(tr("Не вдалося відкрити Telegram. Встанови Telegram або відкрий бота @play_any_bot вручну."))
 		}
 	}
 

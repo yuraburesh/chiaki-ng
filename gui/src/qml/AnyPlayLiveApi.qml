@@ -65,7 +65,7 @@ QtObject {
     readonly property bool on: state === "on" || state === "reconnecting" || state === "starting" || state === "checking"
     readonly property bool supported: !!src && src.supported !== false           // модуль трансляції є в цій збірці
     readonly property string unsupportedText: src && src.unsupportedText ? src.unsupportedText
-        : qsTr("Трансляція не ввійшла в цю збірку програми. Онови програму.")
+        : qsTr("У цій версії програми немає трансляцій. Онови AnyPlay.")
     // чому чекаємо чи помилка (statusText у звичайному стані — «Трансляція йде», його не показуємо)
     readonly property string reason: (state === "reconnecting" || state === "error" || state === "checking") && f("statusText")
         ? String(f("statusText")) : ""
@@ -162,8 +162,8 @@ QtObject {
     readonly property string incomingTitle: !incoming ? "" : incoming.state === "active" ? qsTr("Тобі передали гру") : qsTr("Тобі хочуть передати гру")
     readonly property string incomingText: !incoming ? ""
         : incoming.waiting ? qsTr("Чекаємо, поки %1 передасть гру: програма підключиться сама, щойно це станеться.").arg(incoming.from)
-        : incoming.state === "active" ? qsTr("Гру тобі передає %1. Граєш зі своєї програми, без затримки; власник броні може будь-коли повернути її собі.").arg(incoming.from)
-        : qsTr("%1 хоче передати тобі свою гру. Натисни «Грати»: щойно передачу підтвердять, програма підключиться сама, без затримки.").arg(incoming.from)
+        : incoming.state === "active" ? qsTr("%1 передає тобі гру. Ти граєш у своїй програмі без затримки, а власник броні може будь-коли повернути гру собі.").arg(incoming.from)
+        : qsTr("%1 хоче передати тобі свою гру. Натисни «Грати»: щойно передачу підтвердять, програма підключиться сама.").arg(incoming.from)
 
     // ── друзі ──
     // [{id, name, username, playing, until, live, roomId, watchUrl, canWatch}], запити: [{id, name, username}]
@@ -240,12 +240,12 @@ QtObject {
         property bool allowed: true
         property bool supported: ds !== "nolive"
         property var features: ({ live: true, helper: true, handoff: true, friends: true, gifts: true })
-        property string unsupportedText: qsTr("Трансляція не ввійшла в цю збірку програми. Онови програму.")
+        property string unsupportedText: qsTr("У цій версії програми немає трансляцій. Онови AnyPlay.")
         property string state: ds === "off" || ds === "nolive" || ds === "away" || ds === "incoming" ? "off" : ds === "weak" ? "error"
                                : ds === "reconnecting" ? "reconnecting" : ds === "checking" ? "checking" : "live"
         property string statusText: ds === "reconnecting" ? qsTr("Зник інтернет. Ефір повернеться сам, щойно зв'язок з'явиться.")
-                                   : ds === "checking" ? qsTr("Перевіряю інтернет на відправлення (кілька секунд)…")
-                                   : ds === "weak" ? qsTr("Трансляцію не ввімкнути: інтернет на відправлення зараз 8,2 Мбіт/с, а трансляції треба щонайменше 18,6 Мбіт/с (гра йде 14,6 Мбіт/с, і глядачі отримують її як є, без перекодування). Що можна зробити: у меню «Зображення» обери якість нижче (гра піде меншим потоком) або під'єднай комп'ютер кабелем і спробуй ще раз.")
+                                   : ds === "checking" ? qsTr("Перевіряю швидкість відправлення (кілька секунд)…")
+                                   : ds === "weak" ? qsTr("Не вдалося ввімкнути трансляцію: швидкість відправлення зараз 8,2 Мбіт/с, а потрібно щонайменше 18,6 Мбіт/с (гра йде потоком 14,6 Мбіт/с, і глядачі отримують його без перекодування). Обери нижчу якість у меню «Зображення» або під'єднай комп'ютер кабелем і спробуй ще раз.")
                                    : qsTr("Трансляція йде")
         property string quality: "game"
         property bool gameAudio: true
@@ -261,7 +261,7 @@ QtObject {
         property bool compatVideo: ds === "on" || ds === "lag" || ds === "pending"
         property bool compatPending: ds === "pending"
         property string browserNote: gameCodec === "H.265"
-            ? qsTr("Відео йде у форматі H.265, як його дає приставка. Його показують Safari (iPhone, iPad, Mac) і Chrome від версії 136 на Android, Windows і Mac. У Firefox і старих браузерах буде лише звук і чат. Щоб відео відкривалось будь-де, увімкни «Відео для всіх браузерів».")
+            ? qsTr("Відео йде у форматі H.265 — так, як його віддає приставка. Його відтворюють Safari (iPhone, iPad, Mac) і Chrome від версії 136 на Android, Windows і Mac. У Firefox і старіших браузерах будуть лише звук і чат. Щоб відео відкривалося будь-де, увімкни «Відео для всіх браузерів».")
             : qsTr("Відео йде у форматі H.264: його показує будь-який сучасний браузер на телефоні, комп'ютері чи телевізорі.")
         property int liveFps: state === "live" ? 60 : 0
         property int liveKbps: state === "live" ? (ds === "lag" ? 9100 : 14800) : 0
@@ -292,7 +292,7 @@ QtObject {
         property bool controlActive: ds === "friend"
         property string controlName: ds === "friend" ? "Андрій" : ""
         property real controlUid: ds === "friend" ? 7 : 0
-        property string takeBackKey: qsTr("PS на геймпаді або клавіша, що дає PS (P)")
+        property string takeBackKey: qsTr("PS на геймпаді або клавіша з функцією PS (P)")
         property string handoverState: ds === "preparing" ? "ready" : ds === "away" ? "active" : ""
         property string handoverName: ds === "preparing" || ds === "away" ? "Андрій" : ""
         property bool handedOver: ds === "away"

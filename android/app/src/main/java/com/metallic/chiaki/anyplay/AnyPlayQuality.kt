@@ -16,9 +16,9 @@ object AnyPlayQuality
 	class Level(val title: String, val hint: String, val resolution: Preferences.Resolution, val fps: Preferences.FPS, val bitrate: Int?)
 
 	val levels = listOf(
-		Level("Економна", "540p, 30 кадрів: для слабкого або мобільного інтернету", Preferences.Resolution.RES_540P, Preferences.FPS.FPS_30, null),
-		Level("Оптимальна", "720p, 60 кадрів: підходить більшості", Preferences.Resolution.RES_720P, Preferences.FPS.FPS_60, null),
-		Level("Максимальна", "1080p, 60 кадрів: потрібен швидкий Wi-Fi", Preferences.Resolution.RES_1080P, Preferences.FPS.FPS_60, 15000))
+		Level(tr("Економна"), tr("540p, 30 кадрів: для слабкого або мобільного інтернету"), Preferences.Resolution.RES_540P, Preferences.FPS.FPS_30, null),
+		Level(tr("Оптимальна"), tr("720p, 60 кадрів: підходить більшості"), Preferences.Resolution.RES_720P, Preferences.FPS.FPS_60, null),
+		Level(tr("Максимальна"), tr("1080p, 60 кадрів: потрібен швидкий Wi-Fi"), Preferences.Resolution.RES_1080P, Preferences.FPS.FPS_60, 15000))
 
 	private const val PREFS = "anyplay"
 	private const val KEY_AUTO = "auto_quality"
@@ -59,7 +59,7 @@ object AnyPlayQuality
 	fun name(context: Context): String
 	{
 		val title = levels[level(context)].title
-		return if(auto(context)) "Авто: $title" else title
+		return if(auto(context)) tr("Авто: {0}", title) else title
 	}
 
 	/** Перед грою: якщо минулого разу все було стабільно, пробуємо рівень вище */
@@ -154,7 +154,7 @@ object AnyPlayQuality
 		hevcCache = key
 		hevcCacheOk = ok
 		if(!ok)
-			AnyPlayDiag.i("Апаратного декодера H.265 для $key немає: відео в H.264")
+			AnyPlayDiag.i(tr("Апаратного декодера H.265 для {0} немає: відео в H.264", key))
 		return ok
 	}
 
@@ -189,7 +189,7 @@ object AnyPlayQuality
 	fun hevcFailed(context: Context)
 	{
 		prefs(context).edit().putLong(KEY_HEVC_BROKEN, System.currentTimeMillis() + HEVC_BROKEN_MS).apply()
-		AnyPlayDiag.w("H.265 на цьому телефоні не показав картинку: наступні підключення в H.264")
+		AnyPlayDiag.w(tr("H.265 на цьому телефоні не показав картинку: наступні підключення в H.264"))
 	}
 
 	/** Для сторінки: {auto, level, name, levels: [{title, hint}]} */

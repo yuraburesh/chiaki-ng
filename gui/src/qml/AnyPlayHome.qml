@@ -203,7 +203,7 @@ Rectangle {
     function dur(s) {
         s = Math.max(0, s);
         const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-        if (d > 0) return qsTr("%1 д %2 год").arg(d).arg(h);
+        if (d > 0) return qsTr("%1 дн. %2 год").arg(d).arg(h);
         return (h ? h + ":" : "") + String(m).padStart(h ? 2 : 1, "0") + ":" + String(x).padStart(2, "0");
     }
     function pad2(n) { return String(n).padStart(2, "0"); }
@@ -264,7 +264,7 @@ Rectangle {
             home.pickerFromKeys = false;
             toast.show(Chiaki.settings.anyplayAskGame === true
                 ? qsTr("Розкладка: %1. Перед грою програма спитає знову").arg(home.layout.name)
-                : qsTr("Розкладка: %1. Більше не питатимемо, змінити можна тут").arg(home.layout.name));
+                : qsTr("Розкладка: %1. Більше не питатимемо — змінити можна тут").arg(home.layout.name));
             home.restoreFocus();
             return;
         }
@@ -288,7 +288,7 @@ Rectangle {
     // підключитись до конкретної PS5 зі списку програми (адмін з кількома приставками обирає, до якої)
     function playHost(i) {
         if (overGame) { backToGame(); return; }
-        if (i < 0) { toast.show(qsTr("Шукаємо приставку… зачекай кілька секунд")); Chiaki.refreshPsnToken(); return; }
+        if (i < 0) { toast.show(qsTr("Шукаємо приставку… Зачекай кілька секунд.")); Chiaki.refreshPsnToken(); return; }
         const h = Chiaki.hosts[i];
         home.cloud.prepareAutoQuality();   // «Авто»: після довгої чистої гри пробуємо якість вище
         if (h.discovered) Chiaki.connectToHost(i, h.name); else Chiaki.connectToHost(i);
@@ -335,7 +335,7 @@ Rectangle {
     function liveChips(l, ageMin) {
         if (!l) return [];
         const out = [];
-        const healthText = l.healthText || ({ good: qsTr("картинка плавна"), fair: qsTr("картинка підгальмовує"), bad: qsTr("картинка глючить") })[l.health] || "";
+        const healthText = l.healthText || ({ good: qsTr("картинка плавна"), fair: qsTr("картинка підгальмовує"), bad: qsTr("картинка збоїть") })[l.health] || "";
         if (ageMin > 0)
             out.push({ text: qsTr("дані %1 хв тому").arg(ageMin), kind: "wait" });
         else if (healthText)
@@ -477,7 +477,7 @@ Rectangle {
             home.cloud.adminSetClosed(false);
         else
             confirmPopup.ask({ title: qsTr("Закрити доступ усім"), name: home.cur ? qsTr("Зараз грає %1").arg(home.cur.user) : "", action: qsTr("Закрити доступ"),
-                text: qsTr("Тимчасово закрити доступ усім клієнтам? Хто грає, відключиться, бот показуватиме «технічні роботи», поки не відкриєш знову."),
+                text: qsTr("Тимчасово закрити доступ усім клієнтам? Усі, хто грає, відключаться, а бот показуватиме «технічні роботи», доки не відкриєш доступ знову."),
                 run: () => home.cloud.adminSetClosed(true) });
     }
     // адмін: перед тим як забрати в клієнта гру, питаємо ще раз і показуємо, чию саме
@@ -518,11 +518,11 @@ Rectangle {
         property int idle: 0        // скільки разів поспіль бачили, що стара трансляція вже закрита
         interval: 1000; repeat: true
         running: home.cloud.reconnectOnce && !home.overGame
-        onRunningChanged: if (running) { tries = 0; idle = 0; home.view = "home"; toast.show(qsTr("Змінюємо якість: за кілька секунд гра відкриється знову сама.")); }
+        onRunningChanged: if (running) { tries = 0; idle = 0; home.view = "home"; toast.show(qsTr("Змінюємо якість — за кілька секунд гра перепідключиться сама.")); }
         onTriggered: {
             if (++tries > 40) {
                 home.cloud.reconnectOnce = false;
-                toast.show(qsTr("Не вдалося підключитись самому. Натисни «Грати»."));
+                toast.show(qsTr("Не вдалося підключитися автоматично. Натисни «Грати»."));
                 return;
             }
             // стара трансляція ще закривається (це кілька секунд): чекаємо, а не скасовуємо повернення в гру
@@ -566,7 +566,7 @@ Rectangle {
         function onSupportChanged() {
             const n = home.cloud.supportUnread;
             if (n > home.supportSeen && home.visible && home.view !== "support" && !home.isAdmin)
-                toast.show(qsTr("Нова відповідь від підтримки: вкладка «Підтримка»"));
+                toast.show(qsTr("Нова відповідь від підтримки — у вкладці «Підтримка»"));
             home.supportSeen = n;
         }
     }
@@ -713,6 +713,13 @@ Rectangle {
                                 onAskLogout: root.showConfirmDialog(qsTr("Вийти з акаунта"), qsTr("Вийти з цього акаунта на цьому комп'ютері?"), () => home.cloud.logout())
                             }
                         }
+                        LinkButton {   // 166: мова програми
+                            id: langBtn
+                            visible: !home.overGame
+                            text: "🌐 " + (Chiaki.i18n ? Chiaki.i18n.language.toUpperCase() : "UK")
+                            onClicked: langMenu.opened ? langMenu.close() : langMenu.open()
+                            AnyPlayLangMenu { id: langMenu; y: langBtn.height + 6; x: langBtn.width - width }
+                        }
                         LinkButton {   // повний екран і назад (F11, на Mac ще Ctrl+Cmd+F)
                             visible: !home.overGame && !!home.appWindow
                             text: home.isFullscreen ? qsTr("Вікно") : qsTr("Весь екран")
@@ -775,7 +782,7 @@ Rectangle {
                                     if (!u) return "";
                                     if (updateBar.busy) return qsTr("Оновлюємо…");
                                     if (u.phase === "error") return u.error;
-                                    if (u.mandatory) return qsTr("У тебе версія %1. Без оновлення грати не вийде, це займе хвилину.").arg(u.currentBuild);
+                                    if (u.mandatory) return qsTr("У тебе версія %1. Щоб грати, потрібне оновлення — це займе хвилину.").arg(u.currentBuild);
                                     if (home.cloud.state === "play") return qsTr("У тебе версія %1. Можна оновитись зараз або після гри: вхід і броні збережуться.").arg(u.currentBuild);
                                     return qsTr("У тебе версія %1. Оновлення займе хвилину: AnyPlay закриється і відкриється сам.").arg(u.currentBuild);
                                 }
@@ -872,19 +879,19 @@ Rectangle {
                                 ? qsTr("Відскануй QR-код телефоном і натисни «Start» у боті. Або надішли боту %1 цей код:").arg(home.cloud.pairBot || "@play_any_bot")
                                 : qsTr("Відкрився бот @play_any_bot. Натисни там «Start» і повертайся сюди.");
                             case "offline": return qsTr("Спробуємо знову за хвилину.");
-                            case "no_console": return qsTr("Приставка тимчасово недоступна: кнопка «🆘 Допомога» в боті.");
+                            case "no_console": return qsTr("Приставка тимчасово недоступна. Якщо потрібна допомога, натисни «🆘 Допомога» в боті.");
                             case "update": return home.updater && home.updater.available
                                 ? qsTr("Ця версія програми застаріла, і грати з неї вже не можна. Натисни «Оновити програму»: AnyPlay завантажить нову версію, ненадовго закриється і відкриється знову. Вхід і броні збережуться.")
-                                : qsTr("Ця версія програми застаріла, і грати з неї вже не можна. Завантаж нову в боті: кнопка «Програма». Встановлюється поверх старої, вхід і броні зберігаються.");
+                                : qsTr("Ця версія програми застаріла, грати в ній уже не можна. Завантаж нову в боті (кнопка «Програма»). Вона встановиться поверх старої, вхід і броні збережуться.");
                             // приставка тримає одне підключення: другий пристрій вибив би перший
                             case "other_device": return home.lentAway
-                                ? qsTr("Зараз грає %1. Час броні йде, як і йшов. Повернути гру собі можна будь-коли, у друга вона зупиниться за кілька секунд.").arg(homeLive.handoffTo || qsTr("друг"))
+                                ? qsTr("Зараз грає %1. Час броні йде далі. Повернути гру собі можна будь-коли — у друга вона зупиниться за кілька секунд.").arg(homeLive.handoffTo || qsTr("друг"))
                                 : home.canTakeover
                                 ? qsTr("Гра йде на іншому пристрої: %1. Грати тут? Там гра зупиниться за кілька секунд і продовжиться тут, з того самого місця. Час броні не зміниться.").arg(home.cloud.otherDevice || qsTr("інший пристрій"))
-                                : qsTr("Зараз ти граєш на «%1». Приставка тримає лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться кнопка «Грати».").arg(home.cloud.otherDevice);
+                                : qsTr("Зараз ти граєш на «%1». Приставка підтримує лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться кнопка «Грати».").arg(home.cloud.otherDevice);
                             default: return home.cloud.addingAccount
                         ? qsTr("Увійди ще в один акаунт. Попередній лишиться на цьому комп'ютері, між ними можна перемикатись.")
-                        : qsTr("Найпростіше через Telegram, без паролів. Приставка відкриється сама в час твоєї оплаченої броні.");
+                        : qsTr("Найпростіше — через Telegram, без паролів. Доступ до приставки відкриється сам, щойно почнеться твоя оплачена бронь.");
                             }
                         }
                     }
@@ -930,7 +937,7 @@ Rectangle {
                         text: {
                             switch (home.st) {
                             case "pairing": return qsTr("Скасувати");
-                            case "offline": return qsTr("Спробувати ще");
+                            case "offline": return qsTr("Спробувати ще раз");
                             case "no_console": return qsTr("Відкрити бота");
                             case "update": return home.updater && home.updater.available ? qsTr("Оновити програму") : qsTr("Завантажити нову версію");
                             case "other_device": return home.lentAway ? qsTr("Повернути собі") : home.canTakeover ? qsTr("▶ Грати тут") : qsTr("Перевірити ще раз");
@@ -1077,7 +1084,7 @@ Rectangle {
                             Layout.fillWidth: true
                             role: "big"; size: home.bigSize
                             text: home.guestOpen ? qsTr("Приставка вільна")
-                                : home.cloud.nextStart ? qsTr("Вже скоро!")
+                                : home.cloud.nextStart ? qsTr("Уже скоро!")
                                 : home.cloud.guestOther ? qsTr("Зараз грає %1").arg(home.cloud.guestOther)
                                 : home.cloud.guest === true ? qsTr("Приставка зайнята") : qsTr("Немає оплачених броней")
                         }
@@ -1088,21 +1095,21 @@ Rectangle {
                             text: {
                                 const c = home.cloud;
                                 if (home.st === "play" && c.paymentChecking)   // гра в кредит: час броні вийшов, оплату продовження ще перевіряють
-                                    return qsTr("Оплату продовження ще перевіряємо, тому гра не зупинилась. Поки що грати можна до <b>%1</b>; щойно оплату підтвердять, час додасться сам.").arg(c.formatTime(c.endTs));
+                                    return qsTr("Оплату продовження ще перевіряємо, тому гра не зупинилась. Поки що грати можна до <b>%1</b>, а щойно оплату підтвердять, час додасться сам.").arg(c.formatTime(c.endTs));
                                 if (home.guestPlay)   // гість нічого не оплачує і не продовжує: грає до початку найближчої чужої гри
                                     return (home.guestOpen ? qsTr("Гостьовий доступ: граєш, поки приставка вільна. Якщо хтось забронює час, попередимо за 10 хвилин.")
-                                                           : qsTr("Гостьовий доступ: граєш, поки приставка вільна. До <b>%1</b>, потім почнеться оплачена гра іншого гравця.").arg(c.formatTime(c.endTs)))
+                                                           : qsTr("Гостьовий доступ: граєш, поки приставка вільна, — до <b>%1</b>. Потім почнеться оплачена гра іншого гравця.").arg(c.formatTime(c.endTs)))
                                         + (c.playPsn ? " " + (c.playOwn ? qsTr("Акаунт PSN: %1 (твій).") : qsTr("Акаунт PSN: %1 (спільний).")).arg(c.playPsn) : "");
                                 if (home.st === "play")
-                                    return qsTr("Лишилось до кінця. Гра до <b>%1</b>, потім завершиться сама.").arg(c.formatTime(c.endTs))
+                                    return qsTr("Лишилось до кінця гри. Вона триває до <b>%1</b> і завершиться сама.").arg(c.formatTime(c.endTs))
                                         + (c.playPsn ? " " + (c.playOwn ? qsTr("Акаунт PSN: %1 (твій).") : qsTr("Акаунт PSN: %1 (спільний).")).arg(c.playPsn) : "");
                                 if (c.nextStart)
-                                    return qsTr("До початку гри <b>%1–%2</b>. Доступ відкриється сам рівно в цей час, програму можна не закривати.").arg(c.formatTime(c.nextStart)).arg(c.formatTime(c.nextEnd));
+                                    return qsTr("Твоя бронь: <b>%1–%2</b>. Доступ відкриється сам рівно в цей час — програму можна не закривати.").arg(c.formatTime(c.nextStart)).arg(c.formatTime(c.nextEnd));
                                 if (c.guestOther)   // 155: приставку тримає інший гість — можна забрати
                                     return qsTr("%1 теж має гостьовий доступ і зараз грає. Можеш забрати приставку собі: у нього гра зупиниться, і він отримає пояснення.").arg(c.guestOther);
                                 if (c.guest === true)   // гість, а на приставці зараз чужа оплачена гра
-                                    return qsTr("У тебе гостьовий доступ, але зараз на приставці оплачена гра іншого гравця. Кнопка «Грати» з'явиться тут, щойно приставка звільниться. Свій час можна забронювати просто зараз.");
-                                return qsTr("Обери час і оплати прямо тут. Приставка відкриється сама в час твоєї гри.");
+                                    return qsTr("У тебе гостьовий доступ, але зараз на приставці оплачена гра іншого гравця. Кнопка «Грати» з'явиться тут, щойно приставка звільниться. Свій час можна забронювати вже зараз.");
+                                return qsTr("Обери час і оплати просто тут. Приставка відкриється сама, щойно настане час твоєї гри.");
                             }
                         }
                         Flow {
@@ -1170,13 +1177,13 @@ Rectangle {
                         ApText {
                             visible: home.mine.length > 4
                             role: "small"; topPadding: 6
-                            text: qsTr("Усі броні: вкладка «Бронювання».")
+                            text: qsTr("Усі броні — на вкладці «Бронювання».")
                         }
                         ApRow {
                             visible: home.walletOn
                             Layout.topMargin: 10
                             title: qsTr("Баланс")
-                            subtitle: qsTr("плати за гру одним натиском, без переказу щоразу")
+                            subtitle: qsTr("плати за гру одним натиском, без щоразових переказів")
                             clickable: true
                             onClicked: home.view = "wallet"
                             ApChip { text: wallet.primaryText }
@@ -1184,8 +1191,8 @@ Rectangle {
                         ApText { role: "cap"; text: qsTr("Налаштування гри"); Layout.topMargin: 22; Layout.bottomMargin: 6 }
                         ApRow {
                             title: qsTr("Клавіші")
-                            subtitle: Chiaki.controllers.length ? qsTr("геймпад підключено; розкладка під гру змінюється навіть під час гри")
-                                                                : qsTr("розкладка під гру, змінюється навіть під час гри")
+                            subtitle: Chiaki.controllers.length ? qsTr("геймпад підключено; розкладку під гру можна змінити навіть під час гри")
+                                                                : qsTr("розкладка під гру, можна змінити навіть під час гри")
                             clickable: true
                             onClicked: home.view = "keys"
                             ApChip { text: home.layout.name || ""; icon: home.gameLogo(home.layout.id) }
@@ -1306,7 +1313,7 @@ Rectangle {
                                         text: home.overGame ? qsTr("▶ Повернутись у гру")
                                             : (home.multiUnit ? unitCard.hostIdx >= 0 : home.consoleIndex() >= 0)
                                                 ? (home.multiUnit ? qsTr("Підключитись до %1").arg(unitCard.modelData.name || "PS5") : qsTr("Підключитись до приставки"))
-                                            : home.multiUnit && home.consoleIndex() >= 0 ? qsTr("Підключитись (PS5 не прив'язана тут)")
+                                            : home.multiUnit && home.consoleIndex() >= 0 ? qsTr("Підключитись (PS5 тут не прив'язана)")
                                             : qsTr("Шукаю PS5…")
                                         onClicked: home.adminConnect(unitCard.modelData)
                                     }
@@ -1330,7 +1337,7 @@ Rectangle {
                                     visible: home.multiUnit && !home.overGame && unitCard.hostIdx < 0
                                     Layout.fillWidth: true
                                     role: "small"
-                                    text: qsTr("Щоб підключатись саме до цієї PS5, прив'яжи її в цій програмі: Спільний PSN, крок 2.")
+                                    text: qsTr("Щоб підключатися саме до цієї PS5, прив'яжи її в цій програмі: «Спільний акаунт PSN», крок 2.")
                                 }
                             }
                         }
@@ -1374,7 +1381,7 @@ Rectangle {
                             ApButton {
                                 small: true; ghost: true
                                 danger: !home.adm.closed
-                                text: home.adm.closed ? qsTr("Відкрити") : qsTr("Закрити усім")
+                                text: home.adm.closed ? qsTr("Відкрити") : qsTr("Закрити для всіх")
                                 onClicked: home.toggleClosed()
                             }
                         }
@@ -1404,7 +1411,7 @@ Rectangle {
                         ApRow {   // 115: меню паузи клієнта без гри — подивитись і поклацати, нічого не змінюючи
                             visible: !home.overGame
                             title: qsTr("Меню гри: перегляд")
-                            subtitle: qsTr("як клієнт бачить меню паузи, без гри; нічого не змінює")
+                            subtitle: qsTr("як клієнт бачить меню паузи (без гри, нічого не змінює)")
                             clickable: true
                             onClicked: home.menuDemo = true
                             ApChip { text: qsTr("відкрити") }
@@ -1558,13 +1565,13 @@ Rectangle {
                             visible: psnPage.step === 2
                             Layout.fillWidth: true; Layout.maximumWidth: 560
                             role: "lead"
-                            text: qsTr("На спільному акаунті AnyPlay грають усі клієнти, тому прогрес там спільний і може змінитись. На своєму акаунті твої збереження, персонаж GTA Online, гроші, авто й трофеї тільки твої, і наступного разу продовжуєш з того самого місця.")
+                            text: qsTr("На спільному акаунті AnyPlay грають усі клієнти, тому прогрес там спільний і може змінитись. На своєму акаунті збереження, персонаж GTA Online, гроші, авто й трофеї тільки твої, а наступного разу ти продовжиш з того самого місця.")
                         }
                         ApText {
                             visible: psnPage.step === 2
                             Layout.fillWidth: true; Layout.maximumWidth: 560
                             role: "lead"
-                            text: qsTr("Пароль вводиш лише на сайті Sony. Ні ми, ні програма його не бачимо. Акаунт PSN безкоштовний, а гра вже є на нашій приставці: купувати нічого не треба.")
+                            text: qsTr("Пароль вводиш лише на сайті Sony: ні програма, ні ми його не бачимо. Акаунт PSN безкоштовний, а гра вже є на нашій приставці — купувати нічого не треба.")
                         }
                         Flow {
                             visible: psnPage.step === 2
@@ -1578,7 +1585,7 @@ Rectangle {
                             visible: psnPage.step === 2
                             Layout.fillWidth: true
                             role: "small"
-                            text: qsTr("Вхід і реєстрація відкриваються на сайті Sony у твоєму браузері, програма покаже, що робити далі.")
+                            text: qsTr("Вхід і реєстрація відкриються на сайті Sony у твоєму браузері, а програма підкаже, що робити далі.")
                         }
                         // крок 2: вхід на приставці — посилання, код цифрами або QR
                         ApText {
@@ -1586,8 +1593,8 @@ Rectangle {
                             Layout.fillWidth: true; Layout.maximumWidth: 560
                             role: "lead"
                             text: psnPage.hasEntry
-                                ? qsTr("Приставка чекає, поки ти підтвердиш вхід у свій акаунт PSN. Пароль вводиш лише на сайті Sony. Застосунок PlayStation для цього не потрібен. Код діє кілька хвилин.")
-                                : qsTr("Адміністратор готує приставку. Посилання і QR-код для входу з'являться тут за кілька хвилин (і прийдуть у Telegram). Можна займатись іншим: щойно вони будуть, цей розділ відкриється сам.")
+                                ? qsTr("Приставка чекає, поки ти підтвердиш вхід у свій акаунт PSN. Пароль вводиш лише на сайті Sony, застосунок PlayStation не потрібен. Код діє кілька хвилин.")
+                                : qsTr("Адміністратор готує приставку. Посилання і QR-код для входу з'являться тут за кілька хвилин (також прийдуть у Telegram). Можеш поки зайнятися іншим: щойно вони з'являться, цей розділ відкриється сам.")
                         }
                         ApButton {
                             visible: psnPage.step === 3 && home.cloud.myPsnLink !== ""
@@ -1649,15 +1656,15 @@ Rectangle {
                             role: "hint"
                             text: home.cloud.myPsnLink !== ""
                                 ? qsTr("Або з телефона: відкрий звичайну камеру, наведи її на цей QR-код і натисни на посилання, яке з'явиться.")
-                                : qsTr("Відкрий звичайну камеру телефона, наведи її на цей QR-код і натисни на посилання, яке з'явиться. Увійди у свій акаунт PSN і підтверди вхід на приставці.")
+                                : qsTr("Відкрий звичайну камеру телефона, наведи її на цей QR-код і натисни посилання, що з'явиться. Увійди у свій акаунт PSN і підтверди вхід на приставці.")
                         }
                         ApButton {
                             visible: psnPage.step === 3 && psnPage.hasEntry
                             Layout.topMargin: 6
                             ghost: home.cloud.myPsnLink !== ""
                             text: home.cloud.myPsnQr && home.cloud.myPsnLink === "" && home.cloud.myPsnCode === ""
-                                ? qsTr("✓ QR-код відскановано, вхід підтвердив")
-                                : qsTr("✓ Вхід на приставці підтвердив")
+                                ? qsTr("✓ QR-код відскановано, вхід підтверджено")
+                                : qsTr("✓ Я підтвердив вхід на приставці")
                             onClicked: home.cloud.myPsnDone()
                         }
                         // крок 3: адмін завершує / готово
@@ -1665,7 +1672,7 @@ Rectangle {
                             visible: psnPage.step === 4
                             Layout.fillWidth: true; Layout.maximumWidth: 560
                             role: "lead"
-                            text: qsTr("Адміністратор завершує підключення, зазвичай 1–2 хвилини. Можна закрити програму чи займатись іншим.")
+                            text: qsTr("Адміністратор завершує підключення — зазвичай це 1–2 хвилини. Можеш закрити програму або зайнятися іншим.")
                         }
                         ApText {
                             visible: psnPage.step === 5
@@ -1709,7 +1716,7 @@ Rectangle {
                                 { n: 2, t: psnPage.step > 2 && home.cloud.myPsn && home.cloud.myPsn.indexOf("PSN-") !== 0
                                            ? qsTr("1. Вхід у PSN виконано: %1").arg(home.cloud.myPsn) : qsTr("1. Увійди в PSN на сайті Sony"),
                                   s: qsTr("пароль лише на сайті Sony") },
-                                { n: 3, t: qsTr("2. Підтверди вхід у свій акаунт на приставці"), s: qsTr("посилання, код або QR з'являться тут") },
+                                { n: 3, t: qsTr("2. Підтверди вхід у свій акаунт на приставці"), s: qsTr("посилання, код або QR-код з'являться тут") },
                                 { n: 4, t: psnPage.step === 5 ? qsTr("3. Готово! Ти граєш на своєму акаунті") : qsTr("3. Адміністратор завершує підключення"), s: qsTr("1–2 хвилини") }
                             ]
                             ApRow {
@@ -1742,8 +1749,8 @@ Rectangle {
                             role: "hint"
                             maximumLineCount: 2
                             elide: Text.ElideRight
-                            text: Chiaki.controllers.length ? qsTr("Підключено геймпад, тому тут його кнопки. Клавіатура й миша теж працюють. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
-                                                            : qsTr("Праворуч у плитці клавіша на клавіатурі. Працює в будь-якій грі й у меню PS5. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
+                            text: Chiaki.controllers.length ? qsTr("Підключено геймпад, тому тут показано його кнопки. Клавіатура й миша теж працюють. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
+                                                            : qsTr("Праворуч на плитці — клавіша на клавіатурі. Працює в будь-якій грі й у меню PS5. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
                         }
                     }
                     AnyPlayGuide {
@@ -1844,7 +1851,7 @@ Rectangle {
                             visible: !!sharedPage.list && sharedPage.hasAny
                             Layout.fillWidth: true
                             role: "lead"
-                            text: qsTr("Нові ігри клієнтів ідуть через активний акаунт своєї приставки. Якщо він перестане працювати, зроби активним інший: хто вже грає, дограє на попередньому.")
+                            text: qsTr("Нові ігри клієнтів запускаються через активний акаунт відповідної приставки. Якщо він перестане працювати, зроби активним інший — ті, хто вже грає, дограють на попередньому.")
                         }
                         // К16: акаунти по приставках
                         Repeater {
@@ -1906,9 +1913,9 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 6
                             role: "hint"
-                            text: sharedPage.list ? qsTr("Три кроки по черзі (комп'ютер і PS5 в одній мережі). Новий акаунт додасться до списку; нова PS5 стане окремою приставкою, і клієнти зможуть бронювати її теж.")
-                                : sharedPage.con ? qsTr("Три кроки по черзі (комп'ютер і PS5 в одній мережі). Новий акаунт сам замінить старий.")
-                                                 : qsTr("Три кроки по черзі (комп'ютер і PS5 в одній мережі).")
+                            text: sharedPage.list ? qsTr("Пройди три кроки по черзі (комп'ютер і PS5 мають бути в одній мережі). Новий акаунт додасться до списку, а нова PS5 стане окремою приставкою, яку клієнти теж зможуть бронювати.")
+                                : sharedPage.con ? qsTr("Три кроки по черзі (комп'ютер і PS5 мають бути в одній мережі). Новий акаунт автоматично замінить старий.")
+                                                 : qsTr("Три кроки по черзі (комп'ютер і PS5 мають бути в одній мережі).")
                         }
                         ApRow {
                             title: qsTr("1. Увійти в PSN потрібним акаунтом")
@@ -1922,8 +1929,8 @@ Rectangle {
                         }
                         ApRow {
                             title: qsTr("2. Прив'язати PS5 під цим акаунтом")
-                            subtitle: (sharedPage.registState === 1 ? qsTr("✓ Приставку %1 прив'язано під цим акаунтом. ").arg(sharedPage.localPs5)
-                                       : sharedPage.registState === 2 ? qsTr("Приставку %1 прив'язано під іншим профілем PS5 (або давно, і програма не знає, під яким). Прив'яжи її заново, інакше клієнтів пускатиме в той старий профіль. ").arg(sharedPage.localPs5)
+                            subtitle: (sharedPage.registState === 1 ? qsTr("✓ Приставку %1 прив'язано до цього акаунта. ").arg(sharedPage.localPs5)
+                                       : sharedPage.registState === 2 ? qsTr("Приставку %1 прив'язано під іншим профілем PS5 (або давно, і програма не знає під яким). Прив'яжи її заново, інакше клієнти потраплятимуть у старий профіль. ").arg(sharedPage.localPs5)
                                        : "")
                                 + qsTr("Код: на PS5 перемкнись на профіль цього акаунта → Налаштування → Система → Дистанційне відтворення → Прив'язати пристрій.")
                             ApButton {
@@ -1965,7 +1972,7 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.topMargin: 8
                             role: "small"
-                            text: qsTr("Кроки 1 і 2 відкривають свої екрани, тому доступні після виходу з гри.")
+                            text: qsTr("Кроки 1 і 2 мають окремі екрани, тому доступні лише після виходу з гри.")
                         }
                     }
                 }
@@ -2001,7 +2008,7 @@ Rectangle {
                         ApText {
                             Layout.fillWidth: true
                             role: "small"
-                            text: qsTr("У тій самій мережі, що й PS5, має бути лише цей комп'ютер. Клієнтові це не потрібно. Код потрібен один раз для кожного акаунта.")
+                            text: qsTr("Бути в одній мережі з PS5 потрібно лише цьому комп'ютеру, клієнтові — ні. Код потрібен один раз для кожного акаунта.")
                         }
                     }
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
@@ -2036,7 +2043,7 @@ Rectangle {
                                     subtitle: {
                                         const m = cRow.modelData;
                                         const acc = m.accountId ? qsTr("увійшов у PSN у програмі ✓") : qsTr("ще не увійшов у PSN у програмі");
-                                        const s = { requested: qsTr("Чекає QR-код"), qr_sent: qsTr("Код надіслано, чекаємо входу"),
+                                        const s = { requested: qsTr("Чекає на QR-код"), qr_sent: qsTr("Код надіслано, чекаємо входу"),
                                                     signed_in: qsTr("Увійшов на PS5, лишилось прив'язати") }[m.status] || m.status;
                                         return s + ". " + acc[0].toUpperCase() + acc.slice(1) + ".";
                                     }
@@ -2223,7 +2230,7 @@ Rectangle {
                 ApText {
                     Layout.fillWidth: true
                     role: "lead"
-                    text: qsTr("Гра почнеться просто зараз, без оплати. Клієнт отримає повідомлення в боті.")
+                    text: qsTr("Гра почнеться одразу, без оплати. Клієнт отримає повідомлення в боті.")
                 }
                 Row {
                     Layout.alignment: Qt.AlignHCenter
@@ -2261,7 +2268,7 @@ Rectangle {
                     font.weight: Font.Medium
                     color: giftPopup.valid ? ap.gold : ap.bad
                     text: !giftPopup.valid ? qsTr("Щонайменше 10 хвилин")
-                        : (giftHours.value * 60 + giftMins.value > 2880 ? qsTr("Найбільше 48 год, приблизно до %1") : qsTr("%2, приблизно до %1"))
+                        : (giftHours.value * 60 + giftMins.value > 2880 ? qsTr("Максимум 48 год, приблизно до %1") : qsTr("%2, приблизно до %1"))
                             .arg(home.cloud.formatTime(home.nowTs() + giftPopup.minutes * 60)).arg(giftPopup.durText(giftPopup.minutes))
                 }
                 ApText {
@@ -2333,8 +2340,8 @@ Rectangle {
             property bool padSeen: false
             onPadCountChanged: {
                 if (padSeen || padCount > 0)
-                    toast.show(padCount > 0 ? qsTr("Геймпад підключено: грай ним, як на приставці. Клавіатура й мишка теж працюють, програма перемикається сама.")
-                                            : qsTr("Геймпад від'єднано: керування клавіатурою і мишкою."));
+                    toast.show(padCount > 0 ? qsTr("Геймпад підключено: грай ним, як на приставці. Клавіатура й миша теж працюють — програма перемикається сама.")
+                                            : qsTr("Геймпад від'єднано. Керуй клавіатурою й мишею."));
                 padSeen = true;
             }
         }
@@ -2418,7 +2425,7 @@ Rectangle {
             ApText {
                 Layout.fillWidth: true
                 role: "small"; color: ap.mute
-                text: qsTr("Так меню паузи бачить %1 на екрані %2×%3: картинка гри 16:9, чорні смуги як у грі. Клацай і ходи стрілками: нічого не надсилається і не зберігається.")
+                text: qsTr("Так меню паузи бачить %1 на екрані %2×%3: картинка гри 16:9, чорні смуги — як у грі. Клацай і переміщуйся стрілками: нічого не надсилається й не зберігається.")
                     .arg(md.asAdmin ? qsTr("адмін") : qsTr("клієнт")).arg(md.sw).arg(md.sh)
             }
             Item {
@@ -2453,8 +2460,8 @@ Rectangle {
                     Connections {
                         target: menuL.item
                         ignoreUnknownSignals: true
-                        function onResume() { md.say(qsTr("У грі тут меню закрилось би і гра продовжилась (те саме робить Esc на пунктах ліворуч).")); }
-                        function onExit() { md.say(qsTr("У грі тут трансляція закрилась би, час броні йде далі.")); }
+                        function onResume() { md.say(qsTr("Під час гри ця кнопка закриває меню й повертає в гру (так само, як Esc на пунктах ліворуч).")); }
+                        function onExit() { md.say(qsTr("У грі тут трансляція закрилася б, а час броні йшов би далі.")); }
                         function onDemoEvent(text) { md.say(text); }
                     }
                 }
@@ -2475,7 +2482,7 @@ Rectangle {
                     role: "small"
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
-                    text: md.note !== "" ? md.note : qsTr("Розмір і роль перемикаються вгорі. Закрити: кнопка «Закрити».")
+                    text: md.note !== "" ? md.note : qsTr("Розмір і роль перемикаються вгорі, закрити — кнопкою «Закрити».")
                     color: md.note !== "" ? ap.ink : ap.faint
                 }
             }

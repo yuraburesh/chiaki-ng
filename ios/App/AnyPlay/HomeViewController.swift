@@ -95,7 +95,7 @@ final class HomeViewController: UIViewController, WebHost
 		if r.status == 401
 		{
 			logout()
-			toast("Доступ цього пристрою скасовано. Увійди через Telegram знову.")
+			toast(tr("Доступ для цього пристрою скасовано. Увійди через Telegram ще раз."))
 			return
 		}
 		guard r.ok else
@@ -122,6 +122,7 @@ final class HomeViewController: UIViewController, WebHost
 		case "login": if state == "login" { login(openTg: true) }
 		case "loginCode": if state == "login" { login(openTg: false) }
 		case "openTg": if state == "pairing", let u = URL(string: pairLink) { UIApplication.shared.open(u) }
+		case "lang": I18n.setChoice(arg); render()   // 166: мову вибрали на сторінці
 		case "cancelLogin": pairTask?.cancel(); state = loggedIn ? "wait" : "login"; render()
 		// 164: вхід без Telegram (сторінка вже отримала токен від сервера), профіль і кілька акаунтів
 		case "auth":
@@ -130,7 +131,7 @@ final class HomeViewController: UIViewController, WebHost
 			{
 				adoptToken(t)
 				if let p = o["profile"] as? [String: Any], !p.isEmpty { Cloud.rememberAccount(token: t, profile: p); render() }
-				toast("Вхід виконано ✓")
+				toast(tr("Вхід виконано ✓"))
 			}
 		case "profile":
 			if loggedIn, let p = (try? JSONSerialization.jsonObject(with: Data(arg.utf8))) as? [String: Any]
@@ -142,7 +143,7 @@ final class HomeViewController: UIViewController, WebHost
 			if let a = Cloud.accounts.first(where: { $0["id"] == arg }), let t = a["token"], !t.isEmpty
 			{
 				adoptToken(t)
-				toast("Акаунт: \(a["name"] ?? "")")
+				toast(tr("Акаунт: {0}", a["name"] ?? ""))
 			}
 		case "addAccount":
 			if loggedIn && !busy
@@ -169,9 +170,9 @@ final class HomeViewController: UIViewController, WebHost
 		case "psSettings": GamepadInput.openHomeButtonSettings()
 		case "layout": present(PadSettingsViewController(), animated: true)   // 137: «Джойстик»
 		case "logout":
-			let a = UIAlertController(title: nil, message: "Вийти з цього акаунта на цьому пристрої?", preferredStyle: .alert)
-			a.addAction(UIAlertAction(title: "Скасувати", style: .cancel))
-			a.addAction(UIAlertAction(title: "Вийти", style: .destructive) { [weak self] _ in self?.logout() })
+			let a = UIAlertController(title: nil, message: tr("Вийти з цього акаунта на цьому пристрої?"), preferredStyle: .alert)
+			a.addAction(UIAlertAction(title: tr("Скасувати"), style: .cancel))
+			a.addAction(UIAlertAction(title: tr("Вийти"), style: .destructive) { [weak self] _ in self?.logout() })
 			present(a, animated: true)
 		case "handoffChanged": Task { await refresh() }
 		default: break
@@ -217,7 +218,7 @@ final class HomeViewController: UIViewController, WebHost
 			guard start.ok, !code.isEmpty, !link.isEmpty else
 			{
 				state = "login"; render()
-				toast("Сервер AnyPlay недоступний. Перевір інтернет і спробуй ще раз.")
+				toast(tr("Сервер AnyPlay недоступний. Перевір інтернет і спробуй ще раз."))
 				return
 			}
 			pairShort = start.str("short"); pairBot = start.str("bot"); pairLink = link
@@ -232,18 +233,18 @@ final class HomeViewController: UIViewController, WebHost
 				if !token.isEmpty
 				{
 					adoptToken(token)
-					toast("Вхід виконано ✓")
+					toast(tr("Вхід виконано ✓"))
 					return
 				}
 				if r.status == 404
 				{
 					state = "login"; render()
-					toast("Посилання для входу застаріло. Спробуй ще раз.")
+					toast(tr("Посилання для входу застаріло. Спробуй ще раз."))
 					return
 				}
 			}
 			state = "login"; render()
-			toast("Час на вхід вийшов. Натисни «Увійти через Telegram» ще раз.")
+			toast(tr("Час на вхід вийшов. Натисни «Увійти через Telegram» ще раз."))
 		}
 	}
 
@@ -262,19 +263,19 @@ final class HomeViewController: UIViewController, WebHost
 		Task { @MainActor in
 			let r = takeover ? await Cloud.request("POST", "/api/app/session", body: ["takeover": true]) : await Cloud.session()
 			var result: PlayTarget
-			if !r.ok { result = .error("Немає зв'язку з сервером AnyPlay. Спробуй ще раз за хвилину.", "AP-HTTP \(r.status)") }
+			if !r.ok { result = .error(tr("Немає зв'язку з сервером AnyPlay. Спробуй ще раз за хвилину."), "AP-HTTP \(r.status)") }
 			else if r.str("state") == "other_device"
 			{
 				session = r.json
 				if r.json["canTakeover"] as? Bool == true
 				{
 					busy = false; state = "other_device"; render()
-					confirm("Гра вже йде на «\(r.str("otherDevice"))». Продовжити гру тут? Там гра зупиниться, твій час не змінюється.", yes: "Грати тут") { self.play(takeover: true) }
+					confirm(tr("Гра вже йде на «{0}». Продовжити гру тут? Там гра зупиниться, а твій час не зміниться.", r.str("otherDevice")), yes: tr("Грати тут")) { self.play(takeover: true) }
 					return
 				}
-				result = .error("Зараз ти граєш на «\(r.str("otherDevice"))». Закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться «Грати».", "")
+				result = .error(tr("Зараз ти граєш на «{0}». Закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться «Грати».", r.str("otherDevice")), "")
 			}
-			else if r.str("state") != "play" { result = .error("Зараз грати не можна: час броні ще не настав або вже минув.", "") }
+			else if r.str("state") != "play" { result = .error(tr("Зараз грати не можна: час броні ще не настав або вже минув."), "") }
 			else
 			{
 				let json = r.json
@@ -289,7 +290,7 @@ final class HomeViewController: UIViewController, WebHost
 				g.onFinish = { [weak self] in Task { await self?.refresh() }; self?.setNeedsUpdateOfPrefersPointerLocked() }
 				present(g, animated: true) { [weak self] in self?.setNeedsUpdateOfPrefersPointerLocked() }
 			case .error(let text, let code):
-				page.alert(code.isEmpty ? text : text + "\n\nКод для підтримки: " + code)
+				page.alert(code.isEmpty ? text : text + tr("\n\nКод для підтримки: ") + code)
 			}
 		}
 	}
@@ -297,7 +298,7 @@ final class HomeViewController: UIViewController, WebHost
 	private func confirm(_ text: String, yes: String, _ act: @escaping () -> Void)
 	{
 		let a = UIAlertController(title: nil, message: text, preferredStyle: .alert)
-		a.addAction(UIAlertAction(title: "Скасувати", style: .cancel))
+		a.addAction(UIAlertAction(title: tr("Скасувати"), style: .cancel))
 		a.addAction(UIAlertAction(title: yes, style: .default) { _ in act() })
 		present(a, animated: true)
 	}

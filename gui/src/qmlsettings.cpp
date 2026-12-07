@@ -2145,7 +2145,7 @@ void QmlSettings::importSettings()
 
 QString QmlSettings::chooseSteamBasePath()
 {
-    QString fileName = QFileDialog::getExistingDirectory(QApplication::focusWidget(), tr("Виберіть папку Steam"),
+    QString fileName = QFileDialog::getExistingDirectory(QApplication::focusWidget(), tr("Обери папку Steam"),
                                                     QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),
                                                     QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks | QFileDialog::DontUseNativeDialog);
     printf("Chosen filename: %s", fileName.toUtf8().constData());

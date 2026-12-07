@@ -1,3 +1,4 @@
+#include "anyplayi18n.h"
 #include "qmlmainwindow.h"
 #include "qmlbackend.h"
 #include "qmlsvgprovider.h"
@@ -5606,6 +5607,8 @@ renderer_backend_ready:
     if (!qml_engine->incubationController())
         qml_engine->setIncubationController(quick_window->incubationController());
     connect(qml_engine, &QQmlEngine::quit, this, &QWindow::close);
+    // 166: нова мова — усі qsTr у відкритих екранах перекладаються одразу, без перезапуску
+    connect(AnyPlayI18n::instance(), &AnyPlayI18n::languageChanged, qml_engine, &QQmlEngine::retranslate);
 
     backend = new QmlBackend(settings, this);
     stats_overlay_widget = new StatsOverlayWidget(this, backend);

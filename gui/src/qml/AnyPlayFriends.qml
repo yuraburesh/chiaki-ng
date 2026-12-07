@@ -39,7 +39,7 @@ Item {
     function codeOf(u) { const m = String(u).match(/watch\.html\?(?:.*&)?r=([A-Za-z0-9]{4,12})/); return m ? m[1] : ""; }
     function openWeb(url, title, mic) {
         if (!url) return;
-        if (!canWeb) { fr.toast(overGame ? qsTr("Це відкривається поза грою або в боті") : qsTr("Відкрий це в боті: у цій збірці немає вбудованого браузера")); return; }
+        if (!canWeb) { fr.toast(overGame ? qsTr("Це можна відкрити поза грою або в боті") : qsTr("У цій версії немає вбудованого браузера — відкрий це в боті")); return; }
         webTitle = title; webMic = !!mic; webUrl = url;
     }
     function watch(f) {
@@ -179,7 +179,7 @@ Item {
                             visible: fr.api.friends.length === 0
                             Layout.fillWidth: true
                             role: "lead"
-                            text: qsTr("Поки нікого. Надішли другу запрошення праворуч: він відкриє його в Telegram, і ви одразу друзі.")
+                            text: qsTr("Поки нікого. Надішли другові запрошення праворуч: він відкриє його в Telegram, і ви одразу станете друзями.")
                         }
                         Repeater {
                             model: fr.api.friends
@@ -193,7 +193,7 @@ Item {
                         ApText {
                             Layout.fillWidth: true
                             role: "body"
-                            text: qsTr("Список друзів, запрошення й подарунки відкриваються зі сторінки AnyPlay, тієї самої, що в боті.")
+                            text: qsTr("Список друзів, запрошення й подарунки відкриваються на сторінці AnyPlay — тій самій, що в боті.")
                         }
                         Flow {
                             Layout.fillWidth: true
@@ -218,7 +218,7 @@ Item {
                         ApText {
                             Layout.fillWidth: true
                             role: "small"; color: ap.mute
-                            text: qsTr("Друг відкриває посилання в Telegram, і ви одразу друзі. Або хай введе код у боті %1.").arg(fr.api.friendInvite && fr.api.friendInvite.bot ? fr.api.friendInvite.bot : "@play_any_bot")
+                            text: qsTr("Друг відкриє посилання в Telegram — і ви одразу друзі. Або хай введе код у боті %1.").arg(fr.api.friendInvite && fr.api.friendInvite.bot ? fr.api.friendInvite.bot : "@play_any_bot")
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -258,15 +258,15 @@ Item {
                         visible: fr.api.featGifts
                         title: qsTr("Подарунки")
                         spacing: 4
-                        GiftRow { title: qsTr("Поповнити баланс друга"); subtitle: qsTr("оплатою, як звичайне поповнення") }
+                        GiftRow { title: qsTr("Поповнити баланс друга"); subtitle: qsTr("оплата як за звичайне поповнення") }
                         GiftRow { title: qsTr("Переказати зі свого балансу"); subtitle: qsTr("одразу, друг побачить у своїй історії") }
-                        GiftRow { title: qsTr("Забронювати години для друга"); subtitle: qsTr("бронь на друга, оплачуєш ти"); hairline: false }
+                        GiftRow { title: qsTr("Забронювати години для друга"); subtitle: qsTr("друг грає, оплачуєш ти"); hairline: false }
                         ApText {
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                             role: "small"
                             text: fr.canWeb ? qsTr("Друг отримає сповіщення в боті.")
-                                            : fr.overGame ? qsTr("Подарунки відкриваються поза грою або в боті. Друг отримає сповіщення в боті.")
+                                            : fr.overGame ? qsTr("Подарунки доступні поза грою або в боті. Друг отримає сповіщення в боті.")
                                             : qsTr("Подарунки — у боті. Друг отримає сповіщення там само.")
                         }
                     }
@@ -277,7 +277,7 @@ Item {
                         ApText {
                             Layout.fillWidth: true
                             role: "small"; color: ap.mute
-                            text: qsTr("Почати трансляцію, голосовий чат і «Допомога друга» — у меню під час гри: клавіша ` (під Esc), пункт «Друзі й трансляція». Друзі дивляться з телефона, комп'ютера чи просто в Telegram.")
+                            text: qsTr("Трансляція, голосовий чат і «Допомога друга» — у меню під час гри: клавіша ` (під Esc), пункт «Друзі й трансляція». Друзі можуть дивитися з телефона, комп'ютера чи просто в Telegram.")
                         }
                     }
                 }
@@ -340,7 +340,7 @@ Item {
             }
             Text {
                 width: parent.width
-                text: { fr.tick; return row.asking ? qsTr("натисни «Так, прибрати», щоб прибрати з друзів")
+                text: { fr.tick; return row.asking ? qsTr("натисни «Так, прибрати», щоб видалити з друзів")
                     : row.f.playing ? (row.f.until ? qsTr("грає зараз, до %1").arg(fr.untilText(row.f.until)) : qsTr("грає зараз"))
                     : (row.f.username ? row.f.username + ", " : "") + qsTr("не грає"); }
                 elide: Text.ElideRight
@@ -396,7 +396,7 @@ Item {
         visible: fr.api.handoff !== ""
         edgeColor: ap.gold
         eyebrow: fr.api.handoff === "preparing" ? qsTr("Готуємо гру для друга") : qsTr("Гру передано другу")
-        text: qsTr("Зараз грає %1. Час броні йде, як і йшов; повернути гру собі можна будь-коли.").arg(fr.api.handoffTo)
+        text: qsTr("Зараз грає %1. Час броні йде далі; повернути гру собі можна будь-коли.").arg(fr.api.handoffTo)
         ApButton {
             text: fr.api.handoff === "preparing" ? qsTr("Скасувати") : qsTr("Повернути собі")
             onClicked: {

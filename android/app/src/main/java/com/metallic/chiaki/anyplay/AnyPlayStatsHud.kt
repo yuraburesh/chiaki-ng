@@ -91,19 +91,19 @@ class AnyPlayStatsHud(context: Context): View(context)
 		val p = ArrayList<Part>()
 		if(mode == FULL)
 		{
-			p += Part("Кадри", "${fps(s)}/${s.target}", fpsColor(s))
-			p += Part("Швидкість", "${num(s.mbps, 1)} Мбіт/с", AnyPlayStyle.INK)
-			p += Part("Пінг", if(s.pingMs > 0) "${s.pingMs} мс" else "…", if(s.pingMs > 0) pingColor(s.pingMs) else AnyPlayStyle.MUTE)
-			p += Part("Втрати", "${num(s.lossPct, 1)}%", lossColor(s.lossPct))
-			p += Part("Пропущено", "${s.dropped}", if(s.dropped > 0) AnyPlayStyle.GOLD else AnyPlayStyle.MUTE)
+			p += Part(tr("Кадри"), "${fps(s)}/${s.target}", fpsColor(s))
+			p += Part(tr("Швидкість"), tr("{0} Мбіт/с", num(s.mbps, 1)), AnyPlayStyle.INK)
+			p += Part(tr("Пінг"), if(s.pingMs > 0) tr("{0} мс", s.pingMs) else "…", if(s.pingMs > 0) pingColor(s.pingMs) else AnyPlayStyle.MUTE)
+			p += Part(tr("Втрати"), "${num(s.lossPct, 1)}%", lossColor(s.lossPct))
+			p += Part(tr("Пропущено"), "${s.dropped}", if(s.dropped > 0) AnyPlayStyle.GOLD else AnyPlayStyle.MUTE)
 			p += Part(null, "${s.height}p ${s.codec}", AnyPlayStyle.MUTE)
 			p += Part(null, s.quality, AnyPlayStyle.MUTE)
 		}
 		else
 		{
 			p += Part(null, "${fps(s)} FPS", fpsColor(s))
-			p += Part(null, "${num(s.mbps, if(s.mbps < 10) 1 else 0)} Мбіт/с", AnyPlayStyle.INK)
-			if(s.pingMs > 0) p += Part(null, "${s.pingMs} мс", pingColor(s.pingMs))
+			p += Part(null, tr("{0} Мбіт/с", num(s.mbps, if(s.mbps < 10) 1 else 0)), AnyPlayStyle.INK)
+			if(s.pingMs > 0) p += Part(null, tr("{0} мс", s.pingMs), pingColor(s.pingMs))
 			p += Part(null, "${num(s.lossPct, 1)}%", lossColor(s.lossPct))
 		}
 		return p

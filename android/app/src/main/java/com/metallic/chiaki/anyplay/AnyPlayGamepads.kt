@@ -35,8 +35,8 @@ object AnyPlayGamepads
 		if(d == null || !logged.add(d.descriptor ?: d.name)) return
 		val axes = d.motionRanges.joinToString(",") { MotionEvent.axisToString(it.axis).removePrefix("AXIS_") }
 		val vib = try { d.vibrator?.hasVibrator() == true } catch(e: Exception) { false }
-		AnyPlayDiag.i("Геймпад: «${d.name}» ${"%04x:%04x".format(d.vendorId, d.productId)}, осі $axes, вібрація ${if(vib) "є" else "немає"}"
-			+ (if(generic == true) ", загальний драйвер: кнопки Sony переставлено на свої місця" else ""))
+		AnyPlayDiag.i(tr("Геймпад: «{0}» {1}, осі {2}, вібрація {3}", d.name, "%04x:%04x".format(d.vendorId, d.productId), axes, if(vib) "є" else "немає")
+			+ (if(generic == true) tr(", загальний драйвер: кнопки Sony переставлено на свої місця") else ""))
 	}
 
 	/** Що це за клавіша загального драйвера Sony: біти кнопки або курок (L2 = -1, R2 = -2), null — не наша */

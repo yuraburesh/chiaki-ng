@@ -48,7 +48,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	{
 		guard !ended else { return }
 		ended = true
-		Log.add(2, "Програму закрили посеред гри: відпускаємо приставку")
+		Log.add(2, tr("Програму закрили посеред гри: відпускаємо приставку"))
 		timers.forEach { $0.invalidate() }
 		session?.closeNow()
 		session = nil
@@ -62,7 +62,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		GameViewController.parked = self
 		pad.releaseAll(); touchState = PadState(); KeyLayout.shared.releaseAll()
 		sendController()
-		Log.add(2, "Вийшли на головну, гра триває")
+		Log.add(2, tr("Вийшли на головну, гра триває"))
 		presentingViewController?.dismiss(animated: true) { [onFinish] in onFinish?() }
 	}
 
@@ -74,7 +74,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		videoView.resume()
 		session?.requestIDR()
 		becomeFirstResponder()
-		Log.add(2, "Повернулись з головної в гру")
+		Log.add(2, tr("Повернулись з головної в гру"))
 	}
 
 	var isRunning: Bool { !ended && session != nil }
@@ -101,11 +101,11 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		guard !UserDefaults.standard.bool(forKey: key), GamepadInput.shared.connected, presentedViewController == nil else { return }
 		if #available(iOS 27.0, *) {} else { return }
 		UserDefaults.standard.set(true, forKey: key)
-		let a = UIAlertController(title: "Кнопка PS на геймпаді",
-			message: "iPad забирає кнопку PS собі (відкриває свої панелі). Щоб вона працювала як на приставці, у Параметрах, що відкриються, для кнопки Home у програмах обери передавати її програмі. Це треба зробити лише раз.\n\nБез цього меню приставки відкривається так: Create + Options разом, далі «Кнопка PS».",
+		let a = UIAlertController(title: tr("Кнопка PS на геймпаді"),
+			message: tr("iPad перехоплює кнопку PS і відкриває свої панелі. Щоб вона працювала як на приставці, у Параметрах, що відкриються, для кнопки Home у програмах вибери передавати її програмі. Це потрібно зробити лише раз.\n\nБез цього меню приставки відкривається так: натисни Create + Options разом, а потім «Кнопка PS»."),
 			preferredStyle: .alert)
-		a.addAction(UIAlertAction(title: "Не зараз", style: .cancel))
-		a.addAction(UIAlertAction(title: "Відкрити Параметри", style: .default) { _ in GamepadInput.openHomeButtonSettings() })
+		a.addAction(UIAlertAction(title: tr("Не зараз"), style: .cancel))
+		a.addAction(UIAlertAction(title: tr("Відкрити Параметри"), style: .default) { _ in GamepadInput.openHomeButtonSettings() })
 		present(a, animated: true)
 	}
 
@@ -213,7 +213,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		loading.addSubview(spinner)
 		loading.addSubview(loadingText)
 		view.addSubview(loading)
-		setLoading("Шукаємо приставку…")
+		setLoading(tr("Шукаємо приставку…"))
 
 		GamepadInput.shared.start()
 		GamepadInput.shared.onChange = { [weak self] _ in
@@ -317,7 +317,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			relayTried = true
 			relayPsnTarget = target
 			viaRelay = true
-			Log.add(2, "Підключення через проміжний сервер \(relay) (PSN — запасний шлях)")
+			Log.add(2, tr("Підключення через проміжний сервер {0} (PSN — запасний шлях)", relay))
 			target.lanAddr = relay
 		}
 		let s = Session(video: videoView)
@@ -334,16 +334,16 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		if target.lanAddr != nil
 		{
 			// 136: домашня мережа — без PSN, одразу гра
-			loadingText.text = viaRelay ? "Підключаємось до приставки через сервер AnyPlay…"
-				: directFromPsn ? "Підключаємось до приставки напряму через інтернет…" : "Приставка поруч, підключаємось напряму…"
-			if s.start() != 0 { end("Не вдалося почати гру. Спробуй ще раз.") }
+			loadingText.text = viaRelay ? tr("Підключаємось до приставки через сервер AnyPlay…")
+				: directFromPsn ? tr("Підключаємось до приставки напряму через інтернет…") : tr("Приставка поруч, підключаємось напряму…")
+			if s.start() != 0 { end(tr("Не вдалося почати гру. Спробуй ще раз.")) }
 			return
 		}
 		let duid = target.duid
 		DispatchQueue.global(qos: .userInitiated).async {
 			let watch = Timer(timeInterval: 0.5, repeats: true) { [weak self, weak s] _ in
 				guard let st = s?.psnStep else { return }
-				let text = ["Шукаємо приставку…", "Перевіряємо роутер…", "Зв'язуємося з PSN…", "Готуємо з'єднання…", "Чекаємо приставку…", "З'єднуємося з приставкою…", "Запускаємо гру…"][min(max(st, 0), 6)]
+				let text = [tr("Шукаємо приставку…"), tr("Перевіряємо роутер…"), tr("Зв'язуємося з PSN…"), tr("Готуємо з'єднання…"), tr("Чекаємо приставку…"), tr("З'єднуємося з приставкою…"), tr("Запускаємо гру…")][min(max(st, 0), 6)]
 				self?.loadingText.text = text
 			}
 			DispatchQueue.main.async { RunLoop.main.add(watch, forMode: .common) }
@@ -355,15 +355,15 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 				{
 					let step = s.psnStep
 					self.psnFailNote = step >= 5
-						? "Не вдалося з'єднатися з приставкою через цю мережу (крок \(step), помилка \(r)). Так буває з мобільним інтернетом: оператор не пропускає пряме з'єднання з приставкою. Спробуй через Wi-Fi або іншу мережу, а якщо не допоможе, напиши в підтримку через бота."
-						: "Не вдалося з'єднатися з приставкою (крок \(step), помилка \(r)). Перевір інтернет і спробуй ще раз."
+						? tr("Не вдалося з'єднатися з приставкою через цю мережу (крок {0}, помилка {1}). Таке буває з мобільним інтернетом: оператор не пропускає пряме з'єднання з приставкою. Спробуй Wi-Fi або іншу мережу, а якщо не допоможе, напиши в підтримку через бота.", step, r)
+						: tr("Не вдалося з'єднатися з приставкою (крок {0}, помилка {1}). Перевір інтернет і спробуй ще раз.", step, r)
 					// 155: приставка назвала свою зовнішню адресу — пробуємо напряму (якщо на її роутері прокинуто порти)
 					// 158: є проміжний сервер — напряму туди (PSN тим часом уже розбудив приставку)
 					let fallback = self.target.relay ?? (step >= 5 ? s.consoleAddr : nil)
 					if !self.directFromPsn, let addr = fallback, self.target.registKey.count == 16, self.target.morning.count == 16
 					{
 						self.viaRelay = addr == self.target.relay
-						Log.add(2, "PSN: «пробити» не вдалось (крок \(step), помилка \(r)), пробуємо напряму на зовнішню адресу приставки")
+						Log.add(2, tr("PSN: «пробити» не вдалось (крок {0}, помилка {1}), пробуємо напряму на зовнішню адресу приставки", step, r))
 						self.directFromPsn = true
 						s.close()
 						self.session = nil
@@ -374,8 +374,8 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 					self.end(self.psnFailNote)
 					return
 				}
-				self.loadingText.text = "Запускаємо гру…"
-				if s.start() != 0 { self.end("Не вдалося почати гру. Спробуй ще раз.") }
+				self.loadingText.text = tr("Запускаємо гру…")
+				if s.start() != 0 { self.end(tr("Не вдалося почати гру. Спробуй ще раз.")) }
 			}
 		}
 	}
@@ -387,8 +387,8 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		if switchView != nil { switchFrames = videoView.shownCount; finishSwitch() }
 		askHomeButtonOnce()
 		watchAt = Date(); watchShown = false
-		Log.add(2, "Курсор захоплено: \(view.window?.windowScene?.pointerLockState?.isLocked == true ? "так" : "ні")")
-		Log.add(2, "Кнопки на екрані: показ \(Prefs.controls), ховати \(Prefs.autoHide), сховані \(Prefs.padHidden.sorted()), прозорість \(Prefs.padAlpha), розмір \(Prefs.padScale); клавіатура \(GamepadInput.shared.keyboardConnected), розкладка \(KeyLayout.shared.layout)")
+		Log.add(2, tr("Курсор захоплено: {0}", view.window?.windowScene?.pointerLockState?.isLocked == true ? "так" : "ні"))
+		Log.add(2, tr("Кнопки на екрані: показ {0}, ховати {1}, сховані {2}, прозорість {3}, розмір {4}; клавіатура {5}, розкладка {6}", Prefs.controls, Prefs.autoHide, Prefs.padHidden.sorted(), Prefs.padAlpha, Prefs.padScale, GamepadInput.shared.keyboardConnected, KeyLayout.shared.layout))
 		setLoading(nil)
 		Haptics.shared.resetTriggers()
 		heartbeat()
@@ -397,7 +397,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	func sessionQuit(reason: Int, text: String)
 	{
 		guard !ended else { return }
-		Log.add(3, "Трансляція закрилась: \(reason) \(text)")
+		Log.add(3, tr("Трансляція закрилась: {0} {1}", reason, text))
 		if backgrounded
 		{
 			session?.close(); session = nil; connected = false
@@ -408,16 +408,16 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		if why.contains("already in use") && busyRetries < 4
 		{
 			busyRetries += 1
-			Log.add(2, "Приставка ще зайнята попередньою грою: спроба \(busyRetries) за 5 с")
+			Log.add(2, tr("Приставка ще зайнята попередньою грою: спроба {0} за 5 с", busyRetries))
 			session?.close(); session = nil; connected = false
-			setLoading("Приставка ще закриває попередню гру. Пробуємо ще раз…")
+			setLoading(tr("Приставка ще закриває попередню гру. Пробуємо ще раз…"))
 			DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.reconnectFresh() }
 			return
 		}
 		if !connected, let psn = relayPsnTarget
 		{
 			// 158: через проміжний сервер не вийшло (приставка спить або тунель не працює) — через PSN
-			Log.add(2, "Через проміжний сервер не вийшло (\(why)), пробуємо через PSN")
+			Log.add(2, tr("Через проміжний сервер не вийшло ({0}), пробуємо через PSN", why))
 			relayPsnTarget = nil
 			viaRelay = false
 			session?.close(); session = nil
@@ -427,12 +427,12 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		}
 		if why.lowercased().contains("shutting down")
 		{
-			end("Приставку вимкнули або перевели в режим спокою. Увімкни її і натисни «Грати» ще раз.")
+			end(tr("Приставку вимкнули або перевели в режим спокою. Увімкни її і натисни «Грати» ще раз."))
 			return
 		}
 		let msg = Session.quitIsError(reason)
-			? "Приставка завершила трансляцію (\(Session.quitText(reason))). Так буває, коли PS5 перезапускається або до неї підключився інший пристрій."
-			: "Трансляцію завершено."
+			? tr("Приставка завершила трансляцію ({0}). Так буває, коли PS5 перезапускається або до неї підключився інший пристрій.", Session.quitText(reason))
+			: tr("Трансляцію завершено.")
 		end(msg)
 	}
 
@@ -453,7 +453,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			if !blockLogged && (touchState != PadState() || GamepadInput.shared.state != PadState())
 			{
 				blockLogged = true
-				Log.add(3, "Ввід: натискання не пішло в гру — з'єднання ще не готове (connected \(connected), сесія \(session != nil))")
+				Log.add(3, tr("Ввід: натискання не пішло в гру — з'єднання ще не готове (connected {0}, сесія {1})", connected, session != nil))
 			}
 			return
 		}
@@ -490,7 +490,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		if !inputLogged && merged != PadState()
 		{
 			inputLogged = true
-			Log.add(2, "Ввід: перше натискання пішло в гру (кнопки 0x\(String(merged.buttons, radix: 16)), з екрана: \(st != PadState()), геймпад/клавіатура: \(GamepadInput.shared.state != PadState()))")
+			Log.add(2, tr("Ввід: перше натискання пішло в гру (кнопки 0x{0}, з екрана: {1}, геймпад/клавіатура: {2})", String(merged.buttons, radix: 16), st != PadState(), GamepadInput.shared.state != PadState()))
 		}
 	}
 
@@ -501,7 +501,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		let stats = statsJson()
 		Task { @MainActor in
 			let r = await Cloud.heartbeat(streaming: true, stats: stats)
-			if r.status == 401 { end("Доступ скасовано адміністратором."); return }
+			if r.status == 401 { end(tr("Доступ скасовано адміністратором.")); return }
 			guard r.ok else { return }
 			if let left = r.json["left"] as? Double { endAt = Date().addingTimeInterval(left) }
 			else if let left = r.json["left"] as? Int { endAt = Date().addingTimeInterval(Double(left)) }
@@ -513,7 +513,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			if (r.json["continue"] as? Bool) == false
 			{
 				let reason = r.str("reason"), text = r.str("text")
-				end(!text.isEmpty ? text : reason == "kicked" ? "Сеанс завершив адміністратор AnyPlay." : "Час твоєї броні вийшов. Дякуємо за гру!")
+				end(!text.isEmpty ? text : reason == "kicked" ? tr("Сеанс завершив адміністратор AnyPlay.") : tr("Час твоєї броні вийшов. Дякуємо за гру!"))
 			}
 		}
 	}
@@ -546,11 +546,11 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			else
 			{
 				let quiet = now.timeIntervalSince(watchAt)
-				if quiet > 5 && !watchShown && menu == nil { watchShown = true; setLoading("Немає картинки від приставки. Чекаємо…") }
+				if quiet > 5 && !watchShown && menu == nil { watchShown = true; setLoading(tr("Немає картинки від приставки. Чекаємо…")) }
 				if quiet > 25
 				{
-					Log.add(3, "Від приставки \(Int(quiet)) с немає кадрів: трансляцію закрито")
-					end("Зв'язок з приставкою пропав: вона вимкнулась або перестав працювати інтернет.")
+					Log.add(3, tr("Від приставки {0} с немає кадрів: трансляцію закрито", Int(quiet)))
+					end(tr("Зв'язок з приставкою зник: вона вимкнулася або пропав інтернет."))
 					return
 				}
 			}
@@ -574,18 +574,18 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			}
 			if Prefs.hud == 2
 			{
-				add("Кадри", "\(fps)/\(target)", fpsColor)
-				add("Швидкість", String(format: "%.1f Мбіт/с", mbps), ink)
-				add("Пінг", "\(s.rttMs) мс", ink)
-				add("Втрати", String(format: "%.1f%%", lossNow * 100), ink)
-				add("Пропущено", "\(Int(lost - prev.3))", mute)
+				add(tr("Кадри"), "\(fps)/\(target)", fpsColor)
+				add(tr("Швидкість"), String(format: tr("%.1f Мбіт/с"), mbps), ink)
+				add(tr("Пінг"), tr("{0} мс", s.rttMs), ink)
+				add(tr("Втрати"), String(format: "%.1f%%", lossNow * 100), ink)
+				add(tr("Пропущено"), "\(Int(lost - prev.3))", mute)
 				add(nil, "\(Quality.profile.height)p H.265", mute)
 			}
 			else
 			{
 				add(nil, "\(fps) FPS", fpsColor)
-				add(nil, String(format: "%.1f Мбіт/с", mbps), ink)
-				add(nil, "\(s.rttMs) мс", ink)
+				add(nil, String(format: tr("%.1f Мбіт/с"), mbps), ink)
+				add(nil, tr("{0} мс", s.rttMs), ink)
 				add(nil, String(format: "%.1f%%", lossNow * 100), ink)
 			}
 			hud.attributedText = t
@@ -620,7 +620,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	{
 		banner?.removeFromSuperview()
 		let b = UIButton(type: .system)
-		b.setTitle("Лишилось \(minutes) хв. Продовжити бронювання?", for: .normal)
+		b.setTitle(tr("Лишилось {0} хв. Продовжити бронювання?", minutes), for: .normal)
 		b.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
 		b.setTitleColor(UIColor(red: 1, green: 0.85, blue: 0.63, alpha: 1), for: .normal)
 		b.backgroundColor = UIColor(red: 42 / 255, green: 38 / 255, blue: 57 / 255, alpha: 0.95)
@@ -685,7 +685,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
 				guard let self = self else { return }
 				self.extraButtons = Btn.ps; self.sendController()
-				Log.add(2, "Кнопка PS з меню AnyPlay")
+				Log.add(2, tr("Кнопка PS з меню AnyPlay"))
 				DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.extraButtons = 0; self?.sendController() }
 			}
 		case "home":
@@ -716,7 +716,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		closeMenu()
 		guard !ended else { return }
 		let lan = target.lanAddr != nil
-		Log.add(2, "Якість: \(Quality.name), плавне перепідключення (\(lan ? "домашня мережа" : "PSN"))")
+		Log.add(2, tr("Якість: {0}, плавне перепідключення ({1})", Quality.name, lan ? "домашня мережа" : "PSN"))
 		if switchView == nil
 		{
 			let v = UIVisualEffectView(effect: nil)
@@ -726,7 +726,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			spin.color = .white
 			spin.startAnimating()
 			let l = UILabel()
-			l.text = "Міняємо якість: \(Quality.name). Кілька секунд…"
+			l.text = tr("Змінюємо якість: {0}. Це займе кілька секунд…", Quality.name)
 			l.textColor = .white
 			l.font = .systemFont(ofSize: 15, weight: .medium)
 			l.textAlignment = .center
@@ -771,7 +771,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		guard !ended else { return }
 		Task { @MainActor in
 			let r = await Cloud.session()
-			guard r.ok, r.str("state") == "play" else { end("Час твоєї броні вийшов. Дякуємо за гру!"); return }
+			guard r.ok, r.str("state") == "play" else { end(tr("Час твоєї броні вийшов. Дякуємо за гру!")); return }
 			connect()
 		}
 	}
@@ -795,7 +795,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		GamepadInput.shared.reset()
 		sendController()
 		Haptics.shared.stopRumble()
-		Log.add(2, "Програму згорнуто: з'єднання з приставкою тримаємо до 10 хв")
+		Log.add(2, tr("Програму згорнуто: з'єднання з приставкою тримаємо до 10 хв"))
 		bgTimer?.invalidate()
 		bgTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: false) { [weak self] _ in self?.stopInBackground() }
 	}
@@ -803,12 +803,12 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	private func stopInBackground()
 	{
 		guard backgrounded, !ended else { return }
-		Log.add(2, "У фоні понад 10 хв: трансляцію закрито")
+		Log.add(2, tr("У фоні понад 10 хв: трансляцію закрито"))
 		closeMenu()
 		session?.close()
 		session = nil
 		connected = false
-		setLoading("Повертаємось у гру…")
+		setLoading(tr("Повертаємось у гру…"))
 		Task { _ = await Cloud.heartbeat(streaming: false) }
 	}
 
@@ -820,20 +820,20 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		GamepadInput.shared.reset()
 		if let s = session, connected
 		{
-			Log.add(2, "Повернулись у гру: з'єднання збережене")
+			Log.add(2, tr("Повернулись у гру: з'єднання збережене"))
 			videoView.resume()
 			s.requestIDR()
 			// ключовий кадр інколи губиться: просимо ще раз, якщо картинка не пішла
 			let before = videoView.shownCount
 			DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
 				guard let self = self, self.session === s, self.videoView.shownCount == before else { return }
-				Log.add(3, "Після повернення картинки нема: ще раз просимо ключовий кадр")
+				Log.add(3, tr("Після повернення картинки нема: ще раз просимо ключовий кадр"))
 				s.requestIDR()
 			}
 			return
 		}
-		Log.add(2, "Повернулись у гру: підключаємось знову")
-		setLoading("Повертаємось у гру…")
+		Log.add(2, tr("Повернулись у гру: підключаємось знову"))
+		setLoading(tr("Повертаємось у гру…"))
 		session?.close()
 		session = nil
 		connected = false
@@ -847,11 +847,11 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		ended = true
 		// 155: і напряму не вийшло (порти на роутері приставки не прокинуто) — пояснюємо справжню причину
 		let text = directFromPsn && !connected && !psnFailNote.isEmpty ? psnFailNote : given
-		Log.add(3, "Гра закінчилась: " + text)
+		Log.add(3, tr("Гра закінчилась: ") + text)
 		Cloud.uploadLog(reason: "error", note: "Гра закінчилась: " + text)
 		cleanup()
 		let a = UIAlertController(title: nil, message: text, preferredStyle: .alert)
-		a.addAction(UIAlertAction(title: "Зрозуміло", style: .default) { [weak self] _ in self?.dismissGame() })
+		a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .default) { [weak self] _ in self?.dismissGame() })
 		if presentedViewController == nil { present(a, animated: true) } else { dismissGame() }
 	}
 

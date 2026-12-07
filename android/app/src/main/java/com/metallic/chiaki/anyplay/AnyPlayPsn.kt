@@ -95,12 +95,12 @@ object AnyPlayPsn
 		val access = tokens.optString("access_token")
 		val refresh = tokens.optString("refresh_token")
 		if(status != 200 || access.isEmpty() || refresh.isEmpty())
-			return null to (if(status == 0) "Немає зв'язку з Sony. Перевір інтернет і спробуй ще раз."
-				else "Sony не прийняла цей вхід (код діє лише кілька хвилин). Спробуй увійти ще раз.")
+			return null to (if(status == 0) tr("Немає зв'язку з Sony. Перевір інтернет і спробуй ще раз.")
+				else tr("Sony не прийняла цей вхід (код діє лише кілька хвилин). Спробуй увійти ще раз."))
 		val (infoStatus, info) = http("GET", "$TOKEN_URL/$access", null)
 		val userId = info.optString("user_id").toLongOrNull()
 		if(infoStatus != 200 || userId == null)
-			return null to "Sony не віддала дані акаунта. Спробуй увійти ще раз."
+			return null to tr("Sony не передала дані акаунта. Спробуй увійти ще раз.")
 		val account = Base64.encodeToString(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(userId).array(), Base64.NO_WRAP)
 		return Tokens(access, refresh, account, info.optString("online_id"), System.currentTimeMillis() / 1000 + tokens.optLong("expires_in", 3600)) to null
 	}
@@ -122,8 +122,8 @@ object AnyPlayPsn
 			.put("expiry", t.expiry)
 		val r = AnyPlayCloud.request(context, "POST", "/api/app/psn/link", body)
 		if(!r.ok)
-			return if(r.status == 0) "Немає зв'язку з сервером AnyPlay. Перевір інтернет і спробуй ще раз."
-				else "Не вдалося передати вхід PSN (помилка ${r.status}). Спробуй ще раз."
+			return if(r.status == 0) tr("Немає зв'язку з сервером AnyPlay. Перевір інтернет і спробуй ще раз.")
+				else tr("Не вдалося передати вхід PSN (помилка {0}). Спробуй ще раз.", r.status)
 		return null
 	}
 

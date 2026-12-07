@@ -155,7 +155,7 @@ object AnyPlayStyle
 			return text
 		val b = SpannableStringBuilder(text).append("\n\n")
 		val from = b.length
-		b.append("Код для підтримки: ").append(code)
+		b.append(tr("Код для підтримки: ")).append(code)
 		b.setSpan(RelativeSizeSpan(0.78f), from, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		b.setSpan(ForegroundColorSpan(MUTE), from, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		return b

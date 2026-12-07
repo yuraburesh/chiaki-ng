@@ -181,7 +181,7 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 		case "sendLog":
 			// 149: клієнт сам надіслав журнал (меню гри)
 			Cloud.uploadLog(reason: "complaint", note: "Клієнт сам надіслав журнал")
-			eval("typeof toast === 'function' && toast('Журнал надіслано, дякуємо')")
+			eval(tr("typeof toast === 'function' && toast('Журнал надіслано, дякуємо')"))
 		case "share":
 			guard let text = m["x"] as? String, let p = presenter else { return }
 			let a = UIActivityViewController(activityItems: [text], applicationActivities: nil)
@@ -199,7 +199,7 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 		case "psnLogin":
 			// 128: вхід у свій PSN на сторінці Sony, як на Android і комп'ютері
 			let vc = PsnLoginViewController(create: m["c"] as? Bool ?? false) { [weak self] error in
-				self?.alert(error ?? "Вхід у PSN виконано. Адміністратор додасть твій профіль на приставку: це кілька хвилин.")
+				self?.alert(error ?? tr("Вхід у PSN виконано. Адміністратор додасть твій профіль на приставку — це займе кілька хвилин."))
 				self?.eval("window.__anyplayEvent && window.__anyplayEvent('psn')")
 			}
 			presenter?.present(vc, animated: true)
@@ -243,7 +243,7 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 	{
 		guard let p = presenter else { return }
 		let a = UIAlertController(title: nil, message: text, preferredStyle: .alert)
-		a.addAction(UIAlertAction(title: "Зрозуміло", style: .default))
+		a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .default))
 		p.present(a, animated: true)
 	}
 

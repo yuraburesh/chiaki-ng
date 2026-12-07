@@ -61,7 +61,7 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 		collapsed = c
 		for(i in 1 until p.childCount)
 			p.getChildAt(i).visibility = if(c) View.GONE else View.VISIBLE
-		collapseBtn.text = if(c) "Розгорнути" else "Згорнути"
+		collapseBtn.text = if(c) tr("Розгорнути") else tr("Згорнути")
 		orient.visibility = if(c) View.GONE else View.VISIBLE
 	}
 
@@ -223,10 +223,10 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 			layoutTransition = android.animation.LayoutTransition()   // плавно згортається й розгортається
 		}
 		// заголовок: за нього панель можна перетягнути, якщо закриває кнопку
-		val title = label("Кнопки", 15f, AnyPlayStyle.INK, true)
+		val title = label(tr("Кнопки"), 15f, AnyPlayStyle.INK, true)
 		orient = label("", 11.5f, AnyPlayStyle.MUTE).apply { setPadding(px(8f), 0, 0, 0) }
-		collapseBtn = smallButton("Згорнути", false) { setCollapsed(!collapsed) }.apply { minHeight = px(30f); textSize = 11.5f }
-		doneMini = smallButton("Готово", true) { close(true) }.apply { minHeight = px(30f); textSize = 11.5f }
+		collapseBtn = smallButton(tr("Згорнути"), false) { setCollapsed(!collapsed) }.apply { minHeight = px(30f); textSize = 11.5f }
+		doneMini = smallButton(tr("Готово"), true) { close(true) }.apply { minHeight = px(30f); textSize = 11.5f }
 		val head = LinearLayout(activity).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
@@ -254,13 +254,13 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 			true
 		}
 		p.addView(head)
-		p.addView(label("Тягни пальцем, розмір двома пальцями.", 11.5f, AnyPlayStyle.MUTE)
+		p.addView(label(tr("Перетягуй кнопки одним пальцем, змінюй розмір двома."), 11.5f, AnyPlayStyle.MUTE)
 			.apply { setPadding(0, px(4f), 0, 0) })
 
 		// вибрана кнопка: розмір і «Сховати»
 		sizeLabel = label("", 13f, AnyPlayStyle.INK).apply { typeface = AnyPlayStyle.bodyMedium(activity) }
 		sizeValue = label("", 12f, AnyPlayStyle.MUTE)
-		removeBtn = smallButton("Сховати", false) { pad.removeSelected() }.apply { minHeight = px(28f); textSize = 11f }
+		removeBtn = smallButton(tr("Сховати"), false) { pad.removeSelected() }.apply { minHeight = px(28f); textSize = 11f }
 		p.addView(LinearLayout(activity).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
@@ -276,7 +276,7 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 		p.addView(sizeBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(30f)))
 
 		opacityValue = label("", 12f, AnyPlayStyle.MUTE)
-		p.addView(valueRow(label("Прозорість", 13f, AnyPlayStyle.INK).apply { typeface = AnyPlayStyle.bodyMedium(activity) }, opacityValue))
+		p.addView(valueRow(label(tr("Прозорість"), 13f, AnyPlayStyle.INK).apply { typeface = AnyPlayStyle.bodyMedium(activity) }, opacityValue))
 		opacityBar = seekBar(80) {
 			opacity = 0.2f + it / 100f
 			pad.setOpacityPreview(opacity)
@@ -285,7 +285,7 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 		p.addView(opacityBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(30f)))
 
 		// коли ховати: п'ять чіпів в один рядок
-		p.addView(label("Ховати кнопки", 13f, AnyPlayStyle.INK).apply { typeface = AnyPlayStyle.bodyMedium(activity); setPadding(0, px(6f), 0, px(6f)) })
+		p.addView(label(tr("Ховати кнопки"), 13f, AnyPlayStyle.INK).apply { typeface = AnyPlayStyle.bodyMedium(activity); setPadding(0, px(6f), 0, px(6f)) })
 		hideChips = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
 		p.addView(hideChips)
 		hideHint = label("", 11f, AnyPlayStyle.MUTE).apply { setPadding(0, px(5f), 0, px(8f)) }
@@ -293,9 +293,9 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 		hideBtn = TextView(activity)   // старе поле, текст рахує hideText()
 
 		p.addView(row(
-			smallButton("🎮 Джойстик", true) { chooseButtons() },
-			smallButton("Скинути", false) { confirmReset() },
-			smallButton("Скасувати", false) { close(false) }))
+			smallButton(tr("🎮 Джойстик"), true) { chooseButtons() },
+			smallButton(tr("Скинути"), false) { confirmReset() },
+			smallButton(tr("Скасувати"), false) { close(false) }))
 		// повна панель: «Готово» угорі завжди видно
 		return p
 	}
@@ -304,23 +304,23 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 	{
 		hideChips.removeAllViews()
 		PadLayout.AUTOHIDE_STEPS.forEachIndexed { i, v ->
-			val t = when { v < 0 -> "Одразу"; v == 0 -> "Ніколи"; else -> "$v с" }
+			val t = when { v < 0 -> tr("Одразу"); v == 0 -> tr("Ніколи"); else -> tr("{0} с", v) }
 			val c = chip(t, v == autoHide) { autoHide = v; renderHide() }
 			hideChips.addView(c, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if(i > 0) marginStart = px(4f) })
 		}
 		hideHint.text = when
 		{
-			autoHide < 0 -> "Зникають, щойно відпускаєш екран."
-			autoHide > 0 -> "Зникають через $autoHide с без дотиків."
-			else -> "Завжди на екрані."
-		} + " Лише горизонтально."
+			autoHide < 0 -> tr("Зникають, щойно відпускаєш екран.")
+			autoHide > 0 -> tr("Зникають через {0} с без дотиків.", autoHide)
+			else -> tr("Завжди на екрані.")
+		} + tr(" Лише горизонтально.")
 	}
 
 	private fun hideText() = when
 	{
-		autoHide < 0 -> "Ховати: одразу"
-		autoHide > 0 -> "Ховати: через ${autoHide} с"
-		else -> "Ховати: ніколи"
+		autoHide < 0 -> tr("Ховати: одразу")
+		autoHide > 0 -> tr("Ховати: через {0} с", autoHide)
+		else -> tr("Ховати: ніколи")
 	}
 
 	private fun refresh()
@@ -328,15 +328,15 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 		if(panel == null)
 			return
 		refreshing = true
-		orient.text = if(pad.isLandscape) "горизонтально" else "вертикально"
+		orient.text = if(pad.isLandscape) tr("горизонтально") else tr("вертикально")
 		val t = pad.selectedTitle()
-		sizeLabel.text = t ?: "Розмір усіх кнопок"
+		sizeLabel.text = t ?: tr("Розмір усіх кнопок")
 		sizeValue.text = "${(pad.currentScale() * 100).roundToInt()}%"
 		sizeBar.progress = ((pad.currentScale() - PadLayout.MIN_SCALE) * 100).roundToInt()
 		opacityBar.progress = ((opacity - 0.2f) * 100).roundToInt()
 		opacityValue.text = "${(opacity * 100).roundToInt()}%"
 		removeBtn.visibility = if(t != null && !pad.selectedIsMenu()) View.VISIBLE else View.GONE
-		removeBtn.text = if(pad.selectedIsExtra()) "Прибрати" else "Сховати"
+		removeBtn.text = if(pad.selectedIsExtra()) tr("Прибрати") else tr("Сховати")
 		renderHide()
 		refreshing = false
 	}
@@ -344,16 +344,16 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 	private fun confirmReset()
 	{
 		AnyPlayStyle.show(MaterialAlertDialogBuilder(activity)
-			.setMessage("Повернути типове розташування й розмір кнопок для " + (if(pad.isLandscape) "горизонтального" else "вертикального")
-				+ " екрана? Додаткові кнопки зникнуть.")
-			.setPositiveButton("Скинути") { _, _ ->
+			.setMessage(tr("Повернути типове розташування й розмір кнопок для ") + (if(pad.isLandscape) tr("горизонтального") else tr("вертикального"))
+				+ tr(" екрана? Додаткові кнопки зникнуть."))
+			.setPositiveButton(tr("Скинути")) { _, _ ->
 				pad.resetLayout()
 				opacity = 0.7f
 				pad.setOpacityPreview(opacity)
 				autoHide = PadLayout.AUTOHIDE_INSTANT
 				refresh()
 			}
-			.setNegativeButton("Скасувати", null))
+			.setNegativeButton(tr("Скасувати"), null))
 	}
 
 	/**
@@ -393,7 +393,7 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 			setPadding(px(14f), px(12f), px(14f), px(12f))
 			isClickable = true
 		}
-		val title = label("Джойстик", 16f, AnyPlayStyle.INK, true)
+		val title = label(tr("Джойстик"), 16f, AnyPlayStyle.INK, true)
 		val sub = label("", 12f, AnyPlayStyle.MUTE).apply { setPadding(0, px(2f), 0, px(8f)) }
 		sheet.addView(title)
 		sheet.addView(sub)
@@ -402,7 +402,7 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 		val extrasBox = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
 		val nameRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
 		val nameInput = EditText(activity).apply {
-			hint = "Підпис, наприклад Фари"
+			hint = tr("Підпис, наприклад «Фари»")
 			filters = arrayOf(InputFilter.LengthFilter(12))
 			setSingleLine()
 			textSize = 14f
@@ -417,12 +417,12 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 		{
 			sub.text = when
 			{
-				map.picking && pickCode == null -> "Своя кнопка: торкнись на джойстику кнопки, яку вона натискатиме."
-				map.picking -> "Кнопка ${PadLayout.buttonMark(pickCode!!)}. Підпиши її і натисни «Додати»."
-				else -> "Світяться кнопки, що є на екрані. Торкнись, щоб сховати чи показати. Своя кнопка: копія будь-якої кнопки там, де зручно."
+				map.picking && pickCode == null -> tr("Своя кнопка: торкнись на джойстику кнопки, яку вона натискатиме.")
+				map.picking -> tr("Кнопка {0}. Підпиши її і натисни «Додати».", PadLayout.buttonMark(pickCode!!))
+				else -> tr("Світяться кнопки, що є на екрані. Торкнись кнопки, щоб сховати або показати її. Своя кнопка — копія будь-якої кнопки в зручному місці.")
 			}
 		}
-		val addBtn = smallButton("Додати", true) {
+		val addBtn = smallButton(tr("Додати"), true) {
 			val code = pickCode ?: return@smallButton
 			val name = nameInput.text.toString().trim().ifEmpty { PadLayout.buttonMark(code) }
 			added.add(name to code)
@@ -448,7 +448,7 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 			if(!map.picking)
 			{
 				val on = shown[PadMapView.idOf(n)] != false
-				sub.text = PadMapView.markOf(n) + (if(on) ": на екрані." else ": сховано з екрана.")
+				sub.text = PadMapView.markOf(n) + (if(on) tr(": на екрані.") else tr(": сховано з екрана."))
 			}
 		}
 		map.onPick = { code ->
@@ -459,16 +459,16 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 
 		renderExtras = {
 			extrasBox.removeAllViews()
-			extrasBox.addView(label("Кнопки L3 і R3", 12f, AnyPlayStyle.MUTE, true).apply { setPadding(0, px(4f), 0, px(6f)) })
+			extrasBox.addView(label(tr("Кнопки L3 і R3"), 12f, AnyPlayStyle.MUTE, true).apply { setPadding(0, px(4f), 0, px(6f)) })
 			extrasBox.addView(LinearLayout(activity).apply {
 				orientation = LinearLayout.HORIZONTAL
-				listOf("l3" to "L3 окремо", "r3" to "R3 окремо").forEachIndexed { i, (id, t) ->
+				listOf("l3" to tr("L3 окремо"), "r3" to tr("R3 окремо")).forEachIndexed { i, (id, t) ->
 					addView(chip(t, shown[id] != false) { shown[id] = shown[id] == false; renderExtras() },
 						LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if(i > 0) marginStart = px(5f) })
 				}
 			})
-			extrasBox.addView(label("Також: двічі торкнись стіка й тримай.", 11f, AnyPlayStyle.MUTE).apply { setPadding(0, px(4f), 0, 0) })
-			extrasBox.addView(label("Додаткові кнопки", 12f, AnyPlayStyle.MUTE, true).apply { setPadding(0, px(10f), 0, px(6f)) })
+			extrasBox.addView(label(tr("Або: торкнись стіка двічі й утримуй."), 11f, AnyPlayStyle.MUTE).apply { setPadding(0, px(4f), 0, 0) })
+			extrasBox.addView(label(tr("Додаткові кнопки"), 12f, AnyPlayStyle.MUTE, true).apply { setPadding(0, px(10f), 0, px(6f)) })
 			val all = ArrayList<View>()
 			for(pr in emptyList<PadPreset>())
 				all.add(chip(pr.label + "  " + PadLayout.buttonMark(pr.button), presetsOn[pr.id] == true) {
@@ -479,7 +479,7 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 				if(c.id !in removed)
 					all.add(chip(c.label + "  " + PadLayout.buttonMark(c.button) + "  ✕", true) { removed.add(c.id); renderExtras() })
 			added.forEachIndexed { i, a -> all.add(chip(a.first + "  " + PadLayout.buttonMark(a.second) + "  ✕", true) { added.removeAt(i); renderExtras() }) }
-			all.add(chip(if(map.picking) "Скасувати свою" else "+ Своя кнопка", false) {
+			all.add(chip(if(map.picking) tr("Скасувати свою") else tr("+ Своя кнопка"), false) {
 				map.picking = !map.picking
 				pickCode = null
 				nameRow.visibility = View.GONE
@@ -522,7 +522,7 @@ class PadEditor(private val activity: Activity, private val parent: FrameLayout,
 				pad.addExtra(PadLayout.extraId(pad.profile, null), a.first, a.second)
 			refresh()
 		}
-		val buttons = row(smallButton("Скасувати", false) { close() }, smallButton("Готово", true) { apply(); close() })
+		val buttons = row(smallButton(tr("Скасувати"), false) { close() }, smallButton(tr("Готово"), true) { apply(); close() })
 
 		val scrollContent = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
 		scrollContent.addView(nameRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(6f) })

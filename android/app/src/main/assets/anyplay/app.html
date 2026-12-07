@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="uk">
+<html lang="uk" translate="no">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -664,7 +664,9 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
 .how .row .s{margin-top:1px}
 .how+div{margin-top:6px}
 .how+div>.cap{padding-top:14px;border-top:1px solid var(--hair)}
+.langsel{appearance:none;-webkit-appearance:none;background:#ffffff14;color:inherit;border:1px solid #ffffff33;border-radius:10px;padding:6px 10px;font:500 13px/1.2 system-ui,sans-serif;cursor:pointer;max-width:150px}.langsel option{color:#111}
 </style>
+<script src="i18n.js"></script>
 </head>
 <body>
 <div id="app">
@@ -695,13 +697,13 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
     <div id="vHome" class="hidden home">
       <div class="hero" id="hero"></div>
       <div class="side" id="side"></div>
-      <div class="foot2"><span id="ver"></span><span class="me"><span id="meName"></span><button type="button" class="lnk" data-tab="profile">Профіль</button></span></div>
+      <div class="foot2"><span id="ver"></span><span class="me"><span id="langBox"></span><span id="meName"></span><button type="button" class="lnk" data-tab="profile">Профіль</button></span></div>
     </div>
 
     <!-- бронювання -->
     <div id="vBook" class="hidden">
       <div class="vhead">
-        <div><h2 class="vtitle">Бронювання</h2><p class="hint vtitle">Тривалість, день і початок. Оплата тут же.</p></div>
+        <div><h2 class="vtitle">Бронювання</h2><p class="hint vtitle">Обери тривалість, день і час початку. Оплатити можна тут же.</p></div>
         <div class="seg"><button type="button" class="on" id="tabNew">Забронювати</button><button type="button" id="tabMine">Мої броні</button></div>
       </div>
       <div id="pNew">
@@ -724,7 +726,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
         <div><h2 class="vtitle">Баланс</h2>
           <div class="timer wbig"><span class="balv"></span></div>
           <p class="small hidden" id="wOther"></p>
-          <p class="lead wlead" style="margin-top:8px">Передоплата за гру: броні й продовження <b>одним натиском</b>, без переказу. Не обов'язково, можна щоразу й переказом.</p>
+          <p class="lead wlead" style="margin-top:8px">Передоплата за гру: броні й продовження <b>одним натиском</b>, без переказу. Це не обов'язково: можна щоразу платити переказом.</p>
         </div>
         <!-- 153: спершу поповнення (чим платиш, сума, рахунок з кроками), а валюта балансу — рідкісне налаштування нижче, згорнуте -->
         <div><p class="cap">Поповнити</p>
@@ -735,7 +737,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
         </div>
         <div class="wcurbox"><p class="cap capx">Валюта балансу<button type="button" class="more" id="wBalTog">Змінити</button></p>
           <div class="amts c3 hidden" id="wBal"></div>
-          <p class="small" id="wBalHint">Поповнюй будь-чим: суму перерахуємо за курсом НБУ.</p>
+          <p class="small" id="wBalHint">Поповнюй у будь-якій валюті — суму перерахуємо за курсом НБУ.</p>
           <div class="paybox hidden" id="wBalBox"></div>
         </div>
       </div>
@@ -767,7 +769,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
     <!-- друзі (етап 7): хто грає й транслює, запити, запросити, передати гру, подарунки -->
     <div id="vFriends" class="hidden grid2">
       <div class="wcol">
-        <div><h2 class="vtitle">Друзі</h2><p class="hint vtitle lhide">Дивись гру друзів, говори з ними, передавай гру й даруй години.</p></div>
+        <div><h2 class="vtitle">Друзі</h2><p class="hint vtitle lhide">Дивись, як грають друзі, спілкуйся з ними, передавай гру й даруй години.</p></div>
         <div id="frHand"></div>
         <div class="fr"><p class="cap">Друзі</p><div id="frList"></div></div>
         <!-- 153: подарунки під списком друзів (ліва колонка), щоб горизонтально праворуч нічого не обрізалось, а ліворуч не було пустоти -->
@@ -778,7 +780,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
       <div class="wcol">
         <div id="frIn"></div>
         <div class="fadd"><p class="cap">Додати друга</p>
-          <p class="small">Надішли посилання чи свій код або впиши код друга чи його нік у Telegram.</p>
+          <p class="small">Надішли другу посилання чи свій код або впиши його код чи нік у Telegram.</p>
           <div class="actions"><button type="button" class="btn" id="frShare">Запросити друга</button><button type="button" class="btn ghost" id="frCopy">Мій код</button></div>
           <div class="own"><input class="field" id="frAdd" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Код друга або @нік" aria-label="Код друга або нік у Telegram"><button type="button" class="btn sm" id="frAddGo">Додати</button></div>
         </div>
@@ -788,12 +790,12 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
     <!-- 129: адмінка на телефоні — свої PSN клієнтів і спільний акаунт (прив'язка PS5 кодом, як на комп'ютері) -->
     <div id="vAdmPsn" class="hidden">
       <button type="button" class="back" data-tab="home">‹ Головна</button>
-      <div class="vhead"><div><h2 class="vtitle">Свої PSN клієнтів</h2><p class="hint">Клієнт увійшов у свій PSN у програмі, а ти прив'язуєш до нього приставку кодом з PS5.</p></div></div>
+      <div class="vhead"><div><h2 class="vtitle">Власні PSN-акаунти клієнтів</h2><p class="hint">Клієнт увійшов у свій PSN у програмі, а ти прив'язуєш до нього приставку кодом з PS5.</p></div></div>
       <div id="admPsn"></div>
     </div>
     <div id="vAdmShared" class="hidden">
       <button type="button" class="back" data-tab="home">‹ Головна</button>
-      <div class="vhead"><div><h2 class="vtitle">Спільний PSN</h2><p class="hint">Акаунт, з якого грають клієнти без свого PSN.</p></div></div>
+      <div class="vhead"><div><h2 class="vtitle">Спільний PSN</h2><p class="hint">Акаунт, з якого грають клієнти без власного акаунта PSN.</p></div></div>
       <div id="admShared"></div>
     </div>
 
@@ -818,7 +820,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
 
     <!-- 125: вібрація (гра, кнопки, курки L2/R2) -->
     <div id="vFeel" class="hidden">
-      <div class="vhead"><div><h2 class="vtitle">Стіки й вібрація</h2><p class="hint">Як реагують стіки і як відчувається гра в руках.</p></div></div>
+      <div class="vhead"><div><h2 class="vtitle">Стіки й вібрація</h2><p class="hint">Як реагують стіки й відчувається гра в руках.</p></div></div>
       <div id="feel" style="max-width:560px"></div>
     </div>
 
@@ -828,15 +830,15 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
         <div><h2 class="vtitle">Якість картинки</h2><p class="hint vtitle lhide">«Авто» знижує якість, коли зв'язок слабшає, щоб гра не відставала.</p>
           <div class="pick mt" id="qList"></div>
           <p class="cap mt">Чіткість</p>
-          <p class="small">Підкреслює дрібні деталі без затримки. Не встигатиме телефон, вимкнеться сама.</p>
+          <p class="small">Підкреслює дрібні деталі без затримки. Якщо телефон не встигатиме, вимкнеться сама.</p>
           <div class="pick mt" id="sharpList"></div>
           <p class="cap mt">Кольори</p>
-          <p class="small">Змінюються одразу. Усе на нулі: картинка без обробки.</p>
+          <p class="small">Застосовуються одразу. Якщо все на нулі, картинка без обробки.</p>
           <div id="picList"></div>
           <div class="actions"><button type="button" class="btn ghost sm" id="picReset">Скинути кольори</button></div>
           <div id="hudBox" class="mt"></div></div>
         <div id="netBox"><p class="cap">Перевірити інтернет</p>
-          <p class="small">Необов'язково. Міряє інтернет телефона, до 40 МБ трафіку.</p>
+          <p class="small">Необов'язково. Вимірює швидкість інтернету на телефоні, витрачає до 40 МБ трафіку.</p>
           <div id="netRows"></div>
           <div id="netRes"></div>
           <div class="actions"><button type="button" class="btn ghost" id="netBtn">Перевірити інтернет</button><button type="button" class="btn hidden" id="netApply">Застосувати</button></div>
@@ -878,7 +880,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
         <!-- 153: «Я вже переказав» з'являється, коли клієнт уже відкрив оплату чи скопіював реквізити -->
         <div id="payDoneBox" class="hidden">
           <input class="field" id="paySender" maxlength="60" autocomplete="off" placeholder="Ім'я відправника (необов'язково)" aria-label="Ім'я відправника платежу">
-          <p class="small" style="margin-top:4px">Допомагає швидше знайти оплату.</p>
+          <p class="small" style="margin-top:4px">Так ми швидше знайдемо твій платіж.</p>
           <div class="actions"><button type="button" class="btn" id="payDone">Я вже переказав</button></div>
         </div>
         <div class="actions"><button type="button" class="btn ghost bad" id="payCancel">Скасувати цю бронь</button></div>
@@ -907,7 +909,7 @@ function api(method, path, body){
 const $ = id => document.getElementById(id);
 function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), Math.max(2800, String(t).length * 55)); }
 function haptic(){ try { native && native.haptic(); } catch(e) {} }
-function copy(t){ if(native) native.copy(String(t)); else if(navigator.clipboard) navigator.clipboard.writeText(String(t)); toast('Скопійовано: ' + t); }
+function copy(t){ if(native) native.copy(String(t)); else if(navigator.clipboard) navigator.clipboard.writeText(String(t)); toast(T('Скопійовано: ') + t); }
 function openUrl(u){ if(native) native.open(u); else window.open(u, '_blank'); }
 function closeApp(){ if(native) native.close(); else history.back(); }
 // команда програмі (вхід, гра, вихід тощо); виконує головний екран або гра, що відкрила цю сторінку
@@ -916,19 +918,19 @@ const APPLE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(
 function act(name, arg){ try { native && native.action && native.action(String(name), arg == null ? '' : String(arg)); } catch(e) {} }
 function nativeJson(fn, arg){ try { const t = native && native[fn] ? (arg === undefined ? native[fn]() : native[fn](arg)) : ''; return t ? JSON.parse(t) : null; } catch(e) { return null; } }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-const WD = ['Нд','Пн','Вт','Ср','Чт','Пт','Сб'], MON = ['січ','лют','бер','квіт','трав','черв','лип','серп','вер','жовт','лист','груд'];
+const WD = [T('Нд'),T('Пн'),T('Вт'),T('Ср'),T('Чт'),T('Пт'),T('Сб')], MON = [T('січ'),T('лют'),T('бер'),T('квіт'),T('трав'),T('черв'),T('лип'),T('серп'),T('вер'),T('жовт'),T('лист'),T('груд')];
 let skew = 0;   // час сервера мінус час телефона, с
 const nowTs = () => Math.floor(Date.now() / 1000) + skew;
 const pad2 = n => String(n).padStart(2, '0');
 function hm(ts){ const d = new Date(ts * 1000); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 function dayName(ts){ const d = new Date(ts * 1000), a = new Date(), b = new Date(Date.now() + 864e5);
   const same = (x, y) => x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
-  return same(d, a) ? 'сьогодні' : same(d, b) ? 'завтра' : WD[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; }
+  return same(d, a) ? T('сьогодні') : same(d, b) ? T('завтра') : WD[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; }
 function range(a, b){ return dayName(a) + ', ' + hm(a) + '–' + hm(b); }
 const upFirst = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 // скільки годин: «на 1 годину», «на 2 години», «на 5 годин»
-function hoursAcc(n){ return n % 10 == 1 && n % 100 != 11 ? 'годину' : hoursWord(n); }
-function hoursWord(n){ return n % 10 == 1 && n % 100 != 11 ? 'година' : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? 'години' : 'годин'); }
+function hoursAcc(n){ return n % 10 == 1 && n % 100 != 11 ? T('годину') : hoursWord(n); }
+function hoursWord(n){ return n % 10 == 1 && n % 100 != 11 ? T('година') : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? T('години') : T('годин')); }
 // таймер: години:хвилини:секунди
 function dur(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60); }
 // час сервера за годинником телефона, як на головному екрані: «19:00», «завтра о 19:00», «24.11 о 19:00»
@@ -938,15 +940,15 @@ function fmtTime(ts){
   const d = new Date(Math.round((ts - skew) / 60) * 60000), a = new Date(), b = new Date(Date.now() + 864e5);
   const same = (x, y) => x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
   const t = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  return same(d, a) ? t : same(d, b) ? 'завтра о ' + t : d.getDate() + '.' + pad2(d.getMonth() + 1) + ' о ' + t;
+  return same(d, a) ? t : same(d, b) ? T('завтра о ') + t : d.getDate() + '.' + pad2(d.getMonth() + 1) + T(' о ') + t;
 }
 const num = (x, digits) => x.toFixed(digits).replace('.', ',');
-const ERR = {busy: 'Цей час щойно зайняли. Обери інший.', limit: 'У тебе вже максимум броней. Спершу зіграй або скасуй одну з них.',
-  closed: 'Зараз технічні роботи, бронювання тимчасово закрите.', pending: 'Попереднє продовження ще перевіряється. Зачекай хвилину.',
-  no_session: 'Продовжити можна лише під час гри.', status: 'Цю бронь уже не можна оплатити.', auth: 'Вхід застарів. Увійди через Telegram знову.',
-  funds: 'Баланс щойно змінився, і на цю оплату його вже не вистачає. Перевір суму і спробуй ще раз.',
-  amount: 'На таку суму поповнити не вийде. Обери іншу.', not_found: 'Не знайдено: схоже, це вже змінилось. Онови сторінку.'};
-function errText(r){ return r.json.text || ERR[r.json.error] || (r.status === 0 ? 'Немає зв\'язку з сервером. Перевір інтернет.' : 'Не вдалося (помилка ' + r.status + '). Спробуй ще раз.'); }
+const ERR = {busy: T('Цей час щойно зайняли. Обери інший.'), limit: T('У тебе вже максимум броней. Спершу зіграй або скасуй одну з них.'),
+  closed: T('Зараз тривають технічні роботи, бронювання тимчасово закрите.'), pending: T('Попереднє продовження ще перевіряється. Зачекай хвилину.'),
+  no_session: T('Продовжити можна лише під час гри.'), status: T('Цю бронь уже не можна оплатити.'), auth: T('Сеанс входу завершився. Увійди через Telegram ще раз.'),
+  funds: T('Баланс щойно змінився, і на цю оплату його вже не вистачає. Перевір суму і спробуй ще раз.'),
+  amount: T('На таку суму поповнити не вийде. Обери іншу.'), not_found: T('Не знайдено — схоже, дані вже змінились. Онови сторінку.')};
+function errText(r){ return r.json.text || ERR[r.json.error] || (r.status === 0 ? T('Немає зв\'язку з сервером. Перевір інтернет.') : T('Не вдалося (помилка ') + r.status + T('). Спробуй ще раз.')); }
 
 // ── режим сторінки: головний екран програми, меню під час гри або одна сторінка у вікні ──
 const HASH = decodeURIComponent((location.hash || '#home').slice(1));
@@ -955,14 +957,14 @@ const MODE = ROUTE === 'menu' ? 'menu' : ['book','mine','extend','psn','help','q
 document.documentElement.classList.add('m-' + MODE); document.body.classList.add('m-' + MODE);
 
 const VIEWS = {gate: 'vGate', home: 'vHome', book: 'vBook', wallet: 'vWallet', extend: 'vExtend', psn: 'vPsn', help: 'vHelp', quality: 'vQuality', friends: 'vFriends', feel: 'vFeel', profile: 'vProfile', admpsn: 'vAdmPsn', admshared: 'vAdmShared'};
-const TITLES = {admpsn: 'Свої PSN клієнтів', admshared: 'Спільний PSN', book: 'Бронювання', wallet: 'Баланс', extend: 'Продовжити бронювання', psn: 'Мій акаунт PSN', help: 'Як керувати', quality: 'Зображення', friends: 'Друзі', feel: 'Стіки й вібрація', profile: 'Профіль'};
+const TITLES = {admpsn: T('Власні PSN-акаунти клієнтів'), admshared: T('Спільний PSN'), book: T('Бронювання'), wallet: T('Баланс'), extend: T('Продовжити бронювання'), psn: T('Мій акаунт PSN'), help: T('Як керувати'), quality: T('Зображення'), friends: T('Друзі'), feel: T('Стіки й вібрація'), profile: T('Профіль')};
 let view = null, viewTok = 0, method = null, busy = false;
 
 function hideViews(){ Object.values(VIEWS).forEach(id => $(id).classList.add('hidden')); }
 function loadingView(){ hideViews(); $('loading').innerHTML = '<div class="spin"></div>'; $('loading').classList.remove('hidden'); }
 function failView(r, retry){
   hideViews(); $('loading').classList.remove('hidden');
-  $('loading').innerHTML = '<p class="lead">' + esc(errText(r)) + '</p><div class="actions"><button type="button" class="btn ghost" id="retryBtn">Спробувати ще раз</button></div>';
+  $('loading').innerHTML = '<p class="lead">' + esc(errText(r)) + T('</p><div class="actions"><button type="button" class="btn ghost" id="retryBtn">Спробувати ще раз</button></div>');
   $('retryBtn').onclick = retry;
 }
 // 125: розділ з'являється з рухом (рядки по черзі); оновлення вже відкритого розділу — без анімації
@@ -1025,8 +1027,8 @@ function homeChanged(){
   if(H.loggedIn && !PF && !pfLoading) loadProfile();
   // 118: нова версія — і в рядку внизу (горизонтально праворуч немає місця на окремий рядок «Оновлення»)
   const upd = H.update && H.update.build && H.state !== 'update' ? H.update : null;
-  $('ver').innerHTML = 'AnyPlay для ' + ({ios: 'iPhone', ipad: 'iPad'}[H.platform] || 'Android') + ', збірка ' + esc(H.build || '')
-    + (upd ? ' <button type="button" class="lnk upd" data-act="update">' + (upd.busy ? 'Оновлення ' + esc(upd.build) + ' триває' : 'Оновити до ' + esc(upd.build)) + '</button>' : '');
+  $('ver').innerHTML = T('AnyPlay для ') + ({ios: 'iPhone', ipad: 'iPad'}[H.platform] || 'Android') + T(', збірка ') + esc(H.build || '')
+    + (upd ? ' <button type="button" class="lnk upd" data-act="update">' + (upd.busy ? T('Оновлення ') + esc(upd.build) + T(' триває') : T('Оновити до ') + esc(upd.build)) + '</button>' : '');
   if(gated){ if(view !== 'gate') go('gate'); else renderGate(); return; }
   if(view === 'gate' || view == null){ go('home'); return; }
   if((H.admin && (view === 'book' || view === 'psn' || view === 'friends')) || (view === 'wallet' && !walletOn())){ go('home'); return; }
@@ -1039,16 +1041,16 @@ function renderGate(){
   const pairing = H.state === 'pairing';
   const code = H.pairShort ? String(H.pairShort).replace(/(\d{3})(\d{3})/, '$1 $2') : '';
   $('gate').innerHTML = (pairing
-    ? '<span class="eyebrow">Вхід</span><p class="big">Підтвердь вхід у Telegram</p><p class="lead">Натисни «Старт» у боті й повернись сюди.</p>'
-      + (code ? '<p class="lead" style="margin-top:10px">Telegram на іншому пристрої? Надішли боту ' + esc(H.pairBot || '@play_any_bot') + ' цей код:</p>'
+    ? T('<span class="eyebrow">Вхід</span><p class="big">Підтвердь вхід у Telegram</p><p class="lead">Натисни «Старт» у боті й повернись сюди.</p>')
+      + (code ? T('<p class="lead" style="margin-top:10px">Telegram на іншому пристрої? Надішли боту ') + esc(H.pairBot || '@play_any_bot') + T(' цей код:</p>')
         + '<p class="big paircode">' + esc(code) + '</p>' : '') + '<div class="spin"></div>'
-      + '<div class="actions">' + (code ? '<button type="button" class="btn" data-act="openTg">Відкрити Telegram</button>' : '')
-      + '<button type="button" class="btn ghost" data-act="cancelLogin">Скасувати</button></div>'
-    : '<span class="eyebrow">' + (H.adding ? 'Ще один акаунт' : 'Ласкаво просимо') + '</span><p class="big">Грай у PS5 ' + (H.platform === 'ipad' ? 'на своєму iPad' : 'зі свого телефона') + '</p><p class="lead">' + (H.adding ? 'Попередній акаунт лишиться тут, між ними можна перемикатись.' : 'Найпростіше через Telegram: той самий акаунт, що й у боті.') + '</p>'
-      + '<div class="actions"><button type="button" class="btn" data-act="login">Увійти через Telegram</button>'
-      + '<button type="button" class="btn ghost" data-act="loginCode">Telegram на іншому пристрої</button></div>' + authBox()
-      + (H.adding ? '<div class="actions"><button type="button" class="btn ghost" data-act="cancelAdd">← Повернутись до свого акаунта</button></div>' : ''))
-    + '<p class="small" style="margin-top:14px">AnyPlay для ' + ({ios: 'iPhone', ipad: 'iPad'}[H.platform] || 'Android') + ', збірка ' + esc(H.build || '') + '</p>';
+      + '<div class="actions">' + (code ? T('<button type="button" class="btn" data-act="openTg">Відкрити Telegram</button>') : '')
+      + T('<button type="button" class="btn ghost" data-act="cancelLogin">Скасувати</button></div>')
+    : '<span class="eyebrow">' + (H.adding ? T('Ще один акаунт') : T('Ласкаво просимо')) + T('</span><p class="big">Грай у PS5 ') + (H.platform === 'ipad' ? T('на своєму iPad') : T('зі свого телефона')) + '</p><p class="lead">' + (H.adding ? T('Попередній акаунт лишиться тут, між ними можна перемикатись.') : T('Найпростіше через Telegram: той самий акаунт, що й у боті.')) + '</p>'
+      + T('<div class="actions"><button type="button" class="btn" data-act="login">Увійти через Telegram</button>')
+      + T('<button type="button" class="btn ghost" data-act="loginCode">Telegram на іншому пристрої</button></div>') + authBox()
+      + (H.adding ? T('<div class="actions"><button type="button" class="btn ghost" data-act="cancelAdd">← Повернутись до свого акаунта</button></div>') : ''))
+    + T('<p class="small" style="margin-top:14px">AnyPlay для ') + ({ios: 'iPhone', ipad: 'iPad'}[H.platform] || 'Android') + T(', збірка ') + esc(H.build || '') + '</p>';
   authWire();
 }
 
@@ -1059,27 +1061,27 @@ function avInner(url, name){ return url ? '<img src="' + esc(url) + '" alt="">' 
 function authBox(){
   if(!AM && !amLoading){ amLoading = true; api('GET', '/api/auth/methods').then(r => { amLoading = false; AM = (r.json && r.json.methods) || {password: true}; if(view === 'gate') renderGate(); }); }
   const m = AM || {password: true};
-  if(!authMode) return '<div class="or">або</div><div class="ways">'
-    + '<button type="button" class="btn ghost" data-am="password">Нік і пароль</button>'
-    + (m.email ? '<button type="button" class="btn ghost" data-am="email">Код на пошту</button>' : '')
+  if(!authMode) return T('<div class="or">або</div><div class="ways">')
+    + T('<button type="button" class="btn ghost" data-am="password">Нік і пароль</button>')
+    + (m.email ? T('<button type="button" class="btn ghost" data-am="email">Код на пошту</button>') : '')
     + (m.google ? '<button type="button" class="btn ghost" data-oauth="google">Google</button>' : '')
     + (m.apple ? '<button type="button" class="btn ghost" data-oauth="apple">Apple</button>' : '') + '</div>'
-    + (oauthTimer ? '<p class="small" style="margin-top:10px">Заверши вхід у браузері й повернись сюди</p>' : '');
+    + (oauthTimer ? T('<p class="small" style="margin-top:10px">Заверши вхід у браузері й повернись сюди</p>') : '');
   const f = (id, ph, type, extra) => '<input class="field" id="' + id + '" type="' + (type || 'text') + '" placeholder="' + ph + '" autocapitalize="none" autocorrect="off" spellcheck="false"' + (extra || '') + '>';
-  const title = {password: 'Вхід за ніком і паролем', register: 'Новий акаунт AnyPlay', email: 'Надішлемо код на пошту', code: 'Код надіслано на ' + esc(authEmail)}[authMode];
+  const title = {password: T('Вхід за ніком і паролем'), register: T('Новий акаунт AnyPlay'), email: T('Надішлемо код на пошту'), code: T('Код надіслано на ') + esc(authEmail)}[authMode];
   let h = '<div class="or">' + title + '</div><form class="authf" id="authF" novalidate>';
-  if(authMode === 'register') h += f('aName', 'Ім\'я (бачитимуть друзі)', 'text', ' maxlength="40" autocapitalize="words"');
-  if(authMode === 'password' || authMode === 'register') h += f('aLogin', authMode === 'register' ? 'Нік латиницею, наприклад yura_play' : 'Нік', 'text', ' maxlength="24" autocomplete="username"')
-    + f('aPw', 'Пароль', 'password', authMode === 'register' ? ' autocomplete="new-password"' : ' autocomplete="current-password"');
-  if(authMode === 'register') h += f('aPw2', 'Пароль ще раз', 'password', ' autocomplete="new-password"');
-  if(authMode === 'email') h += f('aEmail', 'Твоя пошта', 'email', ' autocomplete="email" inputmode="email"');
-  if(authMode === 'code') h += f('aCode', 'Код з листа', 'text', ' inputmode="numeric" autocomplete="one-time-code" maxlength="8"');
+  if(authMode === 'register') h += f('aName', T('Ім\'я (бачитимуть друзі)'), 'text', ' maxlength="40" autocapitalize="words"');
+  if(authMode === 'password' || authMode === 'register') h += f('aLogin', authMode === 'register' ? T('Нік латиницею, наприклад yura_play') : T('Нік'), 'text', ' maxlength="24" autocomplete="username"')
+    + f('aPw', T('Пароль'), 'password', authMode === 'register' ? ' autocomplete="new-password"' : ' autocomplete="current-password"');
+  if(authMode === 'register') h += f('aPw2', T('Пароль ще раз'), 'password', ' autocomplete="new-password"');
+  if(authMode === 'email') h += f('aEmail', T('Твоя пошта'), 'email', ' autocomplete="email" inputmode="email"');
+  if(authMode === 'code') h += f('aCode', T('Код з листа'), 'text', ' inputmode="numeric" autocomplete="one-time-code" maxlength="8"');
   h += '<div class="err" id="aErr">' + esc(authErr) + '</div><button type="submit" class="btn"' + (authBusy ? ' disabled' : '') + '>'
-    + (authBusy ? 'Зачекай…' : authMode === 'register' ? 'Створити акаунт' : authMode === 'email' ? 'Надіслати код' : 'Увійти') + '</button><div class="links">'
-    + (authMode === 'password' ? '<button type="button" class="lnk" data-am="register">Створити акаунт</button>' : '')
-    + (authMode === 'register' ? '<button type="button" class="lnk" data-am="password">Вже є акаунт</button>' : '')
-    + (authMode === 'code' ? '<button type="button" class="lnk" id="aResend">Надіслати ще раз</button>' : '')
-    + '<button type="button" class="lnk" data-am="">Інший спосіб</button></div></form>';
+    + (authBusy ? T('Зачекай…') : authMode === 'register' ? T('Створити акаунт') : authMode === 'email' ? T('Надіслати код') : T('Увійти')) + '</button><div class="links">'
+    + (authMode === 'password' ? T('<button type="button" class="lnk" data-am="register">Створити акаунт</button>') : '')
+    + (authMode === 'register' ? T('<button type="button" class="lnk" data-am="password">Вже є акаунт</button>') : '')
+    + (authMode === 'code' ? T('<button type="button" class="lnk" id="aResend">Надіслати ще раз</button>') : '')
+    + T('<button type="button" class="lnk" data-am="">Інший спосіб</button></div></form>');
   return h;
 }
 function authWire(){
@@ -1094,15 +1096,15 @@ function authFail(t){ authErr = t; authBusy = false; authRedraw(); }
 function authRedraw(){ if(view === 'gate'){ const keep = {}; ['aName','aLogin','aPw','aPw2','aEmail','aCode'].forEach(k => { if($(k)) keep[k] = $(k).value; }); renderGate(); Object.keys(keep).forEach(k => { if($(k)) $(k).value = keep[k]; }); } }
 function authSubmit(){
   const v = id => ($(id) ? $(id).value : '').trim();
-  if(authMode === 'password'){ if(v('aLogin').length < 3 || !$('aPw').value) return authFail('Впиши нік і пароль'); authCall('/api/auth/login', {login: v('aLogin'), password: $('aPw').value}); }
+  if(authMode === 'password'){ if(v('aLogin').length < 3 || !$('aPw').value) return authFail(T('Впиши нік і пароль')); authCall('/api/auth/login', {login: v('aLogin'), password: $('aPw').value}); }
   else if(authMode === 'register'){
-    if(!/^[a-zA-Z0-9_.]{3,24}$/.test(v('aLogin'))) return authFail('Нік: від 3 до 24 символів, латинські літери, цифри, «_» і «.»');
-    if($('aPw').value.length < 6) return authFail('Пароль: щонайменше 6 символів');
-    if($('aPw').value !== $('aPw2').value) return authFail('Паролі не збігаються');
+    if(!/^[a-zA-Z0-9_.]{3,24}$/.test(v('aLogin'))) return authFail(T('Нік: 3–24 символи — латинські літери, цифри, «_» і «.»'));
+    if($('aPw').value.length < 6) return authFail(T('Пароль: щонайменше 6 символів'));
+    if($('aPw').value !== $('aPw2').value) return authFail(T('Паролі не збігаються'));
     authCall('/api/auth/register', {login: v('aLogin'), password: $('aPw').value, name: v('aName')});
   }
-  else if(authMode === 'email'){ if(v('aEmail').indexOf('@') < 1) return authFail('Перевір адресу пошти'); authEmail = v('aEmail'); authCall('/api/auth/email/start', {email: authEmail}, true); }
-  else if(authMode === 'code'){ if(v('aCode').length < 4) return authFail('Впиши код з листа'); authCall('/api/auth/email/verify', {email: authEmail, code: v('aCode')}); }
+  else if(authMode === 'email'){ if(v('aEmail').indexOf('@') < 1) return authFail(T('Перевір адресу пошти')); authEmail = v('aEmail'); authCall('/api/auth/email/start', {email: authEmail}, true); }
+  else if(authMode === 'code'){ if(v('aCode').length < 4) return authFail(T('Впиши код із листа')); authCall('/api/auth/email/verify', {email: authEmail, code: v('aCode')}); }
 }
 function authDevice(){ return {platform: H.platform || 'android', build: H.build || 0, device: H.platform === 'ios' ? 'iPhone' : H.platform === 'ipad' ? 'iPad' : 'Android'}; }
 function authCall(path, body, mail){
@@ -1111,8 +1113,8 @@ function authCall(path, body, mail){
     authBusy = false;
     const j = r.json || {};
     if(j.token){ authDone(j); return; }
-    if(mail && j.ok){ authMode = 'code'; authErr = ''; renderGate(); if($('aCode')) $('aCode').focus(); toast('Лист з кодом надіслано'); return; }
-    authFail(j.text || (r.status ? 'Не вдалося. Спробуй ще раз' : 'Немає зв\'язку з сервером'));
+    if(mail && j.ok){ authMode = 'code'; authErr = ''; renderGate(); if($('aCode')) $('aCode').focus(); toast(T('Лист із кодом надіслано')); return; }
+    authFail(j.text || (r.status ? T('Не вдалося. Спробуй ще раз') : T('Немає зв\'язку з сервером')));
   });
 }
 function authDone(j){
@@ -1124,7 +1126,7 @@ function oauthStart(provider){
   const q = new URLSearchParams(Object.assign({provider}, authDevice()));
   api('GET', '/api/auth/oauth/start?' + q).then(r => {
     const j = r.json || {};
-    if(!j.url){ toast(j.text || 'Цей спосіб входу ще не ввімкнено'); return; }
+    if(!j.url){ toast(j.text || T('Цей спосіб входу ще не ввімкнено')); return; }
     openUrl(j.url);
     let n = 0; clearInterval(oauthTimer);
     oauthTimer = setInterval(() => {
@@ -1132,7 +1134,7 @@ function oauthStart(provider){
       api('GET', '/api/auth/oauth/poll?code=' + encodeURIComponent(j.code)).then(p => {
         const pj = p.json || {};
         if(pj.token) authDone(pj);
-        else if(p.status === 404 || pj.ok === false){ clearInterval(oauthTimer); oauthTimer = 0; toast(pj.error === 'cancelled' ? 'Вхід скасовано' : 'Не вдалося увійти. Спробуй ще раз'); if(view === 'gate') renderGate(); }
+        else if(p.status === 404 || pj.ok === false){ clearInterval(oauthTimer); oauthTimer = 0; toast(pj.error === 'cancelled' ? T('Вхід скасовано') : T('Не вдалося увійти. Спробуй ще раз')); if(view === 'gate') renderGate(); }
       });
     }, 2000);
     if(view === 'gate') renderGate();
@@ -1154,55 +1156,55 @@ function setPF(p){
 }
 function saveProfile(v, okText){
   return api('POST', '/api/app/profile', v).then(r => {
-    if(r.json && r.json.profile){ setPF(r.json.profile); toast(okText || 'Профіль збережено ✓'); return true; }
-    toast((r.json && r.json.text) || 'Не вдалося зберегти'); return false;
+    if(r.json && r.json.profile){ setPF(r.json.profile); toast(okText || T('Профіль збережено ✓')); return true; }
+    toast((r.json && r.json.text) || T('Не вдалося зберегти')); return false;
   });
 }
 function renderProfile(){
   const p = PF || {name: H.user || ''}, accs = H.accounts || [];
   $('pfMain').innerHTML = '<div class="pf-head"><span class="av big">' + avInner(p.avatar, p.name) + '</span><div><b>' + esc(p.name || '') + '</b>'
-    + '<p class="small">' + (p.login ? '@' + esc(p.login) : p.username ? '@' + esc(p.username) : 'Нік ще не вибрано') + '</p>'
-    + '<div class="btns"><label class="btn">' + (p.avatar ? 'Змінити фото' : 'Додати фото') + '<input type="file" accept="image/*" id="pfFile" hidden></label>'
-    + (p.avatar ? '<button type="button" class="btn ghost" id="pfDelAv">Прибрати</button>' : '') + '</div></div></div>'
+    + '<p class="small">' + (p.login ? '@' + esc(p.login) : p.username ? '@' + esc(p.username) : T('Нік ще не вибрано')) + '</p>'
+    + '<div class="btns"><label class="btn">' + (p.avatar ? T('Змінити фото') : T('Додати фото')) + '<input type="file" accept="image/*" id="pfFile" hidden></label>'
+    + (p.avatar ? T('<button type="button" class="btn ghost" id="pfDelAv">Прибрати</button>') : '') + '</div></div></div>'
     + '<form class="authf" id="pfForm" novalidate style="margin:0;max-width:460px">'
-    + '<p class="cap">Ім\'я</p><input class="field" id="pfName" maxlength="40" value="' + esc(p.name || '') + '">'
-    + '<p class="cap mt">Нік</p><input class="field" id="pfLogin" maxlength="24" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Латиницею, за ним тебе знайдуть друзі" value="' + esc(p.login || '') + '">'
-    + '<p class="small">З ніком і паролем можна входити без Telegram, на будь-якому пристрої.</p>'
-    + '<p class="cap mt">' + (p.hasPassword ? 'Новий пароль' : 'Пароль для входу без Telegram') + '</p><input class="field" id="pfPw" type="password" autocomplete="new-password" placeholder="' + (p.hasPassword ? 'Залиш порожнім, щоб не міняти' : 'Щонайменше 6 символів') + '">'
-    + '<button type="submit" class="btn">Зберегти</button></form>';
+    + T('<p class="cap">Ім\'я</p><input class="field" id="pfName" maxlength="40" value="') + esc(p.name || '') + '">'
+    + T('<p class="cap mt">Нік</p><input class="field" id="pfLogin" maxlength="24" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Латиницею, за ним тебе знайдуть друзі" value="') + esc(p.login || '') + '">'
+    + T('<p class="small">З ніком і паролем можна входити без Telegram, на будь-якому пристрої.</p>')
+    + '<p class="cap mt">' + (p.hasPassword ? T('Новий пароль') : T('Пароль для входу без Telegram')) + '</p><input class="field" id="pfPw" type="password" autocomplete="new-password" placeholder="' + (p.hasPassword ? T('Залиш порожнім, щоб не змінювати') : T('Щонайменше 6 символів')) + '">'
+    + T('<button type="submit" class="btn">Зберегти</button></form>');
   const sw = (key, on, title, sub) => '<div class="row"><div>' + title + '<span class="s">' + sub + '</span></div><button type="button" class="sw' + (on ? ' on' : '') + '" data-pf="' + key + '" role="switch" aria-checked="' + on + '" aria-label="' + title + '"><i></i></button></div>';
-  $('pfPriv').innerHTML = sw('hideOnline', !p.hideOnline, 'Показувати, що я онлайн', 'Вимкнено: друзі бачать тебе не в мережі')
-    + sw('hideGame', !p.hideGame, 'Показувати, що я граю', 'Вимкнено: не видно, що ти зараз у грі');
+  $('pfPriv').innerHTML = sw('hideOnline', !p.hideOnline, T('Показувати, що я онлайн'), T('Вимкнено: друзі бачать тебе не в мережі'))
+    + sw('hideGame', !p.hideGame, T('Показувати, що я граю'), T('Вимкнено: друзі не бачать, що ти зараз у грі'));
   $('pfAcc').innerHTML = accs.map(a => '<button type="button" class="acc' + (a.current ? ' cur' : '') + '" data-acc="' + esc(a.id) + '"><span class="av' + (a.current ? ' cur' : '') + '">' + avInner(a.avatar, a.name) + '</span>'
-      + '<span class="n">' + esc(a.name || '?') + (a.login ? '<small>@' + esc(a.login) + '</small>' : '') + '</span><span class="t">' + (a.current ? 'зараз' : 'Перейти') + '</span></button>').join('')
-    + '<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="addAccount">+ Додати акаунт</button><button type="button" class="btn ghost" id="pfOut">Вийти з цього акаунта</button></div>';
+      + '<span class="n">' + esc(a.name || '?') + (a.login ? '<small>@' + esc(a.login) + '</small>' : '') + '</span><span class="t">' + (a.current ? T('зараз') : T('Перейти')) + '</span></button>').join('')
+    + T('<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="addAccount">+ Додати акаунт</button><button type="button" class="btn ghost" id="pfOut">Вийти з цього акаунта</button></div>');
   $('pfForm').onsubmit = e => {
     e.preventDefault();
     const v = {}, nm = $('pfName').value.trim(), lg = $('pfLogin').value.trim(), pw = $('pfPw').value;
     if(nm !== (p.name || '')) v.name = nm;
     if(lg.toLowerCase() !== (p.login || '')) v.login = lg;
-    if(pw){ if(pw.length < 6){ toast('Пароль: щонайменше 6 символів'); return; } v.password = pw; }
-    if(!Object.keys(v).length){ toast('Нічого не змінено'); return; }
+    if(pw){ if(pw.length < 6){ toast(T('Пароль: щонайменше 6 символів')); return; } v.password = pw; }
+    if(!Object.keys(v).length){ toast(T('Нічого не змінено')); return; }
     saveProfile(v);
   };
-  $('pfPriv').querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { haptic(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); saveProfile({[b.dataset.pf]: !on}, 'Збережено ✓'); });
+  $('pfPriv').querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { haptic(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); saveProfile({[b.dataset.pf]: !on}, T('Збережено ✓')); });
   $('pfAcc').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const a = accs.find(x => x.id === b.dataset.acc); if(a && !a.current){ haptic(); PF = null; act('switchAccount', a.id); go('home'); } });
   $('pfOut').onclick = () => { haptic(); act('logout'); };
   if($('pfDelAv')) $('pfDelAv').onclick = () => avatarUpload('');
-  $('pfFile').onchange = e => { const f = e.target.files && e.target.files[0]; if(!f) return; if(f.size > 12e6){ toast('Картинка завелика'); return; }
+  $('pfFile').onchange = e => { const f = e.target.files && e.target.files[0]; if(!f) return; if(f.size > 12e6){ toast(T('Фото завелике')); return; }
     // зменшуємо на телефоні до 512 px і шлемо як JPEG (сервер обріже до кола 256 px)
     const img = new Image(), url = URL.createObjectURL(f);
     img.onload = () => { const k = Math.min(1, 512 / Math.min(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url); avatarUpload(c.toDataURL('image/jpeg', 0.88).split(',')[1]); };
-    img.onerror = () => { URL.revokeObjectURL(url); toast('Це не схоже на картинку'); };
+    img.onerror = () => { URL.revokeObjectURL(url); toast(T('Цей файл не схожий на зображення')); };
     img.src = url; };
 }
 function avatarUpload(b64){
-  toast(b64 ? 'Завантажую фото…' : 'Прибираю фото…');
+  toast(b64 ? T('Завантажуємо фото…') : T('Прибираю фото…'));
   api('POST', '/api/app/profile/avatar', {image: b64}).then(r => {
-    if(r.json && r.json.profile){ setPF(r.json.profile); toast(b64 ? 'Фото оновлено ✓' : 'Фото прибрано'); }
-    else toast((r.json && r.json.text) || 'Не вдалося завантажити фото');
+    if(r.json && r.json.profile){ setPF(r.json.profile); toast(b64 ? T('Фото оновлено ✓') : T('Фото прибрано')); }
+    else toast((r.json && r.json.text) || T('Не вдалося завантажити фото'));
   });
 }
 let heroKey = '';
@@ -1220,98 +1222,98 @@ function heroUser(){
     const end = bk ? bk.end : 0, c = s.console || {};
     // гостьовий доступ (К5): граєш, поки приставка вільна; кінець — початок чужої броні, продовжувати нічого
     if(s.guest || (bk && bk.guest)){
-      if(H.busy) return '<span class="eyebrow">Гостьовий доступ</span><p class="big">Шукаємо приставку…</p><p class="lead">Це займає до хвилини.</p><div class="spin"></div>';
-      return '<span class="eyebrow">Гостьовий доступ</span>'
-        + (end > 0 ? '<div class="timer play" id="tick" data-to="' + end + '">' + dur(end - nowTs()) + '</div>' : '<p class="big">Можна грати!</p>')
-        + facts([end > 0 ? 'до <b>' + esc(fmtTime(end)) + '</b>' : '', psnFact(c)]) + '<p class="lead">Граєш, поки приставка вільна.</p>'
-        + '<div class="actions"><button type="button" class="btn" data-act="play"><i class="tri"></i>' + (H.inGame ? 'Повернутись у гру' : 'Грати') + '</button></div>';
+      if(H.busy) return T('<span class="eyebrow">Гостьовий доступ</span><p class="big">Шукаємо приставку…</p><p class="lead">Це займає до хвилини.</p><div class="spin"></div>');
+      return T('<span class="eyebrow">Гостьовий доступ</span>')
+        + (end > 0 ? '<div class="timer play" id="tick" data-to="' + end + '">' + dur(end - nowTs()) + '</div>' : T('<p class="big">Можна грати!</p>'))
+        + facts([end > 0 ? T('до <b>') + esc(fmtTime(end)) + '</b>' : '', psnFact(c)]) + T('<p class="lead">Граєш, поки приставка вільна.</p>')
+        + '<div class="actions"><button type="button" class="btn" data-act="play"><i class="tri"></i>' + (H.inGame ? T('Повернутись у гру') : T('Грати')) + '</button></div>';
     }
-    let h = '<span class="eyebrow">' + (end > 0 ? 'Можна грати!' : 'Твоя гра') + '</span>';
-    if(H.busy) return h + '<p class="big">Шукаємо приставку…</p><p class="lead">' + (end > 0 ? 'Твій час до <b>' + esc(fmtTime(end)) + '</b>. ' : '') + 'Це займає до хвилини.</p><div class="spin"></div>';
-    h += end > 0 ? '<div class="timer play" id="tick" data-to="' + end + '">' + dur(end - nowTs()) + '</div>' : '<p class="big">Можна грати!</p>';
+    let h = '<span class="eyebrow">' + (end > 0 ? T('Можна грати!') : T('Твоя гра')) + '</span>';
+    if(H.busy) return h + T('<p class="big">Шукаємо приставку…</p><p class="lead">') + (end > 0 ? T('Твій час до <b>') + esc(fmtTime(end)) + '</b>. ' : '') + T('Це займає до хвилини.</p><div class="spin"></div>');
+    h += end > 0 ? '<div class="timer play" id="tick" data-to="' + end + '">' + dur(end - nowTs()) + '</div>' : T('<p class="big">Можна грати!</p>');
     const checking = !!(bk && bk.paymentChecking);   // гра в кредит: час вийшов, оплату продовження ще перевіряють
-    h += facts([end > 0 ? 'до <b>' + esc(fmtTime(end)) + '</b>' : '', psnFact(c)]);
-    if(checking) h += '<p class="lead">Оплату продовження ще перевіряємо, тому гра йде далі. Підтвердять, і час додасться сам.</p>';
-    return h + '<div class="actions"><button type="button" class="btn" data-act="play"><i class="tri"></i>' + (H.inGame ? 'Повернутись у гру' : 'Грати') + '</button>'
-      + (checking ? '' : bk ? '<button type="button" class="btn ghost" data-tab="extend">Продовжити<span class="lg"> бронювання</span></button>' : '<button type="button" class="btn ghost" data-tab="book" data-sub="new">Забронювати час</button>') + '</div>';
+    h += facts([end > 0 ? T('до <b>') + esc(fmtTime(end)) + '</b>' : '', psnFact(c)]);
+    if(checking) h += T('<p class="lead">Оплату продовження ще перевіряємо, а гра тим часом триває. Щойно підтвердимо, час додасться сам.</p>');
+    return h + '<div class="actions"><button type="button" class="btn" data-act="play"><i class="tri"></i>' + (H.inGame ? T('Повернутись у гру') : T('Грати')) + '</button>'
+      + (checking ? '' : bk ? T('<button type="button" class="btn ghost" data-tab="extend">Продовжити<span class="lg"> бронювання</span></button>') : T('<button type="button" class="btn ghost" data-tab="book" data-sub="new">Забронювати час</button>')) + '</div>';
   }
   // 153: гостьовий доступ, а приставка зараз зайнята: хто грає (інший гість — можна «Грати замість») або до коли бронь
   if(st === 'wait' && s.guestAccess && !bk){
     const go = s.guestOther, free = s.guestFreeAt > 0 ? esc(fmtTime(s.guestFreeAt)) : '';
-    if(s.guestWait === 'kicked') return '<span class="eyebrow">Гостьовий доступ</span><p class="big">Доступ на паузі</p>'
-      + '<p class="lead">Адміністратор поки відключив твій гостьовий доступ. Напиши в підтримку, якщо це помилка.</p>';
-    if(go && go.canTakeover) return '<span class="eyebrow">Гостьовий доступ</span><p class="big">Зараз грає ' + esc(go.name || 'інший гість') + '</p>'
-      + '<p class="lead">Це теж гість. Можеш забрати приставку: у нього гра зупиниться за кілька секунд, і почнеш грати ти.</p>'
-      + (H.busy ? '<div class="spin"></div>' : '<div class="actions"><button type="button" class="btn" data-act="takeover"><i class="tri"></i>Грати замість</button>'
-        + '<button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>');
-    return '<span class="eyebrow">Гостьовий доступ</span><p class="big">Приставка зайнята</p>'
-      + '<p class="lead">Зараз іде оплачена гра' + (free ? ' до <b>' + free + '</b>' : '') + '. Коли вона закінчиться, тут з\'явиться «Грати».</p>'
-      + '<div class="actions"><button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>';
+    if(s.guestWait === 'kicked') return T('<span class="eyebrow">Гостьовий доступ</span><p class="big">Доступ на паузі</p>')
+      + T('<p class="lead">Адміністратор тимчасово вимкнув твій гостьовий доступ. Якщо це помилка, напиши в підтримку.</p>');
+    if(go && go.canTakeover) return T('<span class="eyebrow">Гостьовий доступ</span><p class="big">Зараз грає ') + esc(go.name || T('інший гість')) + '</p>'
+      + T('<p class="lead">Це теж гість. Можеш забрати приставку: його гра зупиниться за кілька секунд, і почнеш грати ти.</p>')
+      + (H.busy ? '<div class="spin"></div>' : T('<div class="actions"><button type="button" class="btn" data-act="takeover"><i class="tri"></i>Грати замість</button>')
+        + T('<button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>'));
+    return T('<span class="eyebrow">Гостьовий доступ</span><p class="big">Приставка зайнята</p>')
+      + T('<p class="lead">Зараз іде оплачена гра') + (free ? T(' до <b>') + free + '</b>' : '') + T('. Коли вона закінчиться, тут з\'явиться «Грати».</p>')
+      + T('<div class="actions"><button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>');
   }
   // приставка тримає одне підключення: поки клієнт грає на іншому своєму пристрої, тут «Грати» немає (інакше той вибило б)
   if(st === 'other_device'){
-    const dev = '«' + esc(s.otherDevice || 'іншому пристрої') + '»';
+    const dev = '«' + esc(s.otherDevice || T('іншому пристрої')) + '»';
     // новий сервер (етап 5): гру можна забрати сюди кнопкою «Грати тут», той пристрій зупинить стрім сам
-    if(s.canTakeover) return '<span class="eyebrow">Гра вже йде</span><p class="big">На іншому пристрої</p>'
-      + '<p class="lead">' + (s.otherSeen > 20 ? 'Схоже, на ' + dev + ' гру вже закрили. ' : 'Зараз ти граєш на ' + dev + '. ')
-      + 'Натисни «Грати тут», і гра продовжиться на цьому телефоні, а там зупиниться. Твій час не змінюється.</p>'
-      + (H.busy ? '<div class="spin"></div>' : '<div class="actions"><button type="button" class="btn" data-act="takeover"><i class="tri"></i>Грати тут</button><button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>');
-    return '<span class="eyebrow">Гра вже йде</span><p class="big">На іншому пристрої</p>'
-      + '<p class="lead">Зараз ти граєш на ' + dev + '. Приставка тримає лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з\'явиться кнопка «Грати».</p>'
-      + '<div class="actions"><button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>';
+    if(s.canTakeover) return T('<span class="eyebrow">Гра вже йде</span><p class="big">На іншому пристрої</p>')
+      + '<p class="lead">' + (s.otherSeen > 20 ? T('Схоже, на ') + dev + T(' гру вже закрили. ') : T('Зараз ти граєш на ') + dev + '. ')
+      + T('Натисни «Грати тут», і гра продовжиться на цьому телефоні, а на тому пристрої зупиниться. Твій час не зміниться.</p>')
+      + (H.busy ? '<div class="spin"></div>' : T('<div class="actions"><button type="button" class="btn" data-act="takeover"><i class="tri"></i>Грати тут</button><button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>'));
+    return T('<span class="eyebrow">Гра вже йде</span><p class="big">На іншому пристрої</p>')
+      + T('<p class="lead">Зараз ти граєш на ') + dev + T('. Приставка підтримує лише одне підключення: закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з\'явиться кнопка «Грати».</p>')
+      + T('<div class="actions"><button type="button" class="btn ghost" data-act="refresh">Перевірити ще раз</button></div>');
   }
-  if(st === 'no_console') return '<span class="eyebrow bad">Приставка</span><p class="big">' + (s.closed ? 'Технічні роботи' : 'Приставка зараз недоступна') + '</p>'
-    + '<p class="lead">Уже лагодимо. Бронь і оплата збережені.</p>'
-    + '<div class="actions"><button type="button" class="btn" data-act="bot">Відкрити бота</button></div>';
-  if(st === 'update') return '<span class="eyebrow">Оновлення</span><p class="big">Потрібна нова версія</p>'
-    + '<p class="lead">Ця версія вже не підключається до приставки. «Оновити» встановить нову за хвилину, вхід і броні збережуться.</p>'
-    + '<div class="actions"><button type="button" class="btn" data-act="update">Оновити</button></div>';
-  if(st === 'offline') return '<span class="eyebrow bad">Немає зв\'язку</span><p class="big">Перевір інтернет</p><p class="lead">Не вдається з\'єднатися з сервером AnyPlay.</p>'
-    + '<div class="actions"><button type="button" class="btn" data-act="retry">Спробувати ще раз</button></div>';
-  if(nx.start > 0) return '<span class="eyebrow">Твоя наступна гра</span><div class="timer" id="tick" data-to="' + nx.start + '" data-open="1">' + dur(nx.start - nowTs()) + '</div>'
-    + facts(['з <b>' + esc(fmtTime(nx.start)) + '</b> до <b>' + esc(fmtTime(nx.end)) + '</b>']) + '<p class="lead">Кнопка «Грати» з\'явиться тут сама.</p>'
-    + '<div class="actions"><button type="button" class="btn" data-tab="book" data-sub="mine">Мої броні</button><button type="button" class="btn ghost" data-tab="book" data-sub="new">Забронювати ще</button></div>';
-  return '<span class="eyebrow">Бронювання</span><p class="big">Броні поки немає</p><p class="lead">Обери час тут. Коли він настане, з\'явиться «Грати».</p>'
-    + '<div class="actions"><button type="button" class="btn" data-tab="book" data-sub="new">Забронювати</button></div>';
+  if(st === 'no_console') return T('<span class="eyebrow bad">Приставка</span><p class="big">') + (s.closed ? T('Технічні роботи') : T('Приставка зараз недоступна')) + '</p>'
+    + T('<p class="lead">Уже лагодимо. Бронь і оплата збережені.</p>')
+    + T('<div class="actions"><button type="button" class="btn" data-act="bot">Відкрити бота</button></div>');
+  if(st === 'update') return T('<span class="eyebrow">Оновлення</span><p class="big">Потрібна нова версія</p>')
+    + T('<p class="lead">Ця версія програми вже не підключається до приставки. Натисни «Оновити» — нова встановиться за хвилину, вхід і броні збережуться.</p>')
+    + T('<div class="actions"><button type="button" class="btn" data-act="update">Оновити</button></div>');
+  if(st === 'offline') return T('<span class="eyebrow bad">Немає зв\'язку</span><p class="big">Перевір інтернет</p><p class="lead">Не вдається з\'єднатися з сервером AnyPlay.</p>')
+    + T('<div class="actions"><button type="button" class="btn" data-act="retry">Спробувати ще раз</button></div>');
+  if(nx.start > 0) return T('<span class="eyebrow">Твоя наступна гра</span><div class="timer" id="tick" data-to="') + nx.start + '" data-open="1">' + dur(nx.start - nowTs()) + '</div>'
+    + facts([T('з <b>') + esc(fmtTime(nx.start)) + T('</b> до <b>') + esc(fmtTime(nx.end)) + '</b>']) + T('<p class="lead">Кнопка «Грати» з\'явиться тут сама.</p>')
+    + T('<div class="actions"><button type="button" class="btn" data-tab="book" data-sub="mine">Мої броні</button><button type="button" class="btn ghost" data-tab="book" data-sub="new">Забронювати ще</button></div>');
+  return T('<span class="eyebrow">Бронювання</span><p class="big">Броні поки немає</p><p class="lead">Обери час тут. Коли він настане, з\'явиться «Грати».</p>')
+    + T('<div class="actions"><button type="button" class="btn" data-tab="book" data-sub="new">Забронювати</button></div>');
 }
 // 125: короткі факти чіпами під таймером: «до 20:22», «PSN anyplay_ps5, спільний»
 function facts(list){ list = list.filter(Boolean); return list.length ? '<div class="facts">' + list.map(x => '<span class="chip">' + x + '</span>').join('') + '</div>' : ''; }
-function psnFact(c){ return c && c.psn ? 'PSN <b>' + esc(c.psn) + '</b>, ' + (c.own ? 'твій' : 'спільний') : ''; }
+function psnFact(c){ return c && c.psn ? 'PSN <b>' + esc(c.psn) + '</b>, ' + (c.own ? T('твій') : T('спільний')) : ''; }
 // «Передати повністю» (етап 7): друг передає мені гру; я граю в бронь друга; я віддав свою гру другові
 function heroHandoff(s, st){
   const ho = H.handoffLive || s.handoffOffer || s.handoff;
   if(!ho || !ho.owner || !ho.friend) return '';
-  const owner = esc(ho.owner.name || 'друг'), friend = esc(ho.friend.name || 'друг'), until = ho.end > 0 ? esc(fmtTime(ho.end)) : '';
+  const owner = esc(ho.owner.name || T('друг')), friend = esc(ho.friend.name || T('друг')), until = ho.end > 0 ? esc(fmtTime(ho.end)) : '';
   if(ho.role === 'friend' && ho.state === 'ready' && st !== 'play')
-    return '<span class="eyebrow">Гра від друга</span><p class="big">' + owner + ' передає тобі гру</p>'
-      + '<p class="lead">Щойно ' + owner + ' натисне «Передати», гра почнеться тут сама: тримай програму відкритою. Приставку вже знайдено, тож підключення займе кілька секунд.'
-      + (until ? ' Грати можна до <b>' + until + '</b>: це час його броні.' : '') + '</p><div class="spin"></div>'
-      + '<div class="actions"><button type="button" class="btn ghost" data-hand="decline">Відмовитись</button></div>';
+    return T('<span class="eyebrow">Гра від друга</span><p class="big">') + owner + T(' передає тобі гру</p>')
+      + T('<p class="lead">Щойно ') + owner + T(' натисне «Передати», гра почнеться тут сама: тримай програму відкритою. Приставку вже знайдено, тож підключення займе кілька секунд.')
+      + (until ? T(' Грати можна до <b>') + until + T('</b>: це час його броні.') : '') + '</p><div class="spin"></div>'
+      + T('<div class="actions"><button type="button" class="btn ghost" data-hand="decline">Відмовитись</button></div>');
   if(ho.role === 'friend' && st === 'play')
-    return '<span class="eyebrow">Гра друга</span>' + (ho.end > 0 ? '<div class="timer play" id="tick" data-to="' + ho.end + '">' + dur(ho.end - nowTs()) + '</div>' : '<p class="big">Можна грати!</p>')
-      + '<p class="lead">' + owner + ' передав тобі свою гру' + (until ? ' до <b>' + until + '</b>' : '') + '. Він може повернути її собі будь-коли, тоді гра тут зупиниться.</p>'
-      + (H.busy ? '<div class="spin"></div>' : '<div class="actions"><button type="button" class="btn" data-act="play"><i class="tri"></i>' + (H.inGame ? 'Повернутись у гру' : 'Грати') + '</button><button type="button" class="btn ghost" data-hand="giveback">Повернути гру</button></div>');
+    return T('<span class="eyebrow">Гра друга</span>') + (ho.end > 0 ? '<div class="timer play" id="tick" data-to="' + ho.end + '">' + dur(ho.end - nowTs()) + '</div>' : T('<p class="big">Можна грати!</p>'))
+      + '<p class="lead">' + owner + T(' передав тобі свою гру') + (until ? T(' до <b>') + until + '</b>' : '') + T('. Він може будь-коли повернути її собі — тоді гра тут зупиниться.</p>')
+      + (H.busy ? '<div class="spin"></div>' : '<div class="actions"><button type="button" class="btn" data-act="play"><i class="tri"></i>' + (H.inGame ? T('Повернутись у гру') : T('Грати')) + T('</button><button type="button" class="btn ghost" data-hand="giveback">Повернути гру</button></div>'));
   if(ho.role === 'owner' && ho.state === 'active' && st === 'other_device'){
     const fr = F && F.friends ? F.friends.find(f => f.id === ho.friend.id) : null, live = fr && fr.live;
-    return '<span class="eyebrow">Гра в друга</span><p class="big">Зараз грає ' + friend + '</p>'
-      + '<p class="lead">Ти передав гру другу. Час броні йде як завжди' + (until ? ', до <b>' + until + '</b>' : '') + '. Повернути гру собі можна будь-коли: у друга вона зупиниться, а тут почнеться твоя.</p>'
-      + (H.busy ? '<div class="spin"></div>' : '<div class="actions"><button type="button" class="btn" data-act="takeover"><i class="tri"></i>Повернути собі</button>'
-        + (live ? '<button type="button" class="btn ghost" data-watch="' + esc(live.code) + '">Дивитись</button>' : '') + '</div>')
-      + (live ? '' : '<p class="small" style="margin-top:10px">Дивитись гру друга можна, коли він увімкне трансляцію в програмі на комп\'ютері.</p>');
+    return T('<span class="eyebrow">Гра в друга</span><p class="big">Зараз грає ') + friend + '</p>'
+      + T('<p class="lead">Ти передав гру другу. Час броні йде як завжди') + (until ? T(', до <b>') + until + '</b>' : '') + T('. Повернути гру собі можна будь-коли: у друга вона зупиниться, а тут почнеться твоя.</p>')
+      + (H.busy ? '<div class="spin"></div>' : T('<div class="actions"><button type="button" class="btn" data-act="takeover"><i class="tri"></i>Повернути собі</button>')
+        + (live ? '<button type="button" class="btn ghost" data-watch="' + esc(live.code) + T('">Дивитись</button>') : '') + '</div>')
+      + (live ? '' : T('<p class="small" style="margin-top:10px">Дивитись гру друга можна, коли він увімкне трансляцію в програмі на комп\'ютері.</p>'));
   }
   return '';
 }
 function heroAdmin(a){
-  return '<span class="eyebrow' + (a.closed ? ' bad' : '') + '">' + (a.closed ? 'Доступ клієнтам закрито' : 'Панель адміна') + '</span>'
-    + '<p class="big">' + esc(H.busy ? 'Шукаємо приставку…' : (a.title || 'Зараз ніхто не грає')) + '</p>'
+  return '<span class="eyebrow' + (a.closed ? ' bad' : '') + '">' + (a.closed ? T('Доступ клієнтам закрито') : T('Панель адміна')) + '</span>'
+    + '<p class="big">' + esc(H.busy ? T('Шукаємо приставку…') : (a.title || T('Зараз ніхто не грає'))) + '</p>'
     + '<p class="lead">' + (a.lines || []).map(esc).join('<br>') + '</p>' + (H.busy ? '<div class="spin"></div>' : '')
-    + '<div class="actions"><button type="button" class="btn" data-act="play">Підключитись</button>'
-    + (a.current ? '<button type="button" class="btn ghost" data-act="adminKick">Завершити гру</button>' : '')
-    + '<button type="button" class="btn ghost" data-act="adminToggle">' + (a.closed ? 'Відкрити доступ' : 'Закрити доступ') + '</button></div>';
+    + T('<div class="actions"><button type="button" class="btn" data-act="play">Підключитись</button>')
+    + (a.current ? T('<button type="button" class="btn ghost" data-act="adminKick">Завершити гру</button>') : '')
+    + '<button type="button" class="btn ghost" data-act="adminToggle">' + (a.closed ? T('Відкрити доступ') : T('Закрити доступ')) + '</button></div>';
 }
-const CHIP = {hold: ['wait', 'чекає оплату'], pending_review: ['wait', 'перевіряємо оплату'], paid: ['ok', 'оплачено'], active: ['live', 'йде гра']};
+const CHIP = {hold: ['wait', T('чекає оплати')], pending_review: ['wait', T('перевіряємо оплату')], paid: ['ok', T('оплачено')], active: ['live', T('йде гра')]};
 function bookingRow(m, click){
-  const c = m.status === 'paid' && m.pay === 'wallet' ? ['ok', 'оплачено з балансу'] : CHIP[m.status] || ['', m.status];
+  const c = m.status === 'paid' && m.pay === 'wallet' ? ['ok', T('оплачено з балансу')] : CHIP[m.status] || ['', m.status];
   return '<div class="row' + (click ? ' click" data-tab="book" data-sub="mine' : '') + '"><span><span class="t">' + esc(upFirst(range(m.start, m.end))) + '</span><span class="s">'
     + esc(m.title) + ', ' + esc(priceStr(m.price)) + '</span></span><span class="chip ' + c[0] + '">' + esc(c[1]) + '</span></div>';
 }
@@ -1339,9 +1341,9 @@ function renderSide(){
   // горизонтально на телефоні місця немає — там лише кнопка в рядку з номером збірки
   const landPhone = window.innerHeight < 500 && window.innerWidth > window.innerHeight;
   if(up && up.build && H.state !== 'update' && !landPhone)
-    h += '<p class="cap">Оновлення</p><div class="row click" data-act="update"><span><span class="t">Доступна версія ' + esc(up.build) + '</span><span class="s">'
-      + esc(up.busy ? 'завантажується, AnyPlay відкриється сам' : 'встановиться сама за хвилину, вхід і броні збережуться') + '</span></span>'
-      + '<span class="chip ' + (up.busy ? 'wait' : 'live') + '">' + (up.busy ? 'триває' : 'оновити') + '</span></div>';
+    h += T('<p class="cap">Оновлення</p><div class="row click" data-act="update"><span><span class="t">Доступна версія ') + esc(up.build) + '</span><span class="s">'
+      + esc(up.busy ? T('завантажується, AnyPlay відкриється сам') : T('встановиться сама за хвилину, вхід і броні збережуться')) + '</span></span>'
+      + '<span class="chip ' + (up.busy ? 'wait' : 'live') + '">' + (up.busy ? T('триває') : T('оновити')) + '</span></div>';
   // 128: адмін — без броней, його кнопки серед плиток нижче
   if(!H.admin){
     // телефон горизонтально: усе на одному екрані, тому з рядком «Баланс» броней показуємо на одну менше
@@ -1349,31 +1351,31 @@ function renderSide(){
     // 128: телефон вертикально — найближча бронь і посилання на решту, щоб усе вмістилось без прокрутки
     const portPhone = window.innerWidth <= 520 && window.innerHeight > window.innerWidth;
     const max = land ? (window.innerHeight < 370 ? 1 : 2) : portPhone ? (window.innerHeight < 720 ? 1 : 2) : 3;
-    h += '<p class="cap capx">Мої броні' + (homeMine && homeMine.length > max ? '<button type="button" class="more" data-tab="book" data-sub="mine">Усі: ' + homeMine.length + '</button>' : '') + '</p>';
-    if(homeMine === null) h += '<p class="small" style="padding:10px 0">Завантажуємо…</p>';
-    else if(!homeMine.length) h += '<p class="small" style="padding:10px 0">Броней поки немає.</p>';
+    h += T('<p class="cap capx">Мої броні') + (homeMine && homeMine.length > max ? T('<button type="button" class="more" data-tab="book" data-sub="mine">Усі: ') + homeMine.length + '</button>' : '') + '</p>';
+    if(homeMine === null) h += T('<p class="small" style="padding:10px 0">Завантажуємо…</p>');
+    else if(!homeMine.length) h += T('<p class="small" style="padding:10px 0">Броней поки немає.</p>');
     else h += homeMine.slice(0, max).map(m => bookingRow(m, true)).join('');
     // баланс видно угорі праворуч (там же його відкривають); окремий рядок — лише на великому екрані
-    if(wal && !land && !portPhone) h += '<div class="row click" data-tab="wallet" style="margin-top:6px"><span><span class="t">Баланс</span><span class="s">оплата одним натиском</span></span>'
+    if(wal && !land && !portPhone) h += T('<div class="row click" data-tab="wallet" style="margin-top:6px"><span><span class="t">Баланс</span><span class="s">оплата одним натиском</span></span>')
       + '<span class="chip balv">' + esc(wText()) + '</span></div>';
   }
   // 128: налаштування — плитки з іконками (усе на одному екрані телефона, без прокрутки)
-  const psn = !s.myPsn ? ['', 'спільний'] : s.myPsnReady ? ['ok', s.myPsn] : ['wait', 'підключається'];
+  const psn = !s.myPsn ? ['', T('спільний')] : s.myPsnReady ? ['ok', s.myPsn] : ['wait', T('підключається')];
   const tiles = H.admin ? [
-    ['data-act="crm"', 'help', 'CRM', ['', 'броні й клієнти']],
-    ['data-tab="admpsn"', 'psn', 'Свої PSN', a && a.waiting > 0 ? ['wait', 'чекають: ' + a.waiting] : ['', 'немає заявок']],
-    ['data-tab="admshared"', 'psn', 'Спільний', ['', a ? a.shared : '']]] : [];
+    ['data-act="crm"', 'help', 'CRM', ['', T('броні й клієнти')]],
+    ['data-tab="admpsn"', 'psn', T('Свої PSN'), a && a.waiting > 0 ? ['wait', T('чекають: ') + a.waiting] : ['', T('немає заявок')]],
+    ['data-tab="admshared"', 'psn', T('Спільний'), ['', a ? a.shared : '']]] : [];
   tiles.push(
-    ['data-tab="quality"', 'pic', 'Картинка', ['', String(q.name || 'Авто').replace(/^Авто: /, '')]],
-    ['data-act="layout" data-arg="map"', 'pad', 'Джойстик', ['', 'на екрані']],
-    ['data-tab="feel"', 'vib', 'Стіки', ['', 'і вібрація']]);
+    ['data-tab="quality"', 'pic', T('Картинка'), ['', String(q.name || T('Авто')).replace(/^Авто: /, '')]],
+    ['data-act="layout" data-arg="map"', 'pad', T('Джойстик'), ['', T('на екрані')]],
+    ['data-tab="feel"', 'vib', T('Стіки'), ['', T('і вібрація')]]);
   if(!H.admin){
-    tiles.push(['data-tab="psn"', 'psn', 'Мій PSN', psn]);
-    if(document.body.classList.contains('friends')) tiles.push(['data-tab="friends"', 'gift', 'Друзі', ['', 'і подарунки']]);
+    tiles.push(['data-tab="psn"', 'psn', T('Мій PSN'), psn]);
+    if(document.body.classList.contains('friends')) tiles.push(['data-tab="friends"', 'gift', T('Друзі'), ['', T('і подарунки')]]);
     // 146: чат з підтримкою в самій програмі (webapp/support.html), без переходу в Telegram
-    tiles.push(['data-act="support"', 'help', 'Підтримка', H.support && H.support.unread ? ['wait', 'нових: ' + H.support.unread] : ['', 'чат у програмі']]);
+    tiles.push(['data-act="support"', 'help', T('Підтримка'), H.support && H.support.unread ? ['wait', T('нових: ') + H.support.unread] : ['', T('чат у програмі')]]);
   }
-  h += '<p class="cap">Налаштування</p><div class="tiles">' + tiles.map(t => '<button type="button" class="tile" ' + t[0] + '>' + ICON[t[1]]
+  h += T('<p class="cap">Налаштування</p><div class="tiles">') + tiles.map(t => '<button type="button" class="tile" ' + t[0] + '>' + ICON[t[1]]
     + '<span class="tt">' + esc(t[2]) + '</span><span class="tv ' + t[3][0] + '">' + esc(t[3][1]) + '</span></button>').join('') + '</div>';
   $('side').innerHTML = h;
 }
@@ -1429,19 +1431,19 @@ async function loadStarts(){
 function tariff(){ return B.tariffs.find(t => t.code === code); }
 function renderBook(){
   $('tabNew').classList.toggle('on', bookTab === 'new'); $('tabMine').classList.toggle('on', bookTab === 'mine');
-  $('tabMine').textContent = 'Мої броні' + (B.mine.length ? ' (' + B.mine.length + ')' : '');
+  $('tabMine').textContent = T('Мої броні') + (B.mine.length ? ' (' + B.mine.length + ')' : '');
   $('pNew').classList.toggle('hidden', bookTab !== 'new'); $('pMine').classList.toggle('hidden', bookTab !== 'mine');
   const full = B.openCount >= B.limit, closed = B.closed;
   $('fullNote').classList.toggle('hidden', !(full || closed)); $('picker').classList.toggle('hidden', full || closed);
-  $('fullText').innerHTML = closed ? 'Зараз технічні роботи, бронювання тимчасово закрите. Спробуй трохи пізніше.'
-    : 'У тебе вже <b>' + B.openCount + ' з ' + B.limit + '</b> броней: це максимум. Нову можна додати після гри або якщо скасуєш одну з них у вкладці «Мої броні».';
+  $('fullText').innerHTML = closed ? T('Зараз тривають технічні роботи, бронювання тимчасово закрите. Спробуй трохи пізніше.')
+    : T('У тебе вже <b>') + B.openCount + T(' з ') + B.limit + T('</b> броней — це максимум. Нову можна додати після гри або якщо скасуєш одну з наявних у вкладці «Мої броні».');
   const tEl = $('tariffs'); tEl.innerHTML = '';
   B.tariffs.forEach(t => { const c = document.createElement('button'); c.type = 'button'; c.className = 'opt' + (t.code === code ? ' on' : '');
-    c.innerHTML = '<span>' + (t.fixed || !/^h\d+$/.test(t.code) ? esc(t.title) : t.hours + ' год') + '</span><span class="chip">' + esc(priceStr(t.prices[method])) + '</span>';
+    c.innerHTML = '<span>' + (t.fixed || !/^h\d+$/.test(t.code) ? esc(t.title) : t.hours + T(' год')) + '</span><span class="chip">' + esc(priceStr(t.prices[method])) + '</span>';
     c.onclick = () => { code = t.code; haptic(); renderBook(); loadStarts(); }; tEl.appendChild(c); });
   const dEl = $('days'); dEl.innerHTML = '';
   B.days.forEach((d, i) => { const dt = new Date(d.date + 'T12:00:00'); const c = document.createElement('button'); c.type = 'button'; c.className = 'day' + (i === dayIdx ? ' on' : '');
-    c.innerHTML = '<span>' + (i === 0 ? 'Сьогодні' : i === 1 ? 'Завтра' : WD[dt.getDay()]) + '</span><b>' + dt.getDate() + '</b><span>' + MON[dt.getMonth()] + '</span>';
+    c.innerHTML = '<span>' + (i === 0 ? T('Сьогодні') : i === 1 ? T('Завтра') : WD[dt.getDay()]) + '</span><b>' + dt.getDate() + '</b><span>' + MON[dt.getMonth()] + '</span>';
     c.onclick = () => { dayIdx = i; haptic(); renderBook(); loadStarts(); }; dEl.appendChild(c); });
   const on = dEl.children[dayIdx]; if(on && on.scrollIntoView) try { on.scrollIntoView({block: 'nearest', inline: 'nearest'}); } catch(e) {}
   const wal = walletOn();
@@ -1453,8 +1455,8 @@ function renderBook(){
     $('payModes').innerHTML = payModesHtml(p, method, false);
     $('payModes').querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { if(b.disabled) return; bookPay = b.dataset.pm; haptic(); renderBook(); });
     $('payNeed').classList.toggle('hidden', !p.mix);
-    $('payNeed').innerHTML = p.mix ? 'На балансі ' + money(p.bal, p.cur, p.sym) + ', не вистачає ' + money(p.rest, p.cur, p.sym) + ': їх доплатиш ' + viaWord(method) + '.'
-      + (MODE === 'home' ? ' Або <button type="button" data-tab="wallet">поповни баланс</button>.' : '') : '';
+    $('payNeed').innerHTML = p.mix ? T('На балансі ') + money(p.bal, p.cur, p.sym) + T(', не вистачає ') + money(p.rest, p.cur, p.sym) + T(': їх доплатиш ') + viaWord(method) + '.'
+      + (MODE === 'home' ? T(' Або <button type="button" data-tab="wallet">поповни баланс</button>.') : '') : '';
   } else $('payNeed').classList.add('hidden');
   const mEl = $('methods'); mEl.innerHTML = '';
   B.methods.forEach(m => { const c = document.createElement('button'); c.type = 'button'; c.className = 'opt' + (m.code === method ? ' on' : '');
@@ -1464,24 +1466,24 @@ function renderBook(){
 }
 function renderStarts(){
   const el = $('starts'), t = tariff(); el.innerHTML = '';
-  $('tzNote').textContent = 'Час за годинником телефона.';
-  if(starts === null){ el.innerHTML = '<div class="note">Шукаємо вільний час…</div>'; return; }
-  if(!starts.length){ el.innerHTML = '<div class="note">На цей день такий час уже не вміщується. Обери інший день або меншу тривалість.</div>'; return; }
+  $('tzNote').textContent = T('Час указано за годинником телефона.');
+  if(starts === null){ el.innerHTML = T('<div class="note">Шукаємо вільний час…</div>'); return; }
+  if(!starts.length){ el.innerHTML = T('<div class="note">На цей день такий час уже не вміщується. Обери інший день або меншу тривалість.</div>'); return; }
   const soon = Date.now() / 1000 + 900;   // вільно просто зараз: найближчий час підписуємо «зараз»
   starts.forEach(s => { const c = document.createElement('button'); c.type = 'button'; c.className = (s === start ? 'on' : '') + (s < soon ? ' now' : '');
     // 153: «зараз» замість «зараз, до …» — інакше перша кнопка в два рядки й ряд кривий (кінець гри видно на панелі внизу)
-    c.innerHTML = hm(s) + '<small>' + (s < soon ? 'зараз' : 'до ' + hm(s + (t ? t.hours * 3600 : 0))) + '</small>';
+    c.innerHTML = hm(s) + '<small>' + (s < soon ? T('зараз') : T('до ') + hm(s + (t ? t.hours * 3600 : 0))) + '</small>';
     c.onclick = () => { start = s === start ? 0 : s; haptic(); renderStarts(); renderBar(); }; el.appendChild(c); });
 }
 function renderBar(){
   if(view !== 'book' || !B) return;
   if(bookTab !== 'new' || B.openCount >= B.limit || B.closed){ hideBar(); return; }
   const t = tariff();
-  if(!start || !t){ bar('Обери час початку', '', false, null); return; }
+  if(!start || !t){ bar(T('Обери час початку'), '', false, null); return; }
   const when = upFirst(range(start, start + t.hours * 3600)), p = payPlan(t, method, bookPay), m = x => money(x, p.cur, p.sym);
-  if(p.pay === 'wallet') bar('Оплатити з балансу ' + m(p.price), 'Бронь підтвердиться одразу, без переказу. Залишиться ' + m(p.bal - p.price) + '.', !busy, book, when);
-  else if(p.pay === 'mix') bar('Доплатити ' + m(p.rest) + ' ' + viaWord(method), 'Тримаємо місце ' + B.holdMinutes + ' хв. Після доплати спишемо ' + m(p.part) + ' з балансу.', !busy, book, when);
-  else bar('Забронювати за ' + priceStr(t.prices[method]), 'Тримаємо місце ' + B.holdMinutes + ' хв, поки оплачуєш.', !busy, book, when);
+  if(p.pay === 'wallet') bar(T('Оплатити з балансу ') + m(p.price), T('Бронь підтвердиться одразу, без переказу. Залишиться ') + m(p.bal - p.price) + '.', !busy, book, when);
+  else if(p.pay === 'mix') bar(T('Доплатити ') + m(p.rest) + ' ' + viaWord(method), T('Тримаємо місце ') + B.holdMinutes + T(' хв. Після доплати спишемо ') + m(p.part) + T(' з балансу.'), !busy, book, when);
+  else bar(T('Забронювати за ') + priceStr(t.prices[method]), T('Тримаємо місце ') + B.holdMinutes + T(' хв, поки оплачуєш.'), !busy, book, when);
 }
 async function book(){
   if(busy) return;
@@ -1494,7 +1496,7 @@ async function book(){
   haptic(); start = 0;
   if(r.json.wallet) setWallet(r.json.wallet);
   if(r.json.paid){   // оплачено з балансу: без вікна оплати, бронь одразу твоя
-    toast('Бронь оплачено з балансу, залишилось ' + money(r.json.wallet ? wBal(p.cur) : p.bal - p.price, p.cur, p.sym) + '.');
+    toast(T('Бронь оплачено з балансу, залишилось ') + money(r.json.wallet ? wBal(p.cur) : p.bal - p.price, p.cur, p.sym) + '.');
     walletRefresh(); bookTab = 'mine'; await loadBook(true); loadStarts(); return;
   }
   const pend = withPart(r.json);
@@ -1505,16 +1507,16 @@ async function book(){
 let confirmId = 0;
 function renderMine(){
   const el = $('mine'); el.innerHTML = '';
-  if(!B.mine.length){ el.innerHTML = '<p class="lead">Броней поки немає. Обери час у вкладці «Забронювати».</p>'; return; }
+  if(!B.mine.length){ el.innerHTML = T('<p class="lead">Броней поки немає. Обери час у вкладці «Забронювати».</p>'); return; }
   B.mine.forEach(m => { const c = document.createElement('div'); c.className = 'bk';
     let h = bookingRow(m, false);
-    if(m.extPending) h += '<div class="meta">Продовження до ' + hm(m.extPending.end) + ' за ' + esc(priceStr(m.extPending.price)) + ': ' + (m.extPending.status === 'hold' ? 'чекає оплати' : 'перевіряємо оплату') + '.</div>';
+    if(m.extPending) h += T('<div class="meta">Продовження до ') + hm(m.extPending.end) + T(' за ') + esc(priceStr(m.extPending.price)) + ': ' + (m.extPending.status === 'hold' ? T('чекає оплати') : T('перевіряємо оплату')) + '.</div>';
     if(m.cancelNote) h += '<div class="meta">' + esc(m.cancelNote) + '</div>';
     let b = '';
-    if(m.pending && m.status === 'hold') b += '<button type="button" class="btn sm" data-pay="' + m.id + '">Оплатити</button>';
-    if(m.pending && m.status === 'pending_review') b += '<button type="button" class="btn sm ghost" data-pay="' + m.id + '">Реквізити</button>';
-    if(m.canCancel) b += confirmId === m.id ? '<button type="button" class="btn sm ghost bad" data-yes="' + m.id + '">Так, скасувати</button><button type="button" class="btn sm ghost" data-no="1">Ні, залишити</button>'
-      : '<button type="button" class="btn sm ghost bad" data-cancel="' + m.id + '">Скасувати бронь</button>';
+    if(m.pending && m.status === 'hold') b += '<button type="button" class="btn sm" data-pay="' + m.id + T('">Оплатити</button>');
+    if(m.pending && m.status === 'pending_review') b += '<button type="button" class="btn sm ghost" data-pay="' + m.id + T('">Реквізити</button>');
+    if(m.canCancel) b += confirmId === m.id ? '<button type="button" class="btn sm ghost bad" data-yes="' + m.id + T('">Так, скасувати</button><button type="button" class="btn sm ghost" data-no="1">Ні, залишити</button>')
+      : '<button type="button" class="btn sm ghost bad" data-cancel="' + m.id + T('">Скасувати бронь</button>');
     if(b) h += '<div class="actions" style="flex-direction:row">' + b + '</div>';
     c.innerHTML = h; el.appendChild(c); });
   el.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { const m = B.mine.find(x => x.id == b.dataset.pay); if(m) openPay(m.pending, 'book'); });
@@ -1526,7 +1528,7 @@ async function cancelBooking(id){
   confirmId = 0;
   const r = await api('POST', '/api/app/book/cancel', {bookingId: id}), rf = r.json.refund;
   // гроші за скасовану бронь повертаються на баланс одразу
-  if(rf && typeof rf === 'object' && rf.to === 'wallet') toast(r.json.text || 'Бронь скасовано. ' + money(rf.amount, rf.currency, rf.symbol) + ' повернули на баланс.');
+  if(rf && typeof rf === 'object' && rf.to === 'wallet') toast(r.json.text || T('Бронь скасовано. ') + money(rf.amount, rf.currency, rf.symbol) + T(' повернули на баланс.'));
   else toast(r.json.text || errText(r));
   if(rf === 'bot') setTimeout(() => openUrl('https://t.me/play_any_bot'), 1500);   // сервер без балансу: повернення через бот
   if(r.json.wallet) setWallet(r.json.wallet);
@@ -1542,20 +1544,20 @@ function openPay(p, from){
   const top = from === 'topup', cur = p.currency || curOf(p.method);
   payBal0 = wBal(cur);
   $('sheet').classList.remove('hidden'); hideBar();
-  $('payWhen').textContent = top ? 'Поповнення балансу' : upFirst(range(p.start, p.end));
+  $('payWhen').textContent = top ? T('Поповнення балансу') : upFirst(range(p.start, p.end));
   $('payAmount').textContent = p.price ? priceStr(p.price) : money(+p.amount, cur, p.symbol);
   // змішана оплата: частину вже відклали з балансу, тут лише доплата
   const wp = p.walletPart;
   $('payPart').classList.toggle('hidden', !wp);
-  $('payPart').textContent = wp ? 'Ще ' + money(wp.amount, wp.currency || cur, wp.symbol) + ' спишемо з балансу, щойно надійде ця доплата.' : '';
-  $('payCancel').dataset.sure = ''; $('payCancel').textContent = top ? 'Скасувати поповнення' : 'Скасувати цю бронь';
+  $('payPart').textContent = wp ? T('Ще ') + money(wp.amount, wp.currency || cur, wp.symbol) + T(' спишемо з балансу, щойно надійде ця доплата.') : '';
+  $('payCancel').dataset.sure = ''; $('payCancel').textContent = top ? T('Скасувати поповнення') : T('Скасувати цю бронь');
   // 153: реквізити кроками (куди, рівно скільки, що далі); коментар до переказу («AnyPlay T5») — серед реквізитів
   $('payReq').innerHTML = payStepsHtml(p, from);
   payOpenedAt = nowTs(); payReveal();
   const review = p.status === 'pending_review';
   $('payForm').classList.toggle('hidden', review); $('payWait').classList.toggle('hidden', !review); $('payOk').classList.add('hidden');
-  if(review){ $('payWaitText').textContent = top ? 'Позначку «Я вже переказав» отримали. Перевіряємо платіж, це займає до кількох хвилин. Можна закрити це вікно: гроші з\'являться на балансі самі.'
-    : 'Позначку «Я вже переказав» отримали. Перевіряємо платіж, це займає до кількох хвилин. Можна закрити це вікно: час додасться сам.'; startPayPoll(); }
+  if(review){ $('payWaitText').textContent = top ? T('Отримали позначку «Я вже переказав». Перевіряємо платіж — це триває до кількох хвилин. Вікно можна закрити: гроші з\'являться на балансі самі.')
+    : T('Отримали твою позначку «Я вже переказав». Перевіряємо платіж — це займе до кількох хвилин. Вікно можна закрити: час додасться сам.'); startPayPoll(); }
   clearInterval(payTick); payTick = setInterval(payTimer, 1000); payTimer();
   $('sheet').querySelector('main').scrollTop = 0;
 }
@@ -1576,8 +1578,8 @@ $('payReq').addEventListener('click', e => {
 function payTimer(){
   if(!P) return;
   const left = P.holdUntil - nowTs(), mmss = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
-  $('payTimer').textContent = P.status === 'pending_review' || !(P.holdUntil > 0) ? '' : left > 0 ? (payFrom === 'topup' ? 'Чекаємо переказ ще ' : 'Місце за тобою ще ') + mmss
-    : 'Час на оплату вийшов. Якщо вже переказав, натисни «Я вже переказав».';
+  $('payTimer').textContent = P.status === 'pending_review' || !(P.holdUntil > 0) ? '' : left > 0 ? (payFrom === 'topup' ? T('Чекаємо переказ ще ') : T('Місце за тобою ще ')) + mmss
+    : T('Час на оплату вийшов. Якщо вже переказав, натисни «Я вже переказав».');
   payReveal();
 }
 function closePay(){
@@ -1597,18 +1599,18 @@ async function payDone(){
   if(r.json.paid){ payOk(); return; }
   P.status = 'pending_review';
   $('payForm').classList.add('hidden'); $('payWait').classList.remove('hidden');
-  $('payWaitText').textContent = top ? (r.json.auto ? 'Шукаємо твій платіж автоматично. Зазвичай це до двох хвилин. Можна закрити це вікно: гроші з\'являться на балансі самі.'
-      : 'Дякуємо! Адміністратор перевірить оплату, і гроші з\'являться на балансі. Ми напишемо в бот. Це вікно можна закрити.')
-    : r.json.auto ? 'Шукаємо твій платіж автоматично. Зазвичай це до двох хвилин. Можна закрити це вікно: час додасться сам, а ми напишемо в бот.'
-    : 'Дякуємо! Адміністратор перевірить оплату й підтвердить бронь. Ми напишемо в бот. Це вікно можна закрити.';
+  $('payWaitText').textContent = top ? (r.json.auto ? T('Шукаємо твій платіж автоматично. Зазвичай це займає до двох хвилин. Вікно можна закрити: гроші з\'являться на балансі самі.')
+      : T('Дякуємо! Адміністратор перевірить оплату, і гроші з\'являться на балансі. Ми напишемо тобі в боті. Це вікно можна закрити.'))
+    : r.json.auto ? T('Шукаємо твій платіж автоматично, зазвичай це до двох хвилин. Вікно можна закрити: час додасться сам, а ми напишемо тобі в боті.')
+    : T('Дякуємо! Адміністратор перевірить оплату й підтвердить бронь, а ми повідомимо тебе в боті. Це вікно можна закрити.');
   startPayPoll();
 }
 function payOk(){
   clearInterval(payPoll); haptic(); act('refresh');
   if(W) walletRefresh();
   $('payForm').classList.add('hidden'); $('payWait').classList.add('hidden'); $('payOk').classList.remove('hidden');
-  $('payOkText').innerHTML = payFrom === 'topup' ? '<b>Баланс поповнено.</b> Тепер броні й продовження можна оплачувати одним натиском.'
-    : '<b>Оплату підтверджено.</b> ' + (payFrom === 'extend' ? 'Гру продовжено, можна грати далі.' : 'Бронь твоя. У свій час у програмі з\'явиться кнопка «Грати».');
+  $('payOkText').innerHTML = payFrom === 'topup' ? T('<b>Баланс поповнено.</b> Тепер броні й продовження можна оплачувати одним натиском.')
+    : T('<b>Оплату підтверджено.</b> ') + (payFrom === 'extend' ? T('Гру продовжено, можна грати далі.') : T('Бронь твоя. У заброньований час у програмі з\'явиться кнопка «Грати».'));
 }
 function startPayPoll(){
   clearInterval(payPoll);
@@ -1622,7 +1624,7 @@ function startPayPoll(){
       if(x && x.status !== 'paid') return;
       const grew = (r.json.balances || []).some(b => b.currency === cur && +b.amount > payBal0 + 0.001);
       WDet = r.json; setWallet({balances: r.json.balances || [], primary: r.json.primary});
-      if(x || grew) payOk(); else { closePay(); toast('Це поповнення закрито: оплату за ним не знайшли. Якщо гроші вже списались, напиши в підтримку.'); }
+      if(x || grew) payOk(); else { closePay(); toast(T('Це поповнення закрито: оплату за ним не знайшли. Якщо гроші вже списались, напиши в підтримку.')); }
     }
     else { const r = await api('GET', '/api/app/book'); if(!r.json.ok || !P) return; const m = r.json.mine.find(x => x.id === P.id || (x.pending && x.pending.id === P.id));
       if(m && (m.status === 'paid' || m.status === 'active')) payOk(); }
@@ -1630,8 +1632,8 @@ function startPayPoll(){
 }
 async function payCancel(){
   if(!P) return;
-  const top = payFrom === 'topup', label = top ? 'Скасувати поповнення' : 'Скасувати цю бронь';
-  if($('payCancel').dataset.sure !== '1'){ $('payCancel').dataset.sure = '1'; $('payCancel').textContent = 'Натисни ще раз, щоб скасувати'; setTimeout(() => { $('payCancel').dataset.sure = ''; $('payCancel').textContent = label; }, 4000); return; }
+  const top = payFrom === 'topup', label = top ? T('Скасувати поповнення') : T('Скасувати цю бронь');
+  if($('payCancel').dataset.sure !== '1'){ $('payCancel').dataset.sure = '1'; $('payCancel').textContent = T('Натисни ще раз, щоб скасувати'); setTimeout(() => { $('payCancel').dataset.sure = ''; $('payCancel').textContent = label; }, 4000); return; }
   $('payCancel').dataset.sure = ''; $('payCancel').textContent = label;
   const id = top ? tpId(P) : P.id; clearInterval(payTick); clearInterval(payPoll); P = null; $('sheet').classList.add('hidden');
   if(top) await topupCancel(id); else await cancelBooking(id);
@@ -1647,21 +1649,21 @@ async function loadExtend(){
   if(r.status !== 200 || !r.json.ok){ failView(r, loadExtend); return; }
   E = r.json; show('extend');
   if(E.wallet && Array.isArray(E.wallet.balances) && !isAdmin()) W = Object.assign({}, W || {}, E.wallet);
-  if(!E.active){ $('extInfo').innerHTML = 'Продовжити можна під час гри: коли твоя бронь уже почалась. Щоб зіграти в інший час, зроби нову бронь.'; $('extPick').classList.add('hidden'); $('extPending').classList.add('hidden'); $('extModes').classList.add('hidden'); hideBar(); wChanged(); return; }
+  if(!E.active){ $('extInfo').innerHTML = T('Продовжити можна лише під час гри, коли твоя бронь уже почалася. Щоб зіграти в інший час, зроби нову бронь.'); $('extPick').classList.add('hidden'); $('extPending').classList.add('hidden'); $('extModes').classList.add('hidden'); hideBar(); wChanged(); return; }
   if(!method || !E.methods.some(m => m.code === method)) method = E.method;
   renderExtend(); wChanged();
 }
 function renderExtend(){
   $('extInfo').innerHTML = (E.paymentChecking   // гра в кредит: час броні вийшов, оплату продовження ще перевіряють
-      ? 'Твій час вийшов о <b>' + hm(E.end) + '</b>, але гра не зупинилась: поки перевіряємо оплату, грати можна до <b>' + hm(E.graceUntil) + '</b>. Щойно підтвердимо, час додасться сам.'
-      : 'Зараз твій час до <b>' + hm(E.end) + '</b>. Продовження додається одразу після нього, без перерви.') + (E.closed ? '<br>Зараз технічні роботи, продовження тимчасово закрите.' : '');
+      ? T('Твій час вийшов о <b>') + hm(E.end) + T('</b>, але гра не зупинилась: поки перевіряємо оплату, грати можна до <b>') + hm(E.graceUntil) + T('</b>. Щойно підтвердимо, час додасться сам.')
+      : T('Зараз твій час до <b>') + hm(E.end) + T('</b>. Продовження додається одразу після нього, без перерви.')) + (E.closed ? T('<br>Зараз тривають технічні роботи, тому продовження тимчасово недоступне.') : '');
   const pend = E.pending;
   $('extPending').classList.toggle('hidden', !pend); $('extPick').classList.toggle('hidden', !!pend && pend.status === 'pending_review');
   if(pend){
     const hold = pend.status === 'hold';
-    $('extPending').innerHTML = '<div class="bk"><div class="row"><span><span class="t">Продовження до ' + hm(pend.end) + '</span><span class="s">' + esc(priceStr(pend.price)) + '</span></span><span class="chip wait">'
-      + (hold ? 'чекає оплати' : 'перевіряємо оплату') + '</span></div><div class="actions" style="flex-direction:row"><button type="button" class="btn sm' + (hold ? '' : ' ghost') + '" id="extPay">' + (hold ? 'Оплатити' : 'Реквізити') + '</button>'
-      + (hold ? '<button type="button" class="btn sm ghost bad" id="extCancel">Передумав</button>' : '') + '</div></div>';
+    $('extPending').innerHTML = T('<div class="bk"><div class="row"><span><span class="t">Продовження до ') + hm(pend.end) + '</span><span class="s">' + esc(priceStr(pend.price)) + '</span></span><span class="chip wait">'
+      + (hold ? T('чекає оплати') : T('перевіряємо оплату')) + '</span></div><div class="actions" style="flex-direction:row"><button type="button" class="btn sm' + (hold ? '' : ' ghost') + '" id="extPay">' + (hold ? T('Оплатити') : T('Реквізити')) + '</button>'
+      + (hold ? T('<button type="button" class="btn sm ghost bad" id="extCancel">Передумав</button>') : '') + '</div></div>';
     $('extPay').onclick = () => openPay(pend, 'extend');
     if($('extCancel')) $('extCancel').onclick = () => cancelBooking(pend.id);
   }
@@ -1676,21 +1678,21 @@ function renderExtend(){
   const hEl = $('extHours'); hEl.innerHTML = '';
   E.options.forEach(o => { const c = document.createElement('button'); c.type = 'button'; c.className = 'opt' + (o.hours === extHours ? ' on' : '') + (o.free ? '' : ' off');
     const p = payPlan(o, method, extPay), m = x => money(x, p.cur, p.sym);
-    const price = p.pay === 'wallet' ? 'з балансу ' + m(p.price) : p.pay === 'mix' ? m(p.part) + ' + ' + m(p.rest) + ' ' + viaWord(method) : priceStr(o.prices[method] || o.price);
-    c.innerHTML = '<span>+' + o.hours + ' год, до ' + hm(E.end + o.hours * 3600) + '</span><span class="chip">' + (o.free ? esc(price) : 'зайнято') + '</span>';
-    c.onclick = () => { if(!o.free){ toast('На стільки продовжити не вийде: далі час уже заброньований.'); return; } extHours = o.hours; haptic(); renderExtend(); }; hEl.appendChild(c); });
+    const price = p.pay === 'wallet' ? T('з балансу ') + m(p.price) : p.pay === 'mix' ? m(p.part) + ' + ' + m(p.rest) + ' ' + viaWord(method) : priceStr(o.prices[method] || o.price);
+    c.innerHTML = '<span>+' + o.hours + T(' год, до ') + hm(E.end + o.hours * 3600) + '</span><span class="chip">' + (o.free ? esc(price) : T('зайнято')) + '</span>';
+    c.onclick = () => { if(!o.free){ toast(T('На стільки продовжити не вийде: далі час уже заброньований.')); return; } extHours = o.hours; haptic(); renderExtend(); }; hEl.appendChild(c); });
   $('extMethodsWrap').classList.toggle('hidden', E.methods.length < 2);
   const mEl = $('extMethods'); mEl.innerHTML = '';
   E.methods.forEach(m => { const c = document.createElement('button'); c.type = 'button'; c.className = 'opt' + (m.code === method ? ' on' : ''); c.innerHTML = '<span>' + esc(m.label) + '</span><i></i>';
     c.onclick = () => { method = m.code; haptic(); renderExtend(); }; mEl.appendChild(c); });
   const o = E.options.find(x => x.hours === extHours && x.free);
   if(E.closed || (pend && pend.status === 'pending_review')) hideBar();
-  else if(!o) bar('Обери, на скільки продовжити', '', false, null);
+  else if(!o) bar(T('Обери, на скільки продовжити'), '', false, null);
   else {
-    const p = payPlan(o, method, extPay), m = x => money(x, p.cur, p.sym), until = 'Гратимеш до ' + hm(E.end + o.hours * 3600) + '.';
-    if(p.pay === 'wallet') bar('Оплатити з балансу ' + m(p.price), 'Плюс ' + o.hours + ' год: ' + until.charAt(0).toLowerCase() + until.slice(1) + ' Залишиться ' + m(p.bal - p.price) + '. Гра не переривається.', !busy, extend);
-    else if(p.pay === 'mix') bar('Доплатити ' + m(p.rest) + ' ' + viaWord(method), until + ' Ще ' + m(p.part) + ' спишемо з балансу, щойно надійде доплата. Гра не переривається.', !busy, extend);
-    else bar('Продовжити на ' + o.hours + ' ' + hoursAcc(o.hours) + ' за ' + priceStr(o.prices[method] || o.price), until, !busy, extend);
+    const p = payPlan(o, method, extPay), m = x => money(x, p.cur, p.sym), until = T('Гратимеш до ') + hm(E.end + o.hours * 3600) + '.';
+    if(p.pay === 'wallet') bar(T('Оплатити з балансу ') + m(p.price), T('Плюс ') + o.hours + T(' год: ') + until.charAt(0).toLowerCase() + until.slice(1) + T(' Залишиться ') + m(p.bal - p.price) + T('. Гра не переривається.'), !busy, extend);
+    else if(p.pay === 'mix') bar(T('Доплатити ') + m(p.rest) + ' ' + viaWord(method), until + T(' Ще ') + m(p.part) + T(' спишемо з балансу, щойно надійде доплата. Гра не переривається.'), !busy, extend);
+    else bar(T('Продовжити на ') + o.hours + ' ' + hoursAcc(o.hours) + T(' за ') + priceStr(o.prices[method] || o.price), until, !busy, extend);
   }
 }
 async function extend(){
@@ -1703,7 +1705,7 @@ async function extend(){
   haptic(); extHours = 0;
   if(r.json.wallet) setWallet(r.json.wallet);
   if(r.json.paid){   // з балансу: час додано одразу, вікна оплати немає
-    toast('Гру продовжено на ' + hours + ' год, списано ' + money(p.price, p.cur, p.sym) + ' з балансу.');
+    toast(T('Гру продовжено на ') + hours + T(' год, списано ') + money(p.price, p.cur, p.sym) + T(' з балансу.'));
     walletRefresh(); loadExtend(); return;
   }
   const pend = withPart(r.json);
@@ -1712,7 +1714,7 @@ async function extend(){
 }
 
 // ── баланс: передоплата за гру. Суми дає сервер; спосіб оплати (з балансу чи переказом) клієнт обирає щоразу сам ──
-const CUR = {uah: 'UAH', pln: 'PLN', usdt: 'USDT'}, SYM = {UAH: '₴', PLN: 'zł', USDT: 'USDT'}, CUR_NAME = {UAH: 'Гривні', PLN: 'Злоті', USDT: 'USDT'};
+const CUR = {uah: 'UAH', pln: 'PLN', usdt: 'USDT'}, SYM = {UAH: '₴', PLN: 'zł', USDT: 'USDT'}, CUR_NAME = {UAH: T('Гривні'), PLN: T('Злоті'), USDT: 'USDT'};
 let W = null, wKey = '';   // {balances: [{currency, amount, symbol}], primary}; null — сервер без балансу або ще не відповів
 let WDet = null, wPoll = null, wDataKey = '', topCur = '', topAmt = 0, tpSwap = null, balAsk = '', balPrev = null;   // WDet — відповідь /api/app/wallet для вкладки «Баланс»
 const isAdmin = () => MODE === 'menu' ? !!G.admin : !!H.admin;
@@ -1818,17 +1820,17 @@ function payPlan(o, m, choice){
   return {cur, sym, bal, price, on, ok: on && ok, mix: on && !ok, part: on ? part : 0, rest: on ? Math.max(0, Math.round((price - part) * 100) / 100) : price,
     pay: !on ? 'transfer' : ok ? 'wallet' : 'mix', walletOk: ok, walletPart: part};
 }
-const viaWord = m => m === 'uah' ? 'карткою' : 'переказом';
+const viaWord = m => m === 'uah' ? T('карткою') : T('переказом');
 /** Дві кнопки способу оплати: «З балансу» (або «Баланс + картка», коли не вистачає) і «Переказом» */
 function payModesHtml(p, m, ext){
   const empty = !(p.bal > 0), mm = [].concat(B && B.methods || [], E && E.methods || []).find(x => x.code === m), $m = x => money(x, p.cur, p.sym);
   const mix = !ext && !p.walletOk && !empty;
-  const wl = mix ? (m === 'uah' ? 'Баланс + картка' : 'Баланс + переказ') : 'З балансу';
-  const ws = empty ? 'баланс порожній' : ext ? 'є ' + $m(p.bal) + ', не вистачить — доплатиш ' + viaWord(m)
-    : mix ? $m(p.walletPart) + ' з балансу, ' + $m(p.price - p.walletPart) + ' ' + viaWord(m) : 'є ' + $m(p.bal) + ', спишеться одразу';
-  const ts = m === 'uah' ? 'уся сума карткою, Apple Pay, Google Pay' : 'уся сума: ' + (mm ? mm.label : 'переказ');
+  const wl = mix ? (m === 'uah' ? T('Баланс + картка') : T('Баланс + переказ')) : T('З балансу');
+  const ws = empty ? T('баланс порожній') : ext ? T('є ') + $m(p.bal) + T(', не вистачить — доплатиш ') + viaWord(m)
+    : mix ? $m(p.walletPart) + T(' з балансу, ') + $m(p.price - p.walletPart) + ' ' + viaWord(m) : T('є ') + $m(p.bal) + T(', спишеться одразу');
+  const ts = m === 'uah' ? T('уся сума карткою, Apple Pay або Google Pay') : T('уся сума: ') + (mm ? mm.label : T('переказ'));
   return '<button type="button" data-pm="wallet" class="' + (p.on ? 'on' : '') + '" aria-pressed="' + p.on + '"' + (empty ? ' disabled' : '') + '>' + wl + '<small>' + esc(ws) + '</small></button>'
-    + '<button type="button" data-pm="transfer" class="' + (p.on ? '' : 'on') + '" aria-pressed="' + !p.on + '">Переказом<small>' + esc(ts) + '</small></button>';
+    + '<button type="button" data-pm="transfer" class="' + (p.on ? '' : 'on') + '" aria-pressed="' + !p.on + T('">Переказом<small>') + esc(ts) + '</small></button>';
 }
 // відповідь на бронь чи продовження з доплатою: реквізити доплати й скільки відкладено з балансу
 function withPart(j){ const p = Object.assign({}, j.pending || j); if(!p.walletPart && j.walletPart) p.walletPart = j.walletPart; return p; }
@@ -1840,7 +1842,7 @@ const tpCur = p => p.currency || curOf(p.method);
 const idv = s => /^\d+$/.test(String(s)) ? +s : s;
 // 153: валюту балансу розгорнуто кнопкою «Змінити»; способи поповнення називаємо тим, чим платять
 let wBalOpen = false;
-const TOP_NAME = {UAH: 'Картка', PLN: 'BLIK', USDT: 'USDT'};
+const TOP_NAME = {UAH: T('Картка'), PLN: 'BLIK', USDT: 'USDT'};
 async function loadWallet(keep){
   const tok = viewTok;
   if(!WDet || !keep) loadingView();
@@ -1861,12 +1863,12 @@ async function wPollTick(){
   WDet = r.json; setWallet({balances: WDet.balances || [], primary: WDet.primary || (W && W.primary)});
   // перемальовуємо лише коли щось змінилось: інакше збилось би «Натисни ще раз, щоб скасувати»
   if(wDataKeyNow() !== wDataKey) renderWallet();
-  if(grew){ haptic(); toast('Баланс поповнено. Зараз на балансі ' + wText() + '.'); act('refresh'); }
+  if(grew){ haptic(); toast(T('Баланс поповнено. Зараз на балансі ') + wText() + '.'); act('refresh'); }
 }
 function histWhen(ts){
   if(!(ts > 0)) return '';
   const d = new Date((ts - skew) * 1000), y = new Date(Date.now() - 864e5), t = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  return d.toDateString() === new Date().toDateString() ? 'сьогодні о ' + t : d.toDateString() === y.toDateString() ? 'вчора о ' + t : d.getDate() + '.' + pad2(d.getMonth() + 1) + ' о ' + t;
+  return d.toDateString() === new Date().toDateString() ? T('сьогодні о ') + t : d.toDateString() === y.toDateString() ? T('вчора о ') + t : d.getDate() + '.' + pad2(d.getMonth() + 1) + T(' о ') + t;
 }
 // 153: рахунок на оплату кроками: 1) куди (кнопка «Оплатити» відкриває банк або реквізити з «Копіювати»), 2) рівно скільки, 3) що далі.
 // Кнопки мають data-pcopy (скопіювати) і data-purl (відкрити); key — щоб запам'ятати, що клієнт уже взявся платити
@@ -1881,39 +1883,39 @@ function payMark(key){
 function payStepsHtml(p, what){
   const cur = p.currency || curOf(p.method), sum = money(+p.amount, cur, p.symbol), uah = p.method === 'uah';
   const reqs = (p.requisites || []).slice();
-  if(p.comment && !(uah && p.payUrl) && !reqs.some(x => x.value === p.comment)) reqs.push({label: 'Коментар до переказу', value: p.comment, copy: true});
+  if(p.comment && !(uah && p.payUrl) && !reqs.some(x => x.value === p.comment)) reqs.push({label: T('Коментар до переказу'), value: p.comment, copy: true});
   const reqHtml = reqs.map(x => '<div class="preq"><span><small>' + esc(x.label) + '</small><b>' + esc(x.value) + '</b></span>'
-    + (x.url ? '<button type="button" class="btn sm ghost" data-purl="' + esc(x.value) + '">Відкрити</button>'
-      : x.copy ? '<button type="button" class="btn sm ghost" data-pcopy="' + esc(x.value) + '">Копіювати</button>' : '') + '</div>').join('');
+    + (x.url ? '<button type="button" class="btn sm ghost" data-purl="' + esc(x.value) + T('">Відкрити</button>')
+      : x.copy ? '<button type="button" class="btn sm ghost" data-pcopy="' + esc(x.value) + T('">Копіювати</button>') : '') + '</div>').join('');
   const card = reqs.some(x => x.label === 'Картка');
   // крок: номер, заголовок і підпис в один рядок (праворуч може бути кнопка), а кнопки й реквізити під ним на всю ширину
   const step = (n, t, s, body, side) => '<div class="pstep"><div class="phead"><i>' + n + '</i><span><span class="pt">' + t + '</span>' + (s ? '<span class="ps">' + s + '</span>' : '') + '</span>'
     + (side || '') + '</div>' + (body || '') + '</div>';
   let h = '<div class="psteps">';
-  if(p.payUrl) h += step(1, 'Натисни «Оплатити»', uah ? 'відкриється банк, сума вже вписана' : 'відкриється сторінка оплати',
-    '<button type="button" class="btn" data-purl="' + esc(p.payUrl) + '">Оплатити ' + esc(sum) + '</button>'
-    + (reqHtml ? '<span class="ps pmore">' + (card ? 'Або переказуй на картку:' : 'Або переказуй за реквізитами:') + '</span>' + reqHtml : ''));
-  else h += step(1, card ? 'Скопіюй номер картки' : 'Скопіюй реквізити', '', reqHtml || '<span class="ps">Реквізити надішле бот.</span>');
-  h += step(2, 'Переказуй рівно, до копійки', p.auto === false ? 'так ми впізнаємо твій платіж' : 'за копійками оплата знайдеться сама',
-    '<div class="preq"><b class="psum">' + esc(sum) + '</b><button type="button" class="btn sm ghost" data-pcopy="' + esc(p.amount) + '">Копіювати</button></div>');
-  const done = what === 'topup' ? 'гроші з\'являться на балансі самі' : what === 'extend' ? 'час додасться сам' : 'бронь підтвердиться сама';
-  h += p.auto === false ? step(3, 'Натисни «Я вже переказав»', 'адміністратор перевірить оплату, і ' + done)
-    : step(3, 'Чекай 1–2 хвилини', upFirst(done));
+  if(p.payUrl) h += step(1, T('Натисни «Оплатити»'), uah ? T('відкриється банк, сума вже вписана') : T('відкриється сторінка оплати'),
+    '<button type="button" class="btn" data-purl="' + esc(p.payUrl) + T('">Оплатити ') + esc(sum) + '</button>'
+    + (reqHtml ? '<span class="ps pmore">' + (card ? T('Або переказуй на картку:') : T('Або переказуй за реквізитами:')) + '</span>' + reqHtml : ''));
+  else h += step(1, card ? T('Скопіюй номер картки') : T('Скопіюй реквізити'), '', reqHtml || T('<span class="ps">Реквізити надішле бот.</span>'));
+  h += step(2, T('Переказуй точну суму, до копійки'), p.auto === false ? T('так ми впізнаємо твій платіж') : T('за копійками ми знайдемо оплату самі'),
+    '<div class="preq"><b class="psum">' + esc(sum) + '</b><button type="button" class="btn sm ghost" data-pcopy="' + esc(p.amount) + T('">Копіювати</button></div>'));
+  const done = what === 'topup' ? T('гроші з\'являться на балансі самі') : what === 'extend' ? T('час додасться сам') : T('бронь підтвердиться сама');
+  h += p.auto === false ? step(3, T('Натисни «Я вже переказав»'), T('адміністратор перевірить оплату, і ') + done)
+    : step(3, T('Зачекай 1–2 хвилини'), upFirst(done));
   return h + '</div>';
 }
 // кнопку «Я вже переказав» видно, коли клієнт уже відкрив оплату чи скопіював реквізити, або рахунку вже кілька хвилин
 function payReady(key, since){ return paySeen(key) || (since > 0 && nowTs() - since > 180); }
 function payboxHtml(p){
   const id = esc(tpId(p)), cur = tpCur(p);
-  const h = '<div class="paybox" data-tp="' + id + '"><div class="pbhead"><span class="pbt">Поповнення на ' + money(+p.amount, cur, p.symbol) + '</span>'
-    + (p.status === 'pending_review' ? '<span class="chip wait">перевіряємо оплату</span>' : '') + '</div>';
-  if(p.status === 'pending_review') return h + '<span class="small">Позначку «Я вже переказав» отримали. Перевіряємо платіж: гроші з\'являться на балансі самі, зазвичай за кілька хвилин.</span>'
-    + '<div class="actions pbrow"><button type="button" class="btn sm ghost" data-tpay="' + id + '">Реквізити</button></div></div>';
+  const h = '<div class="paybox" data-tp="' + id + T('"><div class="pbhead"><span class="pbt">Поповнення на ') + money(+p.amount, cur, p.symbol) + '</span>'
+    + (p.status === 'pending_review' ? T('<span class="chip wait">перевіряємо оплату</span>') : '') + '</div>';
+  if(p.status === 'pending_review') return h + T('<span class="small">Отримали твою позначку «Я вже переказав». Перевіряємо платіж: гроші з\'являться на балансі самі, зазвичай за кілька хвилин.</span>')
+    + '<div class="actions pbrow"><button type="button" class="btn sm ghost" data-tpay="' + id + T('">Реквізити</button></div></div>');
   const ready = payReady('t' + tpId(p), +p.created || 0);
   return h + payStepsHtml(p, 'topup')
-    + '<div class="pbfoot">' + (ready ? '<button type="button" class="btn ghost" data-tdone="' + id + '">Я вже переказав</button>' : '')
-    + '<span class="small">' + (p.holdUntil > 0 ? 'Чекаємо переказ до ' + esc(fmtTime(p.holdUntil)) : '') + '</span>'
-    + '<button type="button" class="xlink" data-tcancel="' + id + '">Скасувати поповнення</button></div></div>';
+    + '<div class="pbfoot">' + (ready ? '<button type="button" class="btn ghost" data-tdone="' + id + T('">Я вже переказав</button>') : '')
+    + '<span class="small">' + (p.holdUntil > 0 ? T('Чекаємо переказ до ') + esc(fmtTime(p.holdUntil)) : '') + '</span>'
+    + '<button type="button" class="xlink" data-tcancel="' + id + T('">Скасувати поповнення</button></div></div>');
 }
 // 153: той самий ключ і для опитування (раніше ключі різнились, і екран перемальовувався щоразу, збиваючи «Натисни ще раз»);
 // у ключі й те, чи вже видно «Я вже переказав» (через 3 хв кнопка з'являється сама)
@@ -1927,9 +1929,9 @@ function renderWallet(){
   document.querySelectorAll('.balv').forEach(e => e.textContent = wText());
   const main = wMain(), others = (W && W.balances || []).filter(b => b.currency !== main.currency && +b.amount > 0);
   const res = (WDet.reserved || []).filter(b => +b.amount > 0), lines = [];
-  if(others.length) lines.push('Ще на балансі: ' + others.map(b => money(b.amount, b.currency, b.symbol)).join(', ') + '.');
+  if(others.length) lines.push(T('Ще на балансі: ') + others.map(b => money(b.amount, b.currency, b.symbol)).join(', ') + '.');
   // «Баланс + картка»: ця частина чекає на доплату; бронь скасується — повернеться на баланс
-  if(res.length) lines.push('Відкладено під доплату за бронь: ' + res.map(b => money(b.amount, b.currency, b.symbol)).join(', ') + '. Якщо доплата не надійде, гроші повернуться на баланс.');
+  if(res.length) lines.push(T('Відкладено під доплату за бронь: ') + res.map(b => money(b.amount, b.currency, b.symbol)).join(', ') + T('. Якщо доплата не надійде, гроші повернуться на баланс.'));
   $('wOther').classList.toggle('hidden', !lines.length);
   $('wOther').textContent = lines.join(' ');
   // валюта балансу: у чому тримати гроші; спершу показуємо, що вийде, і лише потім міняємо
@@ -1939,17 +1941,17 @@ function renderWallet(){
   // 153: вибір валюти балансу згорнуто: видно, у чому баланс, і «Змінити»
   const bOpen = wBalOpen || !!balAsk || !!balPrev;
   $('wBal').classList.toggle('hidden', !bOpen);
-  $('wBalTog').textContent = bOpen ? 'Згорнути' : 'Змінити';
-  $('wBalHint').textContent = (bOpen ? '' : 'Баланс у валюті ' + ({UAH: 'гривні', PLN: 'злоті'}[bc] || 'USDT') + '. ') + 'Поповнюй будь-чим: суму перерахуємо за курсом НБУ.';
+  $('wBalTog').textContent = bOpen ? T('Згорнути') : T('Змінити');
+  $('wBalHint').textContent = (bOpen ? '' : T('Баланс у валюті ') + ({UAH: T('гривні'), PLN: T('злоті')}[bc] || 'USDT') + '. ') + T('Поповнюй у будь-якій валюті — суму перерахуємо за курсом НБУ.');
   $('wBalHint').classList.toggle('hidden', !!balPrev);
   $('wBalBox').classList.toggle('hidden', !balPrev);
   if(balPrev){
     const ps = balPrev.parts || [], to = balPrev.to || {};
-    $('wBalBox').innerHTML = '<span class="t">' + (ps.length ? 'Баланс стане ' + money(to.amount, to.currency, to.symbol) : 'Нові поповнення зараховуватимуться в цій валюті') + '</span>'
-      + ps.map(x => '<span class="small">' + money(x.from.amount, x.from.currency, x.from.symbol) + ' → ' + money(x.to.amount, x.to.currency, x.to.symbol) + ', курс ' + esc(x.rate) + '</span>').join('')
-      + (+balPrev.fee > 0 ? '<span class="small">Комісія за зміну валюти: ' + String(balPrev.fee).replace('.', ',') + '%</span>' : '')
-      + '<div class="actions"><button type="button" class="btn sm" data-balok="1"' + (busy ? ' disabled' : '') + '>' + (ps.length ? 'Перевести' : 'Обрати') + '</button>'
-      + '<button type="button" class="btn sm ghost" data-balno="1">Скасувати</button></div>';
+    $('wBalBox').innerHTML = '<span class="t">' + (ps.length ? T('Баланс стане ') + money(to.amount, to.currency, to.symbol) : T('Нові поповнення зараховуватимуться в цій валюті')) + '</span>'
+      + ps.map(x => '<span class="small">' + money(x.from.amount, x.from.currency, x.from.symbol) + ' → ' + money(x.to.amount, x.to.currency, x.to.symbol) + T(', курс ') + esc(x.rate) + '</span>').join('')
+      + (+balPrev.fee > 0 ? T('<span class="small">Комісія за зміну валюти: ') + String(balPrev.fee).replace('.', ',') + '%</span>' : '')
+      + '<div class="actions"><button type="button" class="btn sm" data-balok="1"' + (busy ? ' disabled' : '') + '>' + (ps.length ? T('Перевести') : T('Обрати')) + '</button>'
+      + T('<button type="button" class="btn sm ghost" data-balno="1">Скасувати</button></div>');
   }
   // валюту поповнення обирають, лише коли способів оплати кілька
   $('wCur').classList.toggle('hidden', curs.length < 2);
@@ -1959,29 +1961,29 @@ function renderWallet(){
   const open = (WDet.pending || []).filter(p => p.status === 'hold' && tpCur(p) === topCur), amts = ((t.amounts || {})[topCur] || []).map(Number);
   const sel = topAmt > 0 ? topAmt : open.length ? tpBase(open[0]) : 0, own = topAmt === -1 || (sel > 0 && !amts.includes(sel));
   $('wAmts').innerHTML = amts.map(a => '<button type="button" data-amt="' + a + '" class="' + (a === sel ? 'on' : '') + '"' + (busy ? ' disabled' : '') + '>' + money(a, topCur) + '</button>').join('')
-    + '<button type="button" data-amt="own" class="' + (own ? 'on' : '') + '"' + (busy ? ' disabled' : '') + '>Інша сума</button>';
+    + '<button type="button" data-amt="own" class="' + (own ? 'on' : '') + '"' + (busy ? ' disabled' : '') + T('>Інша сума</button>');
   $('wOwn').classList.toggle('hidden', topAmt !== -1);
   const mn = (t.min || {})[topCur], mx = (t.max || {})[topCur];
-  $('wOwnAmt').placeholder = mn && mx ? 'Сума, від ' + money(mn, topCur) + ' до ' + money(mx, topCur) : 'Сума';
+  $('wOwnAmt').placeholder = mn && mx ? T('Сума, від ') + money(mn, topCur) + T(' до ') + money(mx, topCur) : T('Сума');
   $('wPending').innerHTML = (WDet.pending || []).map(payboxHtml).join('');
   const hs = WDet.history || [];
   $('wHist').innerHTML = hs.length ? hs.map(x => '<div class="row"><span><span class="t">' + esc(x.title || '') + '</span><span class="s">' + esc(x.subtitle || histWhen(x.ts)) + '</span></span>'
       + '<span class="chip' + (+x.amount > 0 ? ' ok' : '') + '">' + (+x.amount > 0 ? '+' : '') + money(x.amount, x.currency, x.symbol) + '</span></div>').join('')
-    : '<p class="small" style="padding:10px 0">Операцій поки немає. Тут буде видно поповнення, оплати з балансу й повернення.</p>';
+    : T('<p class="small" style="padding:10px 0">Операцій поки немає. Тут буде видно поповнення, оплати з балансу й повернення.</p>');
 }
 function tpScroll(p){ const el = document.querySelector('[data-tp="' + tpId(p) + '"]'); if(el && el.scrollIntoView) try { el.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch(e) {} }
 async function topUp(a){
   if(busy || !WDet) return;
   const t = WDet.topup || {}, mn = +((t.min || {})[topCur]) || 0, mx = +((t.max || {})[topCur]) || 0;
   if(!(a > 0) || (mn && a < mn) || (mx && a > mx)){
-    toast(mn && mx ? 'Поповнити можна на суму від ' + money(mn, topCur) + ' до ' + money(mx, topCur) + '.' : 'Вкажи суму поповнення.'); return; }
+    toast(mn && mx ? T('Поповнити можна на суму від ') + money(mn, topCur) + T(' до ') + money(mx, topCur) + '.' : T('Вкажи суму поповнення.')); return; }
   const mm = (t.methods || []).find(x => curOf(x.code) === topCur), m = mm ? mm.code : topCur.toLowerCase();
   const open = (WDet.pending || []).filter(p => p.status === 'hold' && tpCur(p) === topCur), same = open.find(p => tpBase(p) === a);
   if(same){ topAmt = 0; renderWallet(); tpScroll(same); return; }
   // уже чекаємо поповнення на іншу суму: замінюємо лише після другого натискання (раптом за ним уже переказали)
   if(open.length && !(tpSwap && tpSwap.a === a && Date.now() < tpSwap.until)){
     tpSwap = {a, until: Date.now() + 5000};
-    toast('Уже чекаємо поповнення на ' + money(tpBase(open[0]), topCur) + '. Натисни ще раз, щоб замінити його на ' + money(a, topCur) + '.'); return;
+    toast(T('Уже чекаємо поповнення на ') + money(tpBase(open[0]), topCur) + T('. Натисни ще раз, щоб замінити його на ') + money(a, topCur) + '.'); return;
   }
   tpSwap = null; busy = true; topAmt = a; renderWallet();
   for(const p of open) await api('POST', '/api/app/wallet/topup/cancel', {topupId: tpId(p)});
@@ -1989,8 +1991,8 @@ async function topUp(a){
   busy = false; requestSettled(r); topAmt = 0;
   if(r.status !== 200 || !r.json.ok){
     const j = r.json;
-    toast(j.error === 'limit' ? 'Уже відкрито кілька поповнень. Спершу оплати або скасуй одне з них.'
-      : j.error === 'amount' && j.min && j.max ? 'Поповнити можна на суму від ' + money(j.min, topCur) + ' до ' + money(j.max, topCur) + '.' : errText(r));
+    toast(j.error === 'limit' ? T('Уже відкрито кілька поповнень. Спершу оплати або скасуй одне з них.')
+      : j.error === 'amount' && j.min && j.max ? T('Поповнити можна на суму від ') + money(j.min, topCur) + T(' до ') + money(j.max, topCur) + '.' : errText(r));
     await loadWallet(true); return;
   }
   haptic(); $('wOwnAmt').value = '';
@@ -2004,14 +2006,14 @@ async function topupPaid(id){
   busy = false;
   if(r.status !== 200 || !r.json.ok){ toast(errText(r)); return; }
   haptic();
-  if(r.json.paid){ toast('Баланс поповнено.'); walletRefresh(); }
-  else toast(r.json.auto ? 'Шукаємо твій платіж автоматично, зазвичай до двох хвилин. Баланс поповниться сам.'
-    : 'Дякуємо! Адміністратор перевірить оплату, і гроші з\'являться на балансі. Ми напишемо в бот.');
+  if(r.json.paid){ toast(T('Баланс поповнено.')); walletRefresh(); }
+  else toast(r.json.auto ? T('Шукаємо твій платіж автоматично, зазвичай до двох хвилин. Баланс поповниться сам.')
+    : T('Дякуємо! Адміністратор перевірить оплату, і гроші з\'являться на балансі. Ми напишемо тобі в боті.'));
   if(view === 'wallet') loadWallet(true);
 }
 async function topupCancel(id){
   const r = await api('POST', '/api/app/wallet/topup/cancel', {topupId: idv(id)});
-  toast(r.status === 200 && r.json.ok ? 'Поповнення скасовано.' : r.json.error === 'paid' ? 'Це поповнення вже зараховано на баланс.' : errText(r));
+  toast(r.status === 200 && r.json.ok ? T('Поповнення скасовано.') : r.json.error === 'paid' ? T('Це поповнення вже зараховано на баланс.') : errText(r));
   if(r.json.error === 'paid') walletRefresh();
   topAmt = 0;
   if(view === 'wallet') loadWallet(true);
@@ -2027,12 +2029,12 @@ async function balCurrency(c, preview){
   busy = false; if(!preview) requestSettled(r);
   if(!r.json.ok){
     balAsk = ''; balPrev = null; renderWallet();
-    toast(r.status === 404 ? 'Зміна валюти балансу з\'явиться після оновлення сервера.' : r.json.error === 'rates' ? 'Зараз не вдалося отримати курс. Спробуй за кілька хвилин.' : errText(r));
+    toast(r.status === 404 ? T('Зміна валюти балансу з\'явиться після оновлення сервера.') : r.json.error === 'rates' ? T('Не вдалося отримати курс. Спробуй ще раз за кілька хвилин.') : errText(r));
     return;
   }
   if(preview){ balPrev = r.json; renderWallet(); return; }
   balAsk = ''; balPrev = null;
-  toast('Готово: баланс тепер у валюті ' + ({UAH: 'гривні', PLN: 'злоті'}[c] || 'USDT') + '.');
+  toast(T('Готово: баланс тепер у валюті ') + ({UAH: T('гривні'), PLN: T('злоті')}[c] || 'USDT') + '.');
   if(r.json.wallet){ WDet = Object.assign({}, WDet, r.json.wallet, {currency: c}); setWallet({balances: WDet.balances || [], primary: WDet.primary || c}); }
   renderWallet(); loadWallet(true);
 }
@@ -2056,8 +2058,8 @@ $('vWallet').addEventListener('click', e => {
   else if(b.dataset.tpay){ const p = find(b.dataset.tpay); if(p){ haptic(); openPay(p, 'topup'); } }
   else if(b.dataset.tdone) topupPaid(b.dataset.tdone);
   else if(b.dataset.tcancel){
-    if(b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'Натисни ще раз, щоб скасувати';
-      setTimeout(() => { if(b.isConnected){ b.dataset.sure = ''; b.textContent = 'Скасувати поповнення'; } }, 4000); return; }
+    if(b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = T('Натисни ще раз, щоб скасувати');
+      setTimeout(() => { if(b.isConnected){ b.dataset.sure = ''; b.textContent = T('Скасувати поповнення'); } }, 4000); return; }
     topupCancel(b.dataset.tcancel);
   }
 });
@@ -2080,82 +2082,82 @@ function renderPsn(s){
   const st = s.myPsnStatus || '', key = [st, s.myPsn, s.myPsnCode, s.myPsnLink, s.myPsnLinked].join('|');
   if(key === psnKey) return; psnKey = key;
   const el = $('psn'); let h = '';
-  const again = '<div class="actions"><button type="button" class="btn ghost" id="psnOther">Увійти в інший акаунт PSN</button></div>';
+  const again = T('<div class="actions"><button type="button" class="btn ghost" id="psnOther">Увійти в інший акаунт PSN</button></div>');
   if(!s.myPsn){
-    h = '<div class="grid2"><div class="hero"><p class="lead"><b>Грай на своєму акаунті PlayStation</b><br>Свої збереження, свій персонаж у GTA Online, свої друзі й трофеї. Без цього ти граєш на спільному акаунті AnyPlay.</p>'
-      + '<div class="actions"><button type="button" class="btn" id="psnIn">У мене є акаунт PSN: увійти</button><button type="button" class="btn ghost" id="psnNew">Створити акаунт PSN (безкоштовно)</button></div></div>'
-      + '<div><p class="cap">Як це працює</p>' + steps(['Входиш у свій PSN тут, на сайті Sony. Пароль бачить лише Sony.', 'Адміністратор додає твій профіль на приставку (кілька хвилин).',
-        'Ти підтверджуєш вхід на приставці за посиланням, яке з\'явиться тут.']) + '</div></div>';
+    h = T('<div class="grid2"><div class="hero"><p class="lead"><b>Грай на своєму акаунті PlayStation</b><br>Свої збереження, свій персонаж у GTA Online, свої друзі й трофеї. Інакше ти граєш на спільному акаунті AnyPlay.</p>')
+      + T('<div class="actions"><button type="button" class="btn" id="psnIn">У мене є акаунт PSN: увійти</button><button type="button" class="btn ghost" id="psnNew">Створити акаунт PSN (безкоштовно)</button></div></div>')
+      + T('<div><p class="cap">Як це працює</p>') + steps([T('Входиш у свій PSN тут, на сайті Sony. Пароль бачить лише Sony.'), T('Адміністратор додає твій профіль на приставку. Це займе кілька хвилин.'),
+        T('Вхід на приставці підтвердиш за посиланням, яке з\'явиться тут.')]) + '</div></div>';
   } else if(st === 'ready'){
-    h = '<div class="hero"><span class="eyebrow">Готово</span><p class="lead"><b>Твій акаунт PSN ' + esc(s.myPsn) + ' підключено.</b><br>У час броні ти граєш на ньому: зі своїми збереженнями і друзями. Нічого налаштовувати більше не треба.</p>' + again + '</div>';
+    h = T('<div class="hero"><span class="eyebrow">Готово</span><p class="lead"><b>Твій акаунт PSN ') + esc(s.myPsn) + T(' підключено.</b><br>Під час броні граєш на ньому — зі своїми збереженнями й друзями. Більше нічого налаштовувати не треба.</p>') + again + '</div>';
   } else if(st === 'qr_sent' && (s.myPsnLink || s.myPsnCode)){
-    const list = (s.myPsnLink ? ['Натисни кнопку нижче: відкриється сторінка Sony.', 'Увійди там у той самий акаунт PSN.'] : ['Адміністратор надіслав код для входу.'])
-      .concat(s.myPsnCode ? ['Якщо Sony спитає код, він має збігатися з цим:'] : []);
-    h = '<div class="grid2"><div class="hero"><span class="eyebrow">Останній крок</span><p class="lead"><b>Увійди у свій PSN на приставці</b><br>Акаунт: ' + esc(s.myPsn) + '</p>'
+    const list = (s.myPsnLink ? [T('Натисни кнопку нижче: відкриється сторінка Sony.'), T('Увійди там у той самий акаунт PSN.')] : [T('Адміністратор надіслав код для входу.')])
+      .concat(s.myPsnCode ? [T('Якщо Sony попросить код, він має збігатися з цим:')] : []);
+    h = T('<div class="grid2"><div class="hero"><span class="eyebrow">Останній крок</span><p class="lead"><b>Увійди у свій PSN на приставці</b><br>Акаунт: ') + esc(s.myPsn) + '</p>'
       + (s.myPsnCode ? '<div class="code">' + esc(s.myPsnCode) + '</div>' : '')
-      + '<div class="actions">' + (s.myPsnLink ? '<button type="button" class="btn" id="psnLink">Відкрити сторінку входу Sony</button>' : '')
-      + '<button type="button" class="btn ghost" id="psnDone">Вхід на приставці підтвердив</button></div></div>'
-      + '<div><p class="cap">Що зробити</p>' + steps(list) + '</div></div>';
+      + '<div class="actions">' + (s.myPsnLink ? T('<button type="button" class="btn" id="psnLink">Відкрити сторінку входу Sony</button>') : '')
+      + T('<button type="button" class="btn ghost" id="psnDone">Вхід на приставці підтвердив</button></div></div>')
+      + T('<div><p class="cap">Що зробити</p>') + steps(list) + '</div></div>';
   } else if(st === 'signed_in'){
-    h = '<div class="hero"><span class="eyebrow">Майже готово</span><p class="lead">Ти підтвердив вхід на приставці (акаунт ' + esc(s.myPsn) + '). Адміністратор завершує підключення, зазвичай це 1–2 хвилини. Ми напишемо в бот, а тут статус оновиться сам.</p><div class="spin"></div></div>';
+    h = T('<div class="hero"><span class="eyebrow">Майже готово</span><p class="lead">Ти підтвердив вхід на приставці (акаунт ') + esc(s.myPsn) + T('). Адміністратор завершує підключення, зазвичай це займає 1–2 хвилини. Ми напишемо тобі в боті, а статус тут оновиться сам.</p><div class="spin"></div></div>');
   } else {
-    h = '<div class="hero"><span class="eyebrow">' + (s.myPsnLinked ? 'Вхід у PSN виконано' : 'Заявку прийнято') + '</span><p class="lead">Акаунт: <b>' + esc(s.myPsn) + '</b>. '
-      + (s.myPsnLinked ? 'Адміністратор додає твій профіль на приставку, зазвичай це кілька хвилин. Щойно буде готово, тут з\'явиться останній крок, а ми напишемо в бот.'
-        : 'Лишилось увійти у свій PSN, щоб програма могла підключатися під твоїм акаунтом.') + '</p>'
-      + (s.myPsnLinked ? '<div class="spin"></div>' + again : '<div class="actions"><button type="button" class="btn" id="psnIn">Увійти в PSN</button></div>') + '</div>';
+    h = '<div class="hero"><span class="eyebrow">' + (s.myPsnLinked ? T('Вхід у PSN виконано') : T('Заявку прийнято')) + T('</span><p class="lead">Акаунт: <b>') + esc(s.myPsn) + '</b>. '
+      + (s.myPsnLinked ? T('Адміністратор додає твій профіль на приставку, зазвичай це займає кілька хвилин. Щойно все буде готово, тут з\'явиться останній крок, а ми напишемо тобі в боті.')
+        : T('Лишилось увійти у свій PSN, щоб програма могла підключатися під твоїм акаунтом.')) + '</p>'
+      + (s.myPsnLinked ? '<div class="spin"></div>' + again : T('<div class="actions"><button type="button" class="btn" id="psnIn">Увійти в PSN</button></div>')) + '</div>';
   }
   el.innerHTML = h;
-  const login = create => { if(native){ psnBusy = true; native.psnLogin(!!create); } else toast('Вхід у PSN працює лише в програмі'); };
+  const login = create => { if(native){ psnBusy = true; native.psnLogin(!!create); } else toast(T('Вхід у PSN працює лише в програмі')); };
   if($('psnIn')) $('psnIn').onclick = () => login(false);
   if($('psnNew')) $('psnNew').onclick = () => login(true);
   if($('psnOther')) $('psnOther').onclick = () => login(false);
   if($('psnLink')) $('psnLink').onclick = () => openUrl(s.myPsnLink);
   if($('psnDone')) $('psnDone').onclick = async () => { const r = await api('POST', '/api/app/psn/done', {});
-    toast(r.json.ok ? 'Дякуємо! Адміністратор завершує підключення, ще 1–2 хвилини.' : errText(r)); psnKey = ''; loadPsn(); };
+    toast(r.json.ok ? T('Дякуємо! Адміністратор завершує підключення, ще 1–2 хвилини.') : errText(r)); psnKey = ''; loadPsn(); };
 }
 
 // ── як керувати самою приставкою ──
 // 130: «Як керувати» — розділи (GTA VI, GTA V, приставка), усередині картки за групами кнопок, ключі в одну колонку
 const HELP = [
-  ['Меню приставки', [
-    [['PS'], 'Швидке меню: звук, друзі, перемикання між грою і меню. Ще раз PS ховає його.'],
-    [['PS', '1 с'], 'Тримай PS секунду: головний екран PS5 зі списком ігор. Гра при цьому не закривається.'],
-    [['✕', '○'], 'Рух меню хрестовиною або лівим стіком, ✕ підтверджує, ○ назад.'],
-    [['OPTIONS'], 'На головному екрані наведи на гру й натисни: там «Закрити гру».']]],
-  ['Ігри', [
-    [['← →', '✕'], 'Запустити гру: обери її на головному екрані й натисни ✕.'],
-    [['PS', '✕'], 'Інша гра: головний екран, обери гру, погодься закрити попередню.'],
-    [['OPTIONS'], 'У самій грі: пауза, карта й налаштування.'],
-    [['Create'], 'Овальна кнопка ліворуч від PS: знімки й відео екрана.']]],
-  ['Стіки й тачпад', [
-    [['L3'], 'Натиснути лівий стік: двічі швидко торкнись лівого стіка й тримай палець.'],
-    [['R3'], 'Натиснути правий стік: так само двічі торкнись правого стіка й тримай.'],
-    [['L3', 'R3'], 'Окремі кнопки L3 і R3 можна додати: плитка «Джойстик» → «L3 окремо» і «R3 окремо».'],
-    [['Тачпад'], 'Прямокутник між L і R: короткий дотик як натискання, ковзання як свайп.']]],
+  [T('Меню приставки'), [
+    [['PS'], T('Швидке меню: звук, друзі, перемикання між грою і меню. Повторне натискання PS його ховає.')],
+    [['PS', T('1 с')], T('Утримуй PS секунду, щоб відкрити головний екран PS5 зі списком ігор. Гра при цьому не закриється.')],
+    [['✕', '○'], T('Рух у меню — хрестовиною або лівим стіком. ✕ — підтвердити, ○ — назад.')],
+    [['OPTIONS'], T('На головному екрані наведи на гру, натисни Options і обери «Закрити гру».')]]],
+  [T('Ігри'), [
+    [['← →', '✕'], T('Запустити гру: обери її на головному екрані й натисни ✕.')],
+    [['PS', '✕'], T('Інша гра: вийди на головний екран, обери гру й погодься закрити попередню.')],
+    [['OPTIONS'], T('У самій грі: пауза, карта й налаштування.')],
+    [['Create'], T('Овальна кнопка ліворуч від PS: знімки й відео екрана.')]]],
+  [T('Стіки й тачпад'), [
+    [['L3'], T('Натиснути лівий стік: швидко двічі торкнись його й не відпускай палець.')],
+    [['R3'], T('Натиснути правий стік: двічі швидко торкнись правого стіка й тримай палець.')],
+    [['L3', 'R3'], T('Окремі кнопки L3 і R3 можна додати: плитка «Джойстик» → «L3 окремо» і «R3 окремо».')],
+    [[T('Тачпад')], T('Прямокутник між L і R: короткий дотик — натискання, ковзання — свайп.')]]],
   ['AnyPlay', [
-    [['⋯'], 'Меню AnyPlay: кнопка з крапками або «Назад». Час, продовження, якість, кнопки, вихід.'],
-    [['Геймпад'], 'Свій геймпад через Bluetooth чи кабель: кнопки на екрані горизонтально сховаються самі.'],
-    [['Вийти'], 'Закінчити гру: меню AnyPlay → «Вийти з гри». Приставку вимикати не треба.']]]
+    [['⋯'], T('Меню AnyPlay: кнопка з крапками або «Назад». Тут час, продовження, якість, кнопки й вихід.')],
+    [[T('Геймпад')], T('Підключи свій геймпад через Bluetooth чи кабель — у горизонтальному режимі кнопки на екрані сховаються самі.')],
+    [[T('Вийти')], T('Закінчити гру: меню AnyPlay → «Вийти з гри». Приставку вимикати не треба.')]]]
 ];
 // 145: клавіатура й миша на iPad — та сама розкладка, що на Mac (gui/res/anyplay-controls-gta6.json, KeyLayout.swift)
-const KEYS_IOS = ['Клавіатура й миша (як на Mac)', [
-  [['W A S D'], 'Рух. У транспорті: W газ, S гальмо, A D кермо'],
-  [['Миша', 'трекпад'], 'Камера (правий стік)'],
-  [['ПКМ', 'ЛКМ'], 'Приціл (L2) і постріл (R2)'],
-  [['Space'], 'Стрибок (✕), у транспорті ручне гальмо'],
-  [['Shift'], 'Біг (L3)'],
-  [['Ctrl'], 'Присісти (○)'],
-  [['E', 'F'], 'Взаємодія, сісти в авто і вийти (△)'],
-  [['R'], 'Ближній бій (□)'],
-  [['Q'], 'Укриття (R1)'],
-  [['Tab', '1–8'], 'Колесо зброї (L1) і зброя за номером'],
-  [['C'], 'Глянути назад (R3)'],
-  [['T X Z G'], 'Телефон, радіо, навігація, підірвати (стрілки)'],
-  [['Esc', 'M', 'P'], 'Пауза, мапа, кнопка PS'],
-  [['↑ ↓ ← →', 'Enter', 'Backspace'], 'Меню гри: вибір і назад'],
-  [['U'], 'Пішки чи транспорт вручну (режим і так перемикається сам)'],
-  [['`'], 'Меню AnyPlay (на геймпаді: Create + Options разом)']]];
-const GTA = {"gta6":[["Пішки",[["L2","Приціл, розмова"],["R2","Постріл, кинути, схопити"],["R1","Укриття, пірнути"],["△","Взаємодія, сісти в авто"],["○","Присісти / відпочити"],["✕","Стрибок, лізти, парашут"],["□","Ближній бій"],["L3","Біг, швидше плисти"],["R3","Глянути назад, з ПКМ огляд"],["L1","Сховати / колесо зброї"],["L1","Сховати або дістати зброю"],["↑","Телефон / WAiNK"],["←","Радіо / меню радіо"],["↓","Ціль / навігація"],["→","Підірвати / напарник"],["R1 + →","Змінити героя (Джейсон, Люсія)"],["L3 + R3","Концентрація"]]],["Транспорт",[["R2","Газ, педалі"],["L2","Гальмо, задній хід"],["✕","Ручне гальмо"],["△","Вийти / зупинитись і вийти"],["L3","Сигнал, нітро"],["○","Фари / пригнутися"],["R1","Стріляти з авто, жест"],["□","Удар, відбитись"],["R3","Крикнути / глянути назад"],["L1","Пістолет / зброя авто"],["↑","Телефон / взаємодія"],["←","Поворотник / меню авто"],["↓","Дані авто / навігація"],["→","Поворотник / напарник"],["R1 + →","Змінити героя (Джейсон, Люсія)"]]],["Авіація",[["R2","Тяга, набір висоти"],["L2","Менше тяги, зниження"],["□","Поворот вліво"],["○","Поворот вправо"],["L3","Шасі"],["R1","Зброя"],["△","Вийти"],["R3","Глянути назад"],["L1","Вибір зброї (тримай)"],["↑","Телефон"],["←","Радіо / меню"],["↓","Ціль / навігація"]]]],"gta5":[["Пішки",[["✕","Біг (спринт)"],["□","Стрибок / перелізти"],["L3","Режим стелсу (присісти)"],["R1","Укриття"],["R2","Вогонь / удар"],["L2","Прицілювання"],["L1","Колесо зброї"],["○","Перезарядка"],["→","Взаємодія"],["△","Сісти в транспорт, взаємодія"],["L3 + R3","Особлива здібність"],["Create","Змінити камеру"],["R3","Подивитися назад"],["↓","Колесо персонажів (утримувати)"],["↓","Масштаб радара"],["Create","Меню взаємодії"]]],["Транспорт",[["R2","Газ"],["L2","Гальмо / задній хід"],["R1","Ручне гальмо"],["△","Вийти з транспорту"],["L3","Клаксон"],["→","Фари"],["←","Радіо (колесо станцій)"],["○","Кінематографічна камера"],["✕","Пригнутися"],["L1","Прицілитися з авто"],["R1","Стріляти з авто"],["Create","Змінити камеру"],["R3","Подивитися назад"],["L3 + R3","Особлива здібність"],["□","Зброя транспорту"]]],["Авіація",[["R2","Газ (тяга)"],["L2","Гальмо / зниження"],["L1","Кермо напряму вліво"],["R1","Кермо напряму вправо"],["L3","Шасі"],["□","Зброя"],["R3","Камера зброї"],["△","Вийти"],["Create","Змінити камеру"]]]]};
+const KEYS_IOS = [T('Клавіатура й миша (як на Mac)'), [
+  [['W A S D'], T('Рух. У транспорті: W — газ, S — гальмо, A/D — кермо')],
+  [[T('Миша'), T('трекпад')], T('Камера (правий стік)')],
+  [[T('ПКМ'), T('ЛКМ')], T('Приціл (L2) і постріл (R2)')],
+  [['Space'], T('Стрибок (✕), у транспорті ручне гальмо')],
+  [['Shift'], T('Біг (L3)')],
+  [['Ctrl'], T('Присісти (○)')],
+  [['E', 'F'], T('Взаємодія, сісти в авто і вийти (△)')],
+  [['R'], T('Ближній бій (□)')],
+  [['Q'], T('Укриття (R1)')],
+  [['Tab', '1–8'], T('Колесо зброї (L1) і зброя за номером')],
+  [['C'], T('Глянути назад (R3)')],
+  [['T X Z G'], T('Телефон, радіо, навігація, підірвати (стрілки)')],
+  [['Esc', 'M', 'P'], T('Пауза, мапа, кнопка PS')],
+  [['↑ ↓ ← →', 'Enter', 'Backspace'], T('Меню гри: вибір і назад')],
+  [['U'], T('Перемкнути пішки/транспорт вручну (зазвичай режим перемикається сам)')],
+  [['`'], T('Меню AnyPlay (на геймпаді: Create + Options разом)')]]];
+const GTA = {"gta6":[[T("Пішки"),[["L2",T("Приціл, розмова")],["R2",T("Постріл, кинути, схопити")],["R1",T("Укриття, пірнути")],["△",T("Взаємодія, сісти в авто")],["○",T("Присісти / відпочити")],["✕",T("Стрибок, лізти, парашут")],["□",T("Ближній бій")],["L3",T("Біг, швидше плисти")],["R3",T("Глянути назад, з ПКМ огляд")],["L1",T("Сховати / колесо зброї")],["L1",T("Сховати або дістати зброю")],["↑",T("Телефон / WAiNK")],["←",T("Радіо / меню радіо")],["↓",T("Ціль / навігація")],["→",T("Підірвати / напарник")],["R1 + →",T("Змінити героя (Джейсон, Люсія)")],["L3 + R3",T("Концентрація")]]],[T("Транспорт"),[["R2",T("Газ, педалі")],["L2",T("Гальмо, задній хід")],["✕",T("Ручне гальмо")],["△",T("Вийти / зупинитись і вийти")],["L3",T("Сигнал, нітро")],["○",T("Фари / пригнутися")],["R1",T("Стріляти з авто, жест")],["□",T("Удар, відбитись")],["R3",T("Крикнути / глянути назад")],["L1",T("Пістолет / зброя авто")],["↑",T("Телефон / взаємодія")],["←",T("Поворотник / меню авто")],["↓",T("Дані авто / навігація")],["→",T("Поворотник / напарник")],["R1 + →",T("Змінити героя (Джейсон, Люсія)")]]],[T("Авіація"),[["R2",T("Тяга, набір висоти")],["L2",T("Менше тяги, зниження")],["□",T("Поворот вліво")],["○",T("Поворот вправо")],["L3",T("Шасі")],["R1",T("Зброя")],["△",T("Вийти")],["R3",T("Глянути назад")],["L1",T("Вибір зброї (тримай)")],["↑",T("Телефон")],["←",T("Радіо / меню")],["↓",T("Ціль / навігація")]]]],"gta5":[[T("Пішки"),[["✕",T("Біг (спринт)")],["□",T("Стрибок / перелізти")],["L3",T("Режим стелсу (присісти)")],["R1",T("Укриття")],["R2",T("Вогонь / удар")],["L2",T("Прицілювання")],["L1",T("Колесо зброї")],["○",T("Перезарядка")],["→",T("Взаємодія")],["△",T("Сісти в транспорт, взаємодія")],["L3 + R3",T("Особлива здібність")],["Create",T("Змінити камеру")],["R3",T("Подивитися назад")],["↓",T("Колесо персонажів (тримай)")],["↓",T("Масштаб радара")],["Create",T("Меню взаємодії")]]],[T("Транспорт"),[["R2",T("Газ")],["L2",T("Гальмо / задній хід")],["R1",T("Ручне гальмо")],["△",T("Вийти з транспорту")],["L3",T("Клаксон")],["→",T("Фари")],["←",T("Радіо (колесо станцій)")],["○",T("Кінематографічна камера")],["✕",T("Пригнутися")],["L1",T("Прицілитися з авто")],["R1",T("Стріляти з авто")],["Create",T("Змінити камеру")],["R3",T("Подивитися назад")],["L3 + R3",T("Особлива здібність")],["□",T("Зброя транспорту")]]],[T("Авіація"),[["R2",T("Газ (тяга)")],["L2",T("Гальмо / зниження")],["L1",T("Кермо напряму вліво")],["R1",T("Кермо напряму вправо")],["L3",T("Шасі")],["□",T("Зброя")],["R3",T("Камера зброї")],["△",T("Вийти")],["Create",T("Змінити камеру")]]]]};
 let gtaGame = 'gta6', gtaMode = 0;
 try { gtaGame = localStorage.getItem('gtaGame') || 'gta6'; } catch(e) {}
 if(!['gta6', 'gta5', 'ps'].includes(gtaGame)) gtaGame = 'gta6';
@@ -2170,13 +2172,13 @@ function gtaGroup(k){
   if(/^[↑↓←→]/.test(k)) return 3;
   return 4;
 }
-const GTA_GROUPS = ['Курки й бампери', 'Кнопки ✕ ○ □ △', 'Стіки (натиснути)', 'Стрілки', 'Комбінації та інше'];
+const GTA_GROUPS = [T('Курки й бампери'), T('Кнопки ✕ ○ □ △'), T('Стіки (натиснути)'), T('Стрілки'), T('Комбінації та інше')];
 function helpCard(title, rows){
   return '<div class="hcard"><p class="cap">' + esc(title) + '</p>' + rows.map(r => '<div class="hrow"><span class="hk">' + r[0].map(keyChip).join('') + '</span><span class="ht">' + esc(r[1]) + '</span></div>').join('') + '</div>';
 }
 function renderGta(){
   const el = $('helpBody'); if(!el) return;
-  let h = '<div class="hseg">' + segHtml('gg', ['GTA VI', 'GTA V', 'Приставка'], ['gta6', 'gta5', 'ps'].indexOf(gtaGame)) + '</div>';
+  let h = '<div class="hseg">' + segHtml('gg', ['GTA VI', 'GTA V', T('Приставка')], ['gta6', 'gta5', 'ps'].indexOf(gtaGame)) + '</div>';
   if(gtaGame === 'ps') h += '<div class="hgrid">' + HELP.concat(APPLE ? [KEYS_IOS] : []).map(c => helpCard(c[0], c[1])).join('') + '</div>';
   else {
     const modes = GTA[gtaGame]; if(gtaMode >= modes.length) gtaMode = 0;
@@ -2189,7 +2191,7 @@ function renderGta(){
       const row = [k.split(' + '), r[1]]; seen[k] = row; groups[gtaGroup(k)].push(row);
     });
     h += '<div class="hgrid">' + groups.map((g, i) => g.length ? helpCard(GTA_GROUPS[i], g) : '').join('') + '</div>';
-    if(modes[gtaMode][1].some(r => /L3|R3/.test(r[0]))) h += '<p class="small mt">L3 і R3: двічі швидко торкнись стіка й тримай палець. Або додай окремі кнопки: «Джойстик» → «L3 окремо», «R3 окремо».</p>';
+    if(modes[gtaMode][1].some(r => /L3|R3/.test(r[0]))) h += T('<p class="small mt">L3 і R3: двічі швидко торкнись стіка й тримай палець. Або додай окремі кнопки: «Джойстик» → «L3 окремо», «R3 окремо».</p>');
   }
   el.innerHTML = h;
   el.querySelectorAll('[data-gg]').forEach(b => b.onclick = () => { haptic(); gtaGame = ['gta6', 'gta5', 'ps'][+b.dataset.gg]; gtaMode = 0; try { localStorage.setItem('gtaGame', gtaGame); } catch(e) {} renderGta(); });
@@ -2202,9 +2204,9 @@ function loadHelp(){
 
 // ── 125: вібрація (AnyPlayHaptics.kt) і статистика під час гри (AnyPlayStatsHud.kt) ──
 // 138: стіки (AnyPlaySticks.kt, Sticks у GamepadInput.swift)
-const STK_C = ['Плавно', 'Звичайно', 'Різко'], STK_D = ['Мала', 'Середня', 'Велика'], STK_T = ['Короткий', 'Середній', 'Довгий'];
-const STK_CN = ['Легке відхилення: персонаж іде повільно, біг лише біля краю. Найточніше.', 'Іти до половини ходу, далі біг.', 'Біг майже з першого руху, для швидкої реакції.'];
-const FEEL_R = ['Вимк.', 'Слабка', 'Середня', 'Сильна'], FEEL_B = ['Вимк.', 'Легка', 'Сильна'], HUD = ['Вимк.', 'Коротко', 'Докладно'];
+const STK_C = [T('Плавно'), T('Звичайно'), T('Різко')], STK_D = [T('Мала'), T('Середня'), T('Велика')], STK_T = [T('Короткий'), T('Середній'), T('Довгий')];
+const STK_CN = [T('Легке відхилення стіка — персонаж іде повільно, біг лише біля краю. Найточніше керування.'), T('До половини ходу персонаж іде, далі біжить.'), T('Біг майже одразу — для швидкої реакції.')];
+const FEEL_R = [T('Вимк.'), T('Слабка'), T('Середня'), T('Сильна')], FEEL_B = [T('Вимк.'), T('Легка'), T('Сильна')], HUD = [T('Вимк.'), T('Коротко'), T('Докладно')];
 let FV = null;
 function feelInfo(){ return nativeJson('feel') || FV || {rumble: 2, buttons: 1, analog: false, amp: true}; }
 function segHtml(key, list, v){
@@ -2213,27 +2215,27 @@ function segHtml(key, list, v){
 function feelBox(){
   const f = FV = feelInfo();
   const row = (t, test, seg, note) => '<div class="setrow"><div class="top2"><span class="t">' + t + '</span>'
-    + (test ? '<button type="button" class="try" data-vt="' + test + '">Спробувати</button>' : '') + '</div>' + seg + '<span class="small">' + note + '</span></div>';
+    + (test ? '<button type="button" class="try" data-vt="' + test + T('">Спробувати</button>') : '') + '</div>' + seg + '<span class="small">' + note + '</span></div>';
   const sv = (k) => f[k] == null ? 1 : +f[k];
-  return row('Чутливість стіків', '', segHtml('sc', STK_C, sv('stickCurve')), STK_CN[sv('stickCurve')])
-    + row('Мертва зона', '', segHtml('sd', STK_D, sv('stickDead')), 'Наскільки можна зрушити стік, поки персонаж стоїть. Більша: менше випадкових рухів від дотику.')
-    + row('Хід стіка на екрані', '', segHtml('st', STK_T, sv('stickTravel')), 'Як далеко вести палець до повного відхилення. Довгий: легше йти, а не бігти.')
+  return row(T('Чутливість стіків'), '', segHtml('sc', STK_C, sv('stickCurve')), STK_CN[sv('stickCurve')])
+    + row(T('Мертва зона'), '', segHtml('sd', STK_D, sv('stickDead')), T('Наскільки можна зрушити стік, перш ніж персонаж почне рухатися. Більша — менше випадкових рухів від дотику.'))
+    + row(T('Хід стіка на екрані'), '', segHtml('st', STK_T, sv('stickTravel')), T('Як далеко вести палець до повного відхилення стіка. Довгий хід: легше йти, а не бігти.'))
     // 150: iPad/iPhone — клавіатура й миша як на Mac: розкладка гри і швидкість камери від миші чи трекпада
-    + (APPLE ? '<p class="cap mt">Клавіатура й миша</p>'
-      + row('Розкладка клавіш', '', segHtml('kl', ['GTA VI', 'GTA V', 'Інші ігри'], ['gta6', 'gta5', 'universal'].indexOf(f.keyLayout || 'gta6')), 'Як на Mac: W A S D рух, миша камера, Space стрибок, E сісти в авто. У машині W газ, S гальмо, режим перемикається сам.')
-      + row('Миша й трекпад', '', segHtml('ms', ['Повільно', 'Звичайно', 'Швидко', 'Дуже швидко'], [0.6, 1, 1.6, 2.4].indexOf(f.mouseSpeed == null ? 1 : +f.mouseSpeed)), 'Як швидко крутиться камера, коли ведеш мишею чи пальцем по трекпаду.') : '')
-    + '<p class="cap mt">Вібрація</p>'
-    + row('Вібрація гри', f.rumble > 0 ? 'rumble' : '', segHtml('vr', FEEL_R, f.rumble), 'Удари, вибухи, двигун машини: як моторчики DualSense.')
-    + row('Відгук кнопок', f.buttons > 0 ? 'buttons' : '', segHtml('vb', FEEL_B, f.buttons), 'Тік на ✕ ○ □ △ і стрілках, клацання на L1 і R1, упор стіка на краю.')
+    + (APPLE ? T('<p class="cap mt">Клавіатура й миша</p>')
+      + row(T('Розкладка клавіш'), '', segHtml('kl', ['GTA VI', 'GTA V', T('Інші ігри')], ['gta6', 'gta5', 'universal'].indexOf(f.keyLayout || 'gta6')), T('Як на Mac: W A S D — рух, миша — камера, Space — стрибок, E — сісти в авто. У машині W — газ, S — гальмо; режим перемикається сам.'))
+      + row(T('Миша й трекпад'), '', segHtml('ms', [T('Повільно'), T('Звичайно'), T('Швидко'), T('Дуже швидко')], [0.6, 1, 1.6, 2.4].indexOf(f.mouseSpeed == null ? 1 : +f.mouseSpeed)), T('Швидкість повороту камери, коли ведеш мишею чи пальцем по трекпаду.')) : '')
+    + T('<p class="cap mt">Вібрація</p>')
+    + row(T('Вібрація гри'), f.rumble > 0 ? 'rumble' : '', segHtml('vr', FEEL_R, f.rumble), T('Удари, вибухи, робота двигуна — як вібромотори в DualSense.'))
+    + row(T('Відгук кнопок'), f.buttons > 0 ? 'buttons' : '', segHtml('vb', FEEL_B, f.buttons), T('Тік на ✕ ○ □ △ і стрілках, клацання на L1 і R1, упор стіка на краю.'))
     // 130: курки — дві окремі фішки, кожну можна ввімкнути чи вимкнути
-    + '<p class="cap mt">Додатково</p>'
-    + toggleRow('vad', !!f.adaptive, 'Адаптивні курки L2 і R2', 'Коли гра робить курок тугим, як на DualSense (стрільба, гальмо), натиск на екрані відчувається сильніше, а на курку горить золота риска.', 'trigger')
-    + toggleRow('va', !!f.analog, 'Сила натиску курка', 'Торкнись курка й тягни палець униз: що нижче, то сильніше (газ, гальмо). Вимкнено: натиснув і курок одразу повністю.', '')
-    + (f.amp === false ? '<p class="small" style="margin-top:8px">Цей телефон не вміє міняти силу вібрації, тому силу передає ритм поштовхів.</p>' : '');
+    + T('<p class="cap mt">Додатково</p>')
+    + toggleRow('vad', !!f.adaptive, T('Адаптивні курки L2 і R2'), T('Коли гра робить курок тугим, як на DualSense (стрільба, гальмування), натискання на екрані відчувається сильніше, а на курку світиться золота риска.'), 'trigger')
+    + toggleRow('va', !!f.analog, T('Сила натиску курка'), T('Торкнись курка й веди палець униз: що нижче, то сильніше натиснуто (газ, гальмо). Якщо вимкнено, курок одразу натискається повністю.'), '')
+    + (f.amp === false ? T('<p class="small" style="margin-top:8px">Цей телефон не регулює силу вібрації, тому її передає ритм поштовхів.</p>') : '');
 }
 function toggleRow(key, on, title, note, test){
   return '<div class="setrow"><div class="top2"><span class="t">' + title + '</span>'
-    + (test && on ? '<button type="button" class="try" data-vt="' + test + '">Спробувати</button>' : '')
+    + (test && on ? '<button type="button" class="try" data-vt="' + test + T('">Спробувати</button>') : '')
     + '<button type="button" class="sw' + (on ? ' on' : '') + '" data-' + key + '="' + (on ? 0 : 1) + '" role="switch" aria-checked="' + on + '" aria-label="' + title + '"><i></i></button></div>'
     + '<span class="small">' + note + '</span></div>';
 }
@@ -2253,25 +2255,25 @@ function feelWire(root, again){
 function renderFeel(){ $('feel').innerHTML = feelBox(); feelWire($('feel'), renderFeel); }
 function hudBox(){
   let v = 0; try { v = native && native.hud ? +native.hud() : 0; } catch(e) {}
-  return '<div class="setrow"><div class="top2"><span class="t">Статистика під час гри</span></div>' + segHtml('hd', HUD, v)
-    + '<span class="small">' + (v === 2 ? 'Кадри, швидкість, пінг, втрати, відео й якість.' : 'FPS, швидкість, пінг і втрати в кутку екрана, як на комп\'ютері.') + '</span></div>';
+  return T('<div class="setrow"><div class="top2"><span class="t">Статистика під час гри</span></div>') + segHtml('hd', HUD, v)
+    + '<span class="small">' + (v === 2 ? T('Кадри, швидкість, пінг, втрати, відео й якість.') : T('FPS, швидкість, пінг і втрати пакетів у кутку екрана, як на комп\'ютері.')) + '</span></div>';
 }
 function renderHud(){
   const el = $('hudBox'); if(!el) return;
   el.innerHTML = hudBox();
   el.querySelectorAll('[data-hd]').forEach(b => b.onclick = () => { haptic(); try { native.setHud(+b.dataset.hd); } catch(e) {} renderHud();
-    if(MODE !== 'menu' && +b.dataset.hd > 0) toast('Статистику видно під час гри'); });
+    if(MODE !== 'menu' && +b.dataset.hd > 0) toast(T('Статистику видно під час гри')); });
 }
 
 // ── якість картинки ──
-const QDEF = {auto: true, level: 1, name: 'Авто: Оптимальна', levels: [{title: 'Економна', hint: '540p, 30 кадрів: для слабкого або мобільного інтернету'},
-  {title: 'Оптимальна', hint: '720p, 60 кадрів: підходить більшості'}, {title: 'Максимальна', hint: '1080p, 60 кадрів: потрібен швидкий Wi-Fi'}]};
+const QDEF = {auto: true, level: 1, name: T('Авто: Оптимальна'), levels: [{title: T('Економна'), hint: T('540p, 30 кадрів: для слабкого або мобільного інтернету')},
+  {title: T('Оптимальна'), hint: T('720p, 60 кадрів/с: підходить більшості')}, {title: T('Максимальна'), hint: T('1080p, 60 кадрів: потрібен швидкий Wi-Fi')}]};
 let Q = null;
 function qInfo(){ const x = nativeJson('quality'); return x && x.levels ? x : (Q || QDEF); }
 function loadQuality(){ renderQuality(); show('quality'); }
 // ── кольори картинки (на телефоні: обробка відеокартою, див. AnyPlayPicture.kt) ──
-const PIC = [['brightness', 'Яскравість', 'темніше або світліше, коли гра надто темна'], ['contrast', 'Контраст', 'різниця між світлим і темним'],
-  ['saturation', 'Насиченість', 'від блідих до яскравих кольорів'], ['warmth', 'Тепло', 'ліворуч холодніше (синє), праворуч тепліше (жовте)']];
+const PIC = [['brightness', T('Яскравість'), T('темніше або світліше, коли гра надто темна')], ['contrast', T('Контраст'), T('різниця між світлим і темним')],
+  ['saturation', T('Насиченість'), T('від блідих до яскравих кольорів')], ['warmth', T('Тепло'), T('ліворуч холодніше (синє), праворуч тепліше (жовте)')]];
 let PV = null, picT = 0;
 function picInfo(){ return nativeJson('picture') || PV || {brightness: 0, contrast: 0, saturation: 0, warmth: 0}; }
 function picSign(v){ v = +v || 0; return (v > 0 ? '+' : '') + v; }
@@ -2317,25 +2319,25 @@ function safeRange(root){
   });
 }
 function picSend(){ try { native && native.setPicture && native.setPicture(JSON.stringify(PV)); } catch(e) {} }
-const SHARP = [[0, 'Вимкнено', 'картинка як є'], [1, 'Помірна', 'чіткіше, природно (радимо)'], [2, 'Сильна', 'найчіткіше, краще для великого екрана']];
+const SHARP = [[0, T('Вимкнено'), T('картинка як є')], [1, T('Помірна'), T('чіткіше, природно (радимо)')], [2, T('Сильна'), T('найчіткіше, краще для великого екрана')]];
 function renderSharp(){
   const v = PV && PV.sharp != null ? +PV.sharp : 0;
   $('sharpList').innerHTML = SHARP.map(x => '<button type="button" class="opt' + (x[0] === v ? ' on' : '') + '" data-sh="' + x[0] + '"><span><span class="ot">' + x[1]
     + '</span><span class="small">' + x[2] + '</span></span><i></i></button>').join('')
-    + (PV && PV.sharpSlow && v > 0 ? '<p class="small bad">Цей телефон не встигав із чіткістю, тож до наступної версії програми вона вимкнена.</p>' : '');
+    + (PV && PV.sharpSlow && v > 0 ? T('<p class="small bad">Цей телефон не встигав обробляти чіткість, тому до наступної версії програми її вимкнено.</p>') : '');
   $('sharpList').querySelectorAll('[data-sh]').forEach(b => b.onclick = () => { haptic(); PV.sharp = +b.dataset.sh; picSend(); renderSharp(); });
 }
 $('picReset').onclick = () => {
   haptic();
   try { if(native && native.resetPicture) PV = JSON.parse(native.resetPicture()); } catch(e) {}
   PV = Object.assign({}, PV, {brightness: 0, contrast: 0, saturation: 0, warmth: 0}); renderPicture();
-  if(MODE !== 'menu') toast('Кольори скинуто');
+  if(MODE !== 'menu') toast(T('Кольори скинуто'));
 };
 function renderQuality(){
   renderPicture();
   renderHud();
   Q = qInfo();
-  const items = [{c: -1, t: 'Авто (радимо)', s: 'програма сама підбирає якість під твій інтернет' + (Q.auto ? ', зараз: ' + Q.levels[Q.level].title : '')}]
+  const items = [{c: -1, t: T('Авто (радимо)'), s: T('програма сама підбирає якість під твій інтернет') + (Q.auto ? T(', зараз: ') + Q.levels[Q.level].title : '')}]
     .concat(Q.levels.map((l, i) => ({c: i, t: l.title, s: l.hint})));
   const cur = Q.auto ? -1 : Q.level;
   $('qList').innerHTML = items.map(x => '<button type="button" class="opt' + (x.c === cur ? ' on' : '') + '" data-q="' + x.c + '"><span><span class="ot">' + esc(x.t)
@@ -2346,25 +2348,25 @@ function setQuality(c, force){
   const cur = Q.auto ? -1 : Q.level; if(c === cur && !force) return;
   haptic();
   const x = nativeJson('setQuality', c);
-  Q = x && x.levels ? x : Object.assign({}, Q, {auto: c < 0, level: c < 0 ? Q.level : c, name: c < 0 ? 'Авто: ' + Q.levels[Q.level].title : Q.levels[c].title});
+  Q = x && x.levels ? x : Object.assign({}, Q, {auto: c < 0, level: c < 0 ? Q.level : c, name: c < 0 ? T('Авто: ') + Q.levels[Q.level].title : Q.levels[c].title});
   renderQuality();
-  if(MODE !== 'menu') toast('Якість: ' + Q.name);
+  if(MODE !== 'menu') toast(T('Якість: ') + Q.name);
 }
 
 // ── перевірка інтернету (необов'язкова): затримка, завантаження, віддача ──
 const SPEED = 'https://speed.cloudflare.com';
 let net = null, netRec = -1;
 function netRows(r){
-  const v = (x, unit, d) => x == null ? '<span class="chip">…</span>' : x < 0 ? '<span class="chip">не вдалось</span>' : '<span class="chip">' + num(x, d) + ' ' + unit + '</span>';
-  $('netRows').innerHTML = '<div class="row"><span class="t">Затримка</span>' + v(r.ping, 'мс', 0) + '</div>'
-    + '<div class="row"><span class="t">Завантаження</span>' + v(r.down, 'Мбіт/с', r.down != null && r.down < 10 ? 1 : 0) + '</div>'
-    + '<div class="row"><span class="t">Віддача</span>' + v(r.up, 'Мбіт/с', r.up != null && r.up < 10 ? 1 : 0) + '</div>';
+  const v = (x, unit, d) => x == null ? '<span class="chip">…</span>' : x < 0 ? T('<span class="chip">не вдалось</span>') : '<span class="chip">' + num(x, d) + ' ' + unit + '</span>';
+  $('netRows').innerHTML = T('<div class="row"><span class="t">Затримка</span>') + v(r.ping, T('мс'), 0) + '</div>'
+    + T('<div class="row"><span class="t">Завантаження</span>') + v(r.down, T('Мбіт/с'), r.down != null && r.down < 10 ? 1 : 0) + '</div>'
+    + T('<div class="row"><span class="t">Віддача</span>') + v(r.up, T('Мбіт/с'), r.up != null && r.up < 10 ? 1 : 0) + '</div>';
 }
 function netStop(){ if(net){ net.stop = true; if(net.ctl) try { net.ctl.abort(); } catch(e) {} } }
 async function netTest(){
   if(net){ netStop(); return; }
   const me = net = {stop: false, ctl: null}, res = {ping: null, down: null, up: null};
-  $('netBtn').textContent = 'Зупинити'; $('netApply').classList.add('hidden'); $('netRes').innerHTML = ''; netRows(res);
+  $('netBtn').textContent = T('Зупинити'); $('netApply').classList.add('hidden'); $('netRes').innerHTML = ''; netRows(res);
   const sig = () => { me.ctl = new AbortController(); return me.ctl.signal; };
   try {
     // затримка: медіана п'яти маленьких запитів (перший лише відкриває з'єднання)
@@ -2382,15 +2384,15 @@ async function netTest(){
     if(!me.stop) res.up = await netUp(sig());
     netRows(res);
   } catch(e) {
-    if(!me.stop) toast('Перевірка не вдалась. Перевір інтернет і спробуй ще раз.');
+    if(!me.stop) toast(T('Перевірка не вдалась. Перевір інтернет і спробуй ще раз.'));
   }
   if(net === me) net = null;
-  $('netBtn').textContent = 'Перевірити інтернет';
+  $('netBtn').textContent = T('Перевірити інтернет');
   if(me.stop || !(res.down > 0)){ if(me.stop) netRows(res); return; }
   netRec = res.down >= 30 ? 2 : res.down >= 15 ? 1 : 0;
   const name = Q && Q.levels ? Q.levels[netRec].title : QDEF.levels[netRec].title;
-  $('netRes').innerHTML = '<p class="lead">Швидкість ' + num(res.down, res.down < 10 ? 1 : 0) + ' Мбіт/с, затримка ' + (res.ping > 0 ? num(res.ping, 0) : '?') + ' мс.</p>'
-    + '<div class="row"><span><span class="t">Підійде</span><span class="s">за швидкістю завантаження</span></span><span class="chip ok">' + esc(name) + '</span></div>';
+  $('netRes').innerHTML = T('<p class="lead">Швидкість ') + num(res.down, res.down < 10 ? 1 : 0) + T(' Мбіт/с, затримка ') + (res.ping > 0 ? num(res.ping, 0) : '?') + T(' мс.</p>')
+    + T('<div class="row"><span><span class="t">Підійде</span><span class="s">за швидкістю завантаження</span></span><span class="chip ok">') + esc(name) + '</span></div>';
   $('netApply').classList.remove('hidden');
 }
 async function netDown(me, signal, live){
@@ -2447,43 +2449,43 @@ async function fLoad(force){
   if(MODE === 'menu' && pmSel === 'friends') pmRender();
 }
 function fStatus(f){
-  if(f.live) return '<span class="chip live">' + (f.live.paused ? 'трансляція на паузі' : 'транслює') + '</span>';
-  if(f.playing) return '<span class="chip">грає</span>';
+  if(f.live) return '<span class="chip live">' + (f.live.paused ? T('трансляція на паузі') : T('транслює')) + '</span>';
+  if(f.playing) return T('<span class="chip">грає</span>');
   return '';
 }
 /** Чи можу я зараз передати свою гру (йде моя бронь і функцію увімкнено) */
 function canHand(){ return fFeat('handoff') && (MODE === 'menu' ? !G.guest && !G.helperOf && !G.admin : H.state === 'play' && !(H.session && (H.session.guest || H.session.handoff))); }
 function handBox(){
   const o = OH; if(!o || o.role !== 'owner') return '';
-  const fr = esc((o.friend || {}).name || 'друг');
-  if(o.state === 'ready') return '<div class="handbox wait"><p class="cap">Передача гри</p><p class="lead">Усе готово, щоб передати гру. ' + fr + ' отримав повідомлення в боті; коли друг відкриє програму AnyPlay, натисни «Передати зараз».'
-    + (MODE === 'menu' ? ' Твоя гра тут зупиниться, а в друга почнеться за кілька секунд.' : '') + '</p>'
-    + '<div class="actions"><button type="button" class="btn sm" data-hand="start">Передати зараз</button><button type="button" class="btn ghost sm" data-hand="cancel">Скасувати</button></div></div>';
-  if(o.state === 'active') return '<div class="handbox"><p class="cap">Передача гри</p><p class="lead">Зараз грає ' + fr + '. Повернути гру собі можна будь-коли.</p>'
-    + '<div class="actions"><button type="button" class="btn sm" data-act="takeover">Повернути собі</button></div></div>';
+  const fr = esc((o.friend || {}).name || T('друг'));
+  if(o.state === 'ready') return T('<div class="handbox wait"><p class="cap">Передача гри</p><p class="lead">Усе готово, щоб передати гру. ') + fr + T(' отримав повідомлення в боті. Коли друг відкриє програму AnyPlay, натисни «Передати зараз».')
+    + (MODE === 'menu' ? T(' Твоя гра тут зупиниться, а в друга почнеться за кілька секунд.') : '') + '</p>'
+    + T('<div class="actions"><button type="button" class="btn sm" data-hand="start">Передати зараз</button><button type="button" class="btn ghost sm" data-hand="cancel">Скасувати</button></div></div>');
+  if(o.state === 'active') return T('<div class="handbox"><p class="cap">Передача гри</p><p class="lead">Зараз грає ') + fr + T('. Повернути гру собі можна будь-коли.</p>')
+    + T('<div class="actions"><button type="button" class="btn sm" data-act="takeover">Повернути собі</button></div></div>');
   return '';
 }
 function friendRow(f){
   const open = fOpen === f.id, nm = esc(f.name);
   let h = '<div class="row" data-fr="' + f.id + '"><span><span class="t">' + nm + (f.username ? '<small>@' + esc(f.username) + '</small>' : '') + '</span>'
-    + '<span class="s">' + (f.live ? 'дивись разом і говори голосом' : f.playing ? 'зараз грає' : 'не грає') + '</span></span><span class="fr-chips">' + fStatus(f) + '</span></div>';
+    + '<span class="s">' + (f.live ? T('дивись разом і говори голосом') : f.playing ? T('зараз грає') : T('не грає')) + '</span></span><span class="fr-chips">' + fStatus(f) + '</span></div>';
   if(!open) return h;
   h += '<div class="fr-acts">';
   if(fConfirm === 'hand:' + f.id)
-    return h + '<p class="lead">Передати гру? ' + nm + ' підключиться до приставки своєю програмою й гратиме в твій час броні. Повернути гру собі можна будь-коли, час броні не змінюється.</p>'
-      + '<button type="button" class="btn sm" data-hand="prepare" data-id="' + f.id + '"' + (fBusy ? ' disabled' : '') + '>Так, підготувати</button><button type="button" class="btn ghost sm" data-fc="">Скасувати</button></div>';
+    return h + T('<p class="lead">Передати гру? ') + nm + T(' підключиться до приставки своєю програмою й гратиме в твій час броні. Повернути гру собі можна будь-коли, час броні не змінюється.</p>')
+      + '<button type="button" class="btn sm" data-hand="prepare" data-id="' + f.id + '"' + (fBusy ? ' disabled' : '') + T('>Так, підготувати</button><button type="button" class="btn ghost sm" data-fc="">Скасувати</button></div>');
   if(fConfirm === 'rm:' + f.id)
-    return h + '<p class="lead">Прибрати ' + nm + ' з друзів? Ви більше не бачитимете ігор одне одного.</p>'
-      + '<button type="button" class="btn bad sm" data-fdo="remove" data-id="' + f.id + '">Прибрати</button><button type="button" class="btn ghost sm" data-fc="">Скасувати</button></div>';
-  if(f.live && MODE !== 'menu') h += '<button type="button" class="btn sm" data-watch="' + esc(f.live.code) + '">Дивитись</button>';
-  if(canHand() && !f.playing && !(OH && OH.state === 'active')) h += '<button type="button" class="btn ' + (f.live ? 'ghost ' : '') + 'sm" data-fc="hand:' + f.id + '">Передати гру</button>';
-  if(fFeat('gifts') && MODE !== 'menu') h += '<button type="button" class="btn ghost sm" data-gift="' + f.id + '">Подарувати</button>';
-  if(MODE !== 'menu') h += '<button type="button" class="btn ghost bad sm" data-fc="rm:' + f.id + '">Прибрати з друзів</button>';
+    return h + T('<p class="lead">Прибрати ') + nm + T(' з друзів? Ви більше не бачитимете ігор одне одного.</p>')
+      + '<button type="button" class="btn bad sm" data-fdo="remove" data-id="' + f.id + T('">Прибрати</button><button type="button" class="btn ghost sm" data-fc="">Скасувати</button></div>');
+  if(f.live && MODE !== 'menu') h += '<button type="button" class="btn sm" data-watch="' + esc(f.live.code) + T('">Дивитись</button>');
+  if(canHand() && !f.playing && !(OH && OH.state === 'active')) h += '<button type="button" class="btn ' + (f.live ? 'ghost ' : '') + 'sm" data-fc="hand:' + f.id + T('">Передати гру</button>');
+  if(fFeat('gifts') && MODE !== 'menu') h += '<button type="button" class="btn ghost sm" data-gift="' + f.id + T('">Подарувати</button>');
+  if(MODE !== 'menu') h += '<button type="button" class="btn ghost bad sm" data-fc="rm:' + f.id + T('">Прибрати з друзів</button>');
   return h + '</div>';
 }
 function friendsList(){
-  if(!F) return '<p class="small" style="padding:10px 0">Завантажуємо…</p>';
-  if(!(F.friends || []).length) return '<p class="small" style="padding:10px 0">Друзів поки немає. Запроси друга посиланням або кодом.</p>';
+  if(!F) return T('<p class="small" style="padding:10px 0">Завантажуємо…</p>');
+  if(!(F.friends || []).length) return T('<p class="small" style="padding:10px 0">Друзів поки немає. Запроси друга посиланням або кодом.</p>');
   return (F.friends || []).map(friendRow).join('');
 }
 function renderFriends(){
@@ -2491,13 +2493,13 @@ function renderFriends(){
   $('frHand').innerHTML = handBox();
   $('frList').innerHTML = friendsList();
   let h = '';
-  if(F && F.incoming && F.incoming.length) h += '<div><p class="cap">Хочуть дружити</p>' + F.incoming.map(q => '<div class="row"><span><span class="t">' + esc(q.from.name)
+  if(F && F.incoming && F.incoming.length) h += T('<div><p class="cap">Хочуть дружити</p>') + F.incoming.map(q => '<div class="row"><span><span class="t">' + esc(q.from.name)
     + (q.from.username ? '<small style="margin-left:6px;color:var(--faint)">@' + esc(q.from.username) + '</small>' : '') + '</span></span><span class="fr-chips">'
-    + '<button type="button" class="btn sm" data-fdo="accept" data-id="' + q.id + '">Прийняти</button><button type="button" class="btn ghost sm" data-fdo="decline" data-id="' + q.id + '">Ні</button></span></div>').join('') + '</div>';
-  if(F && F.outgoing && F.outgoing.length) h += '<div><p class="cap">Чекають відповіді</p>' + F.outgoing.map(q => '<div class="row"><span><span class="t">' + esc(q.to.name)
-    + '</span><span class="s">запит надіслано</span></span><button type="button" class="btn ghost sm" data-fdo="unask" data-id="' + q.id + '">Скасувати</button></div>').join('') + '</div>';
+    + '<button type="button" class="btn sm" data-fdo="accept" data-id="' + q.id + T('">Прийняти</button><button type="button" class="btn ghost sm" data-fdo="decline" data-id="') + q.id + T('">Ні</button></span></div>')).join('') + '</div>';
+  if(F && F.outgoing && F.outgoing.length) h += T('<div><p class="cap">Чекають відповіді</p>') + F.outgoing.map(q => '<div class="row"><span><span class="t">' + esc(q.to.name)
+    + T('</span><span class="s">запит надіслано</span></span><button type="button" class="btn ghost sm" data-fdo="unask" data-id="') + q.id + T('">Скасувати</button></div>')).join('') + '</div>';
   $('frIn').innerHTML = h;
-  $('frCopy').textContent = F && F.me && F.me.code ? 'Мій код: ' + F.me.code : 'Мій код';
+  $('frCopy').textContent = F && F.me && F.me.code ? T('Мій код: ') + F.me.code : T('Мій код');
   document.querySelectorAll('#vFriends .fgift').forEach(e => e.classList.toggle('hidden', !fFeat('gifts')));
 }
 function fRender(){ if(MODE === 'menu') pmRender(); else renderFriends(); }
@@ -2514,12 +2516,12 @@ async function fAdd(){
   const r = await fPost('/api/miniapp/friends/add', code ? {code: code.toUpperCase()} : {username: v.replace(/^@/, '')});
   if(!r) return;
   $('frAdd').value = '';
-  toast(r.json.already ? 'Ви вже друзі.' : r.json.requested ? 'Запит надіслано: друг підтвердить його в боті.' : 'Друга додано ✓');
+  toast(r.json.already ? T('Ви вже друзі.') : r.json.requested ? T('Запит надіслано: друг підтвердить його в боті.') : T('Друга додано ✓'));
 }
 function fShare(){
   const me = F && F.me; if(!me) return;
   const link = me.link || me.appLink || '';
-  const t = 'Додай мене в друзі в AnyPlay' + (link ? ': ' + link : '') + (me.code ? '\nАбо впиши мій код: ' + me.code : '');
+  const t = T('Додай мене в друзі в AnyPlay') + (link ? ': ' + link : '') + (me.code ? T('\nАбо впиши мій код: ') + me.code : '');
   if(native && native.share) native.share(t); else copy(link || me.code);
 }
 /** Передача гри (власник і друг) */
@@ -2530,14 +2532,14 @@ async function fHand(what, id){
   fBusy = false;
   if(!(r.status === 200 && r.json.ok)){ toast(errText(r)); fLoad(true); return; }
   const ho = r.json.handoff || null;
-  if(what === 'prepare'){ OH = ho; fOpen = 0; fConfirm = ''; toast('Готово. Друг отримав повідомлення в боті.'); fRender(); return; }
+  if(what === 'prepare'){ OH = ho; fOpen = 0; fConfirm = ''; toast(T('Готово. Друг отримав повідомлення в боті.')); fRender(); return; }
   if(what === 'start'){
     OH = ho;
     if(MODE === 'menu'){ act('handedOff'); return; }   // гра на цьому телефоні: зупиняємо її, друг підключається
-    toast('Гру передано. Повернути її собі можна будь-коли.'); act('refresh'); fRender(); return;
+    toast(T('Гру передано. Повернути її собі можна будь-коли.')); act('refresh'); fRender(); return;
   }
   if(what === 'giveback' && MODE === 'menu'){ act('handedBack'); return; }
-  OH = null; toast(what === 'cancel' ? 'Передачу скасовано.' : what === 'decline' ? 'Добре, гра лишається в друга.' : 'Гру повернуто другові.');
+  OH = null; toast(what === 'cancel' ? T('Передачу скасовано.') : what === 'decline' ? T('Добре, гра лишається в друга.') : T('Гру повернуто другові.'));
   act('handoffChanged'); fRender();
 }
 document.addEventListener('click', e => {
@@ -2548,10 +2550,10 @@ document.addEventListener('click', e => {
   if(t.dataset.hand){ fHand(t.dataset.hand, +t.dataset.id || 0); return; }
   if(t.dataset.fdo){
     const id = +t.dataset.id, d = t.dataset.fdo;
-    if(d === 'accept') fPost('/api/miniapp/friends/answer', {requestId: id, accept: true}, 'Тепер ви друзі ✓');
+    if(d === 'accept') fPost('/api/miniapp/friends/answer', {requestId: id, accept: true}, T('Тепер ви друзі ✓'));
     else if(d === 'decline') fPost('/api/miniapp/friends/answer', {requestId: id, accept: false});
     else if(d === 'unask') fPost('/api/miniapp/friends/remove', {requestId: id});
-    else if(d === 'remove'){ fOpen = 0; fPost('/api/miniapp/friends/remove', {friendId: id}, 'Прибрано з друзів'); }
+    else if(d === 'remove'){ fOpen = 0; fPost('/api/miniapp/friends/remove', {friendId: id}, T('Прибрано з друзів')); }
     return;
   }
   if(t.dataset.fc !== undefined){ haptic(); fConfirm = t.dataset.fc; fRender(); return; }
@@ -2564,7 +2566,7 @@ $('frAdd').addEventListener('keydown', e => { if(e.key === 'Enter') fAdd(); });
 $('frGifts').onclick = () => { haptic(); if(native && native.page) native.page('/app/book.html#gift'); };
 
 // ── меню під час гри (як пауза в GTA): ліворуч розділи, праворуч зміст ──
-const PM = [['back', 'Повернутись у гру'], ['ps', 'Кнопка PS'], ['home', 'На головну'], ['extend', 'Продовжити бронювання'], ['friends', 'Друзі'], ['quality', 'Зображення'], ['controls', 'Кнопки й стіки'], ['console', 'Кнопки в GTA'], ['exit', 'Вийти з гри']];
+const PM = [['back', T('Повернутись у гру')], ['ps', T('Кнопка PS')], ['home', T('На головну')], ['extend', T('Продовжити бронювання')], ['friends', T('Друзі')], ['quality', T('Зображення')], ['controls', T('Кнопки й стіки')], ['console', T('Кнопки в GTA')], ['exit', T('Вийти з гри')]];
 // розділ меню прихований: гостю й тому, хто грає в бронь друга, продовжувати нічого
 const pmHidden = p => ((G.guest || G.helperOf) && p === 'extend') || (G.admin && p === 'friends') || ((p === 'home' || p === 'ps') && !APPLE);
 let pmSel = 'back', pmDetail = false, G = {};
@@ -2573,7 +2575,7 @@ function pmInit(){
   $('pm').classList.add('intro'); setTimeout(() => $('pm').classList.remove('intro'), 900);
   ['loading', 'vExtend', 'vQuality', 'vHelp', 'bar'].forEach(id => $('pmSlot').appendChild($(id)));
   G = nativeJson('info') || G;
-  $('pmNav').innerHTML = PM.filter(p => !pmHidden(p[0])).map(p => '<button type="button" data-p="' + p[0] + '"' + (p[0] === 'exit' ? ' class="exit"' : '') + '>' + (p[0] === 'friends' && G.helperOf ? 'Гра друга' : p[1]) + '</button>').join('');
+  $('pmNav').innerHTML = PM.filter(p => !pmHidden(p[0])).map(p => '<button type="button" data-p="' + p[0] + '"' + (p[0] === 'exit' ? ' class="exit"' : '') + '>' + (p[0] === 'friends' && G.helperOf ? T('Гра друга') : p[1]) + '</button>').join('');
   $('pmNav').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
     if(b.dataset.p === 'back'){ closeApp(); return; }
     if(b.dataset.p === 'home'){ act('home'); return; }   // 145: головна, гра лишається
@@ -2641,27 +2643,27 @@ function pmRender(){
   view = null; viewTok++; netStop();
   const until = G.left >= 0 ? hm(pmEnd()) : '';
   let h = '';
-  if(pmSel === 'back') h = '<p class="cap">Гра йде далі</p><p class="lead">Поки меню відкрите, гра на приставці не зупиняється.</p>'
-    + (G.guest ? '<p class="small">Гостьовий доступ від адміністратора: бронювати й продовжувати не потрібно.</p>' : '')
-    + '<p class="small" style="margin-top:14px">Гра гальмує чи глючить? Надішли журнал: ми побачимо, що сталося.</p>'
-    + '<div class="actions"><button type="button" class="btn ghost sm" id="pmLog">Надіслати журнал</button></div>';
-  else if(pmSel === 'extend'){ h = '<p class="cap">Продовжити бронювання</p>'; view = 'extend'; loadExtend(); }
+  if(pmSel === 'back') h = T('<p class="cap">Гра йде далі</p><p class="lead">Поки меню відкрите, гра на приставці не зупиняється.</p>')
+    + (G.guest ? T('<p class="small">Гостьовий доступ від адміністратора: бронювати й продовжувати не потрібно.</p>') : '')
+    + T('<p class="small" style="margin-top:14px">Гра гальмує чи працює з помилками? Надішли журнал, і ми розберемося, що сталося.</p>')
+    + T('<div class="actions"><button type="button" class="btn ghost sm" id="pmLog">Надіслати журнал</button></div>');
+  else if(pmSel === 'extend'){ h = T('<p class="cap">Продовжити бронювання</p>'); view = 'extend'; loadExtend(); }
   else if(pmSel === 'friends') h = pmFriends();
-  else if(pmSel === 'quality'){ h = '<p class="cap">Зображення</p><p class="small">Нова якість: перепідключення на кілька секунд. Кольори й статистика змінюються одразу.</p>'; view = 'quality'; loadQuality(); }
-  else if(pmSel === 'console'){ h = '<p class="cap">Кнопки в GTA і приставка</p>'; view = 'help'; loadHelp(); }
-  else if(pmSel === 'controls') h = '<p class="cap">Кнопки на екрані</p><p class="small">' + (G.controls === false
-      ? 'Кнопки сховано. Граєш без геймпада? Покажи їх знову.' : APPLE
-        ? 'У «Джойстику» обери, які кнопки є на екрані, увімкни L3 і R3, зміни розмір і прозорість. Горизонтально геймпад чи клавіатура через Bluetooth ховають кнопки самі, вертикально вони завжди на екрані.'
-        : 'Пересунь кнопки, зміни розмір, додай «Постріл», «Машина» та інші. Горизонтально геймпад через Bluetooth ховає кнопки сам, вертикально вони завжди на екрані.')
-    + '</p><div class="actions"><button type="button" class="btn" data-act="layout" data-arg="map">' + (APPLE ? 'Джойстик' : 'Джойстик: які кнопки') + '</button>' + (APPLE ? '' : '<button type="button" class="btn ghost" data-act="layout">Розташування</button>')
-    + '<button type="button" class="btn ghost" data-act="controls">' + (G.controls === false ? 'Показати кнопки' : 'Сховати кнопки') + '</button></div>'
-    + (APPLE ? '<div class="setrow"><div class="top2"><span class="t">Кнопка PS на геймпаді</span></div><span class="small">Меню приставки відкривається без налаштувань: Create + Options разом, далі «Кнопка PS». Щоб і сама PS на геймпаді йшла на приставку, у Налаштуваннях iPad (ігровий контролер, кнопка Home) віддай її програмі.</span>'
-      + '<div class="actions"><button type="button" class="btn ghost sm" data-act="psSettings">Відкрити налаштування</button></div></div>' : '')
+  else if(pmSel === 'quality'){ h = T('<p class="cap">Зображення</p><p class="small">Нова якість застосується після перепідключення (кілька секунд). Кольори й статистика змінюються одразу.</p>'); view = 'quality'; loadQuality(); }
+  else if(pmSel === 'console'){ h = T('<p class="cap">Кнопки в GTA і приставка</p>'); view = 'help'; loadHelp(); }
+  else if(pmSel === 'controls') h = T('<p class="cap">Кнопки на екрані</p><p class="small">') + (G.controls === false
+      ? T('Кнопки сховано. Граєш без геймпада? Покажи їх знову.') : APPLE
+        ? T('У «Джойстику» обери, які кнопки показувати, увімкни L3 і R3, зміни розмір і прозорість. У горизонтальному положенні кнопки ховаються самі, якщо підключено геймпад чи клавіатуру через Bluetooth; у вертикальному вони завжди на екрані.')
+        : T('Пересувай кнопки, змінюй їхній розмір, додавай «Постріл», «Машина» та інші. Якщо телефон лежить горизонтально й підключено геймпад через Bluetooth, кнопки ховаються самі; вертикально вони завжди на екрані.'))
+    + '</p><div class="actions"><button type="button" class="btn" data-act="layout" data-arg="map">' + (APPLE ? T('Джойстик') : T('Джойстик: які кнопки')) + '</button>' + (APPLE ? '' : T('<button type="button" class="btn ghost" data-act="layout">Розташування</button>'))
+    + '<button type="button" class="btn ghost" data-act="controls">' + (G.controls === false ? T('Показати кнопки') : T('Сховати кнопки')) + '</button></div>'
+    + (APPLE ? T('<div class="setrow"><div class="top2"><span class="t">Кнопка PS на геймпаді</span></div><span class="small">Меню приставки можна відкрити й без налаштувань: натисни Create + Options разом, далі «Кнопка PS». Щоб кнопка PS на геймпаді теж працювала на приставці, віддай її програмі в Налаштуваннях iPad (ігровий контролер, кнопка Home).</span>')
+      + T('<div class="actions"><button type="button" class="btn ghost sm" data-act="psSettings">Відкрити налаштування</button></div></div>') : '')
     + (G.controls === false ? '' : ahBox())
-    + '<p class="cap" style="margin-top:16px">Стіки й вібрація</p>' + feelBox();
-  else if(pmSel === 'exit') h = '<p class="cap bad">Вийти з гри</p><p class="lead">Трансляція закриється, але час гри йде далі.'
-    + (until ? ' Повернутись можна з головного екрана кнопкою «Грати» до <b>' + until + '</b>.' : ' Повернутись можна з головного екрана кнопкою «Грати».')
-    + '</p><div class="actions"><button type="button" class="btn" data-act="exit">Вийти з гри</button><button type="button" class="btn ghost" id="pmStay">Залишитись</button></div>';
+    + T('<p class="cap" style="margin-top:16px">Стіки й вібрація</p>') + feelBox();
+  else if(pmSel === 'exit') h = T('<p class="cap bad">Вийти з гри</p><p class="lead">Трансляція закриється, але час гри йтиме далі.')
+    + (until ? T(' Повернутись можна з головного екрана кнопкою «Грати» до <b>') + until + '</b>.' : T(' Повернутись можна з головного екрана кнопкою «Грати».'))
+    + T('</p><div class="actions"><button type="button" class="btn" data-act="exit">Вийти з гри</button><button type="button" class="btn ghost" id="pmStay">Залишитись</button></div>');
   $('pmText').innerHTML = h;
   if(pmSel === 'friends'){
     liveWire();
@@ -2672,7 +2674,7 @@ function pmRender(){
   $('pmText').querySelectorAll('[data-ah]').forEach(b => b.onclick = () => {
     haptic(); G.autoHide = +b.dataset.ah; act('autohide', b.dataset.ah); pmRender();
   });
-  if($('pmLog')) $('pmLog').onclick = () => { haptic(); try { native.sendLog(); } catch(e) {} $('pmLog').disabled = true; $('pmLog').textContent = 'Надсилаємо…'; };
+  if($('pmLog')) $('pmLog').onclick = () => { haptic(); try { native.sendLog(); } catch(e) {} $('pmLog').disabled = true; $('pmLog').textContent = T('Надсилаємо…'); };
   if($('pmStay')) $('pmStay').onclick = () => { pmSel = 'back'; pmDetail = false; pmRender(); };
   $('pmRight').scrollTop = 0;
 }
@@ -2681,33 +2683,33 @@ function pmRender(){
 /** Меню гри → «Кнопки на екрані»: коли ховати кнопки (лише горизонтально) */
 function ahBox(){
   const v = G.autoHide == null ? -1 : +G.autoHide;
-  const opt = [[-1, 'Одразу'], [10, 'Через 10 с'], [0, 'Ніколи']];
-  const txt = v < 0 ? 'Плавно зникають за секунду після того, як прибрав пальці; дотик показує й одразу натискає.'
-    : v > 0 ? 'Зникають через ' + v + ' с без дотиків; перший дотик лише показує.'
-    : 'Завжди на екрані.';
-  return '<div class="setrow"><div class="top2"><span class="t">Ховати кнопки</span></div><div class="seg">'
+  const opt = [[-1, T('Одразу')], [10, T('Через 10 с')], [0, T('Ніколи')]];
+  const txt = v < 0 ? T('Плавно зникають через секунду після того, як ти прибрав пальці. Дотик показує кнопки й одразу натискає.')
+    : v > 0 ? T('Зникають через ') + v + T(' с без дотиків; перший дотик лише показує їх.')
+    : T('Завжди на екрані.');
+  return T('<div class="setrow"><div class="top2"><span class="t">Ховати кнопки</span></div><div class="seg">')
     + opt.map(o => '<button type="button" class="' + (o[0] === v || (o[0] > 0 && v > 0) ? 'on' : '') + '" data-ah="' + o[0] + '">' + o[1] + '</button>').join('')
-    + '</div><span class="small">' + txt + ' Лише горизонтально.</span></div>';
+    + '</div><span class="small">' + txt + T(' Лише в горизонтальному режимі.</span></div>');
 }
 /** Меню гри → «Друзі»: передати гру другу (власник броні) або повернути її (друг) */
 function pmFriends(){
-  if(G.helperOf) return '<p class="cap">Гра друга</p><p class="lead">Цю гру тобі передав ' + esc(G.helperOf) + ', час броні його. Він може повернути гру собі будь-коли, тоді вона тут зупиниться. Пройшов складне місце? Поверни гру сам.</p>'
-    + '<div class="actions"><button type="button" class="btn" data-hand="giveback">Повернути гру</button></div>';
+  if(G.helperOf) return T('<p class="cap">Гра друга</p><p class="lead">Цю гру тобі передав ') + esc(G.helperOf) + T(', це час його броні. Він може будь-коли повернути гру собі — тоді вона тут зупиниться. Пройшов складне місце? Поверни гру сам.</p>')
+    + T('<div class="actions"><button type="button" class="btn" data-hand="giveback">Повернути гру</button></div>');
   if(!F && !fLoading){ fAt = 0; fLoad(true); }
-  let h = '<p class="cap">Друзі</p>';
-  if(F && !fFeat('friends')) return h + '<p class="lead">Друзі зараз вимкнені.</p>';
+  let h = T('<p class="cap">Друзі</p>');
+  if(F && !fFeat('friends')) return h + T('<p class="lead">Друзі зараз вимкнені.</p>');
   h += handBox();
   const none = F && !(F.friends || []).length;
-  if(canHand() && !OH && !none) h += '<p class="small">Складна місія? Передай гру другу, повернути можна будь-коли. Обери друга:</p>';
+  if(canHand() && !OH && !none) h += T('<p class="small">Складна місія? Передай гру другу — повернути її можна будь-коли. Обери друга:</p>');
   // 139: запросити друга прямо з меню гри; передати гру («доступ другу») можна тому, хто вже в друзях
   // 153: без друзів — одне пояснення замість трьох абзаців, код і кнопки одним блоком
   if(none){
-    h += '<p class="small">Друзів поки немає. Додай друга, і зможеш передати йому гру: він пограє замість тебе, а повернути гру можна будь-коли.</p>';
-    if(F.me && F.me.code) h += '<div class="row"><span><span class="t">Мій код друга</span><span class="s">' + esc(F.me.code) + '</span></span></div>'
-      + '<div class="actions"><button type="button" class="btn" id="pmInvite">Запросити друга</button><button type="button" class="btn ghost" id="pmCode">Копіювати код</button></div>';
+    h += T('<p class="small">Друзів поки немає. Додай друга, і зможеш передати йому гру: він пограє замість тебе, а повернути гру можна будь-коли.</p>');
+    if(F.me && F.me.code) h += T('<div class="row"><span><span class="t">Мій код друга</span><span class="s">') + esc(F.me.code) + '</span></span></div>'
+      + T('<div class="actions"><button type="button" class="btn" id="pmInvite">Запросити друга</button><button type="button" class="btn ghost" id="pmCode">Копіювати код</button></div>');
   } else h += '<div class="fr">' + friendsList() + '</div>';
   h += liveBox();
-  if(F && (F.friends || []).length) h += '<p class="small" style="margin-top:6px">Додати ще друзів можна на головному екрані, вкладка «Друзі».</p>';
+  if(F && (F.friends || []).length) h += T('<p class="small" style="margin-top:6px">Додати друзів можна на головному екрані у вкладці «Друзі».</p>');
   return h;
 }
 // ── 124: трансляція з телефона (AnyPlayLive.kt): друзі дивляться гру за посиланням у будь-якому браузері чи Telegram ──
@@ -2716,34 +2718,34 @@ function liveInfo(){ return nativeJson('live'); }
 function liveBox(){
   LV = liveInfo();
   if(!LV) return '';
-  if(!LV.supported) return APPLE ? '' : '<p class="cap" style="margin-top:14px">Трансляція</p><p class="small">У цій версії програми трансляції немає. Онови програму.</p>';
-  let h = '<p class="cap" style="margin-top:14px">Трансляція для друзів</p>';
+  if(!LV.supported) return APPLE ? '' : T('<p class="cap" style="margin-top:14px">Трансляція</p><p class="small">У цій версії програми трансляції немає. Онови програму.</p>');
+  let h = T('<p class="cap" style="margin-top:14px">Трансляція для друзів</p>');
   const st = LV.state;
   if(st === 'off' || st === 'error'){
-    h += '<p class="small">Друзі дивляться за посиланням у браузері чи Telegram, без програми. Гра не гальмує, але потрібна віддача 10–15 Мбіт/с, краще Wi-Fi.</p>'
+    h += T('<p class="small">Друзі дивляться за посиланням у браузері чи Telegram, без програми. Твоя гра не гальмуватиме, але потрібна швидкість віддачі 10–15 Мбіт/с, краще через Wi-Fi.</p>')
       + (st === 'error' && LV.text ? '<p class="small bad">' + esc(LV.text) + '</p>' : '')
-      + '<div class="actions"><button type="button" class="btn" data-live="start" data-arg="1">Почати трансляцію</button>'
-      + '<button type="button" class="btn ghost" data-live="start" data-arg="0">Без звуку гри</button></div>';
+      + T('<div class="actions"><button type="button" class="btn" data-live="start" data-arg="1">Почати трансляцію</button>')
+      + T('<button type="button" class="btn ghost" data-live="start" data-arg="0">Без звуку гри</button></div>');
     return h;
   }
-  if(st === 'starting') return h + '<p class="lead">' + esc(LV.text || 'Запускаю трансляцію…') + '</p><div class="spin"></div>';
+  if(st === 'starting') return h + '<p class="lead">' + esc(LV.text || T('Запускаю трансляцію…')) + '</p><div class="spin"></div>';
   const v = LV.viewers || [];
-  h += '<p class="lead">' + (st === 'reconnecting' ? esc(LV.text) : 'В ефірі. Глядачів: ' + v.length + ' з ' + LV.maxViewers + '.') + '</p>';
+  h += '<p class="lead">' + (st === 'reconnecting' ? esc(LV.text) : T('В ефірі. Глядачів: ') + v.length + T(' з ') + LV.maxViewers + '.') + '</p>';
   if(LV.webLink){
-    h += '<div class="row"><span><span class="t">Посилання для всіх</span><span class="s">' + esc(LV.webLink) + '</span></span></div>'
-      + '<div class="actions"><button type="button" class="btn" data-live="share">Надіслати посилання</button>'
-      + '<button type="button" class="btn ghost" data-live="copy">Копіювати</button></div>';
+    h += T('<div class="row"><span><span class="t">Посилання для всіх</span><span class="s">') + esc(LV.webLink) + '</span></span></div>'
+      + T('<div class="actions"><button type="button" class="btn" data-live="share">Надіслати посилання</button>')
+      + T('<button type="button" class="btn ghost" data-live="copy">Копіювати</button></div>');
   }
-  if(v.length) h += '<p class="small" style="margin-top:6px">Дивляться: ' + v.map(x => esc(x.name)).join(', ') + '</p>';
+  if(v.length) h += T('<p class="small" style="margin-top:6px">Дивляться: ') + v.map(x => esc(x.name)).join(', ') + '</p>';
   const chat = (LV.chat || []).slice(-8);
-  h += '<p class="cap" style="margin-top:10px">Чат</p>'
+  h += T('<p class="cap" style="margin-top:10px">Чат</p>')
     // 153: рядки без імені (службові: «X дивиться») — без «:» спереду, приглушено курсивом
-    + (chat.length ? chat.map(c => c.name ? '<p class="small"><b>' + esc(c.name) + ':</b> ' + esc(c.text) + '</p>' : '<p class="small sysline">' + esc(c.text) + '</p>').join('') : '<p class="small">Повідомлень ще немає.</p>')
-    + '<div class="actions"><input id="liveMsg" class="field" type="text" maxlength="300" placeholder="Написати глядачам" style="flex:1 1 160px;min-width:0">'
-    + '<button type="button" class="btn ghost" data-live="chat">Надіслати</button></div>';
-  h += '<div class="actions"><button type="button" class="btn ghost" data-live="audio" data-arg="' + (LV.gameAudio ? '0' : '1') + '">' + (LV.gameAudio ? 'Вимкнути звук гри для глядачів' : 'Увімкнути звук гри для глядачів') + '</button>'
-    + '<button type="button" class="btn ghost" data-live="stop">Зупинити трансляцію</button></div>';
-  if(LV.sentKbps) h += '<p class="small">Відправляю глядачам ' + (LV.sentKbps / 1000).toFixed(1) + ' Мбіт/с.</p>';
+    + (chat.length ? chat.map(c => c.name ? '<p class="small"><b>' + esc(c.name) + ':</b> ' + esc(c.text) + '</p>' : '<p class="small sysline">' + esc(c.text) + '</p>').join('') : T('<p class="small">Повідомлень ще немає.</p>'))
+    + T('<div class="actions"><input id="liveMsg" class="field" type="text" maxlength="300" placeholder="Написати глядачам" style="flex:1 1 160px;min-width:0">')
+    + T('<button type="button" class="btn ghost" data-live="chat">Надіслати</button></div>');
+  h += '<div class="actions"><button type="button" class="btn ghost" data-live="audio" data-arg="' + (LV.gameAudio ? '0' : '1') + '">' + (LV.gameAudio ? T('Вимкнути звук гри для глядачів') : T('Увімкнути звук гри для глядачів')) + '</button>'
+    + T('<button type="button" class="btn ghost" data-live="stop">Зупинити трансляцію</button></div>');
+  if(LV.sentKbps) h += T('<p class="small">Відправляю глядачам ') + (LV.sentKbps / 1000).toFixed(1) + T(' Мбіт/с.</p>');
   return h;
 }
 function liveWire(){
@@ -2751,8 +2753,8 @@ function liveWire(){
   box.querySelectorAll('[data-live]').forEach(b => b.onclick = () => {
     haptic();
     const a = b.dataset.live;
-    if(a === 'share'){ try { native.share('Дивись мою гру в AnyPlay: ' + LV.webLink); } catch(e) {} return; }
-    if(a === 'copy'){ try { native.copy(LV.webLink); toast('Посилання скопійовано'); } catch(e) {} return; }
+    if(a === 'share'){ try { native.share(T('Дивись мою гру в AnyPlay: ') + LV.webLink); } catch(e) {} return; }
+    if(a === 'copy'){ try { native.copy(LV.webLink); toast(T('Посилання скопійовано')); } catch(e) {} return; }
     if(a === 'chat'){ const i = $('liveMsg'); const t = i ? i.value.trim() : ''; if(!t) return; try { native.liveDo('chat', t); } catch(e) {} i.value = ''; return; }
     try { native.liveDo(a, b.dataset.arg || ''); } catch(e) {}
     setTimeout(() => { if(pmSel === 'friends') pmRender(); }, 400);
@@ -2768,10 +2770,10 @@ function liveWire(){
 function pmEnd(){ return Math.round((Date.now() / 1000 + G.left) / 60) * 60; }
 function pmTick(){
   const g = nativeJson('info'); if(g) G = g;
-  $('pmLeft').textContent = G.left >= 0 ? 'Лишилось ' + dur(G.left) + ', гра до ' + hm(pmEnd()) : '';
+  $('pmLeft').textContent = G.left >= 0 ? T('Лишилось ') + dur(G.left) + T(', гра до ') + hm(pmEnd()) : '';
   const parts = [];
-  if(typeof G.loss === 'number') parts.push('Втрати ' + num(G.loss * 100, 1) + '%');
-  if(G.quality) parts.push('якість ' + G.quality);
+  if(typeof G.loss === 'number') parts.push(T('Втрати ') + num(G.loss * 100, 1) + '%');
+  if(G.quality) parts.push(T('якість ') + G.quality);
   $('pmNet').textContent = parts.join(', ');
 }
 
@@ -2788,40 +2790,40 @@ async function admLoad(){
   admRender();
 }
 function admNote(k){ const m = admMsg[k]; return m ? '<p class="note ' + (m.ok ? 'ok' : 'bad') + '">' + esc(m.text) + '</p>' : ''; }
-const PIN_HELP = 'Код з 8 цифр: на PS5 Налаштування → Система → Дистанційне відтворення → Прив\'язати пристрій. Телефон має бути в тому самому Wi-Fi, що й приставка.';
+const PIN_HELP = T('Код із 8 цифр: на PS5 відкрий «Налаштування» → «Система» → «Дистанційне відтворення» → «Прив\'язати пристрій». Телефон має бути в тій самій мережі Wi-Fi, що й приставка.');
 function pinBox(id, label){
-  return '<div class="pinrow"><input class="field" id="' + id + '" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="8 цифр з екрана PS5" aria-label="Код з PS5">'
+  return '<div class="pinrow"><input class="field" id="' + id + T('" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="8 цифр з екрана PS5" aria-label="Код з PS5">')
     + '<button type="button" class="btn" data-adm="' + id + '"' + (admBusy ? ' disabled' : '') + '>' + label + '</button></div>';
 }
 function admRender(){
   if(view === 'admpsn'){
     const list = (ADM && ADM.psnClients) || [];
-    const st = {signed_in: ['ok', 'увійшов на PS5'], created: ['wait', 'профіль створено'], requested: ['wait', 'нова заявка']};
+    const st = {signed_in: ['ok', T('увійшов на PS5')], created: ['wait', T('профіль створено')], requested: ['wait', T('нова заявка')]};
     let h = admNote('top');
-    if(!list.length) h += '<p class="lead">Заявок немає: усі клієнти зі своїм PSN уже підключені.</p>';
+    if(!list.length) h += T('<p class="lead">Заявок немає: усі клієнти зі своїм PSN уже підключені.</p>');
     h += list.map(u => {
-      const c = st[u.status] || ['wait', 'нова заявка'], busyMe = admBusy === 'c' + u.userId;
-      return '<div class="card"><div class="row" style="border:0"><span><span class="t">' + esc(u.user || ('Клієнт ' + u.userId)) + '</span><span class="s">PSN ' + esc(u.psn || '') + '</span></span>'
+      const c = st[u.status] || ['wait', T('нова заявка')], busyMe = admBusy === 'c' + u.userId;
+      return '<div class="card"><div class="row" style="border:0"><span><span class="t">' + esc(u.user || (T('Клієнт ') + u.userId)) + '</span><span class="s">PSN ' + esc(u.psn || '') + '</span></span>'
         + '<span class="chip ' + c[0] + '">' + c[1] + '</span></div>'
-        + (u.accountId ? pinBox('pin' + u.userId, busyMe ? 'Прив\'язую…' : 'Прив\'язати') : '<p class="small">Клієнт ще не увійшов у PSN у своїй програмі.</p>')
+        + (u.accountId ? pinBox('pin' + u.userId, busyMe ? T('Прив\'язую…') : T('Прив\'язати')) : T('<p class="small">Клієнт ще не увійшов у PSN у своїй програмі.</p>'))
         + admNote('c' + u.userId) + '</div>';
     }).join('');
     $('admPsn').innerHTML = h + '<p class="small mt">' + PIN_HELP + '</p>';
     show('admpsn');
   } else {
     const c = ADM && ADM.console, sh = (ADM && ADM.shared) || [];
-    let h = '<div class="card"><p class="cap">Зараз</p>';
-    if(c) h += '<div class="row" style="border:0"><span><span class="t">' + esc(c.psn_name || 'акаунт без ніка') + '</span><span class="s">' + esc(c.label || 'PS5') + '</span></span>'
-      + '<span class="chip ' + (c.tokenOk ? 'ok' : 'bad') + '">' + (c.tokenOk ? 'вхід діє' : 'вхід не діє') + '</span></div>';
-    else h += '<p class="lead">Спільний акаунт ще не передано.</p>';
-    if(sh.length > 1) h += '<p class="small">Усього спільних акаунтів: ' + sh.length + '. Активний той, на який ідуть нові ігри.</p>';
-    h += '</div><div class="card"><p class="cap">Змінити або оновити акаунт</p>'
-      + '<p class="small">1. Увійди в PSN акаунтом, з якого гратимуть клієнти.</p>'
-      + (admOnline ? '<div class="row" style="border:0"><span><span class="t">' + esc(admOnline) + '</span><span class="s">увійдено на цьому телефоні</span></span>'
-        + '<button type="button" class="btn ghost sm" data-adm="login"' + (admBusy ? ' disabled' : '') + '>Змінити</button></div>'
-        : '<div class="actions"><button type="button" class="btn" data-adm="login"' + (admBusy ? ' disabled' : '') + '>Увійти в PSN</button></div>') + admNote('login')
-      + '<p class="small mt">2. На PS5 увімкни профіль цього акаунта, згенеруй код і впиши його тут.</p>'
-      + (admOnline ? pinBox('pinShared', admBusy === 'shared' ? 'Прив\'язую…' : 'Прив\'язати й передати') : '<p class="small">Спершу крок 1.</p>')
+    let h = T('<div class="card"><p class="cap">Зараз</p>');
+    if(c) h += '<div class="row" style="border:0"><span><span class="t">' + esc(c.psn_name || T('акаунт без ніка')) + '</span><span class="s">' + esc(c.label || 'PS5') + '</span></span>'
+      + '<span class="chip ' + (c.tokenOk ? 'ok' : 'bad') + '">' + (c.tokenOk ? T('вхід діє') : T('вхід не діє')) + '</span></div>';
+    else h += T('<p class="lead">Спільний акаунт ще не передано.</p>');
+    if(sh.length > 1) h += T('<p class="small">Усього спільних акаунтів: ') + sh.length + T('. Активний той, на який ідуть нові ігри.</p>');
+    h += T('</div><div class="card"><p class="cap">Змінити або оновити акаунт</p>')
+      + T('<p class="small">1. Увійди в PSN акаунтом, з якого гратимуть клієнти.</p>')
+      + (admOnline ? '<div class="row" style="border:0"><span><span class="t">' + esc(admOnline) + T('</span><span class="s">увійдено на цьому телефоні</span></span>')
+        + '<button type="button" class="btn ghost sm" data-adm="login"' + (admBusy ? ' disabled' : '') + T('>Змінити</button></div>')
+        : '<div class="actions"><button type="button" class="btn" data-adm="login"' + (admBusy ? ' disabled' : '') + T('>Увійти в PSN</button></div>')) + admNote('login')
+      + T('<p class="small mt">2. На PS5 увімкни профіль цього акаунта, згенеруй код і впиши його тут.</p>')
+      + (admOnline ? pinBox('pinShared', admBusy === 'shared' ? T('Прив\'язую…') : T('Прив\'язати й передати')) : T('<p class="small">Спершу крок 1.</p>'))
       + admNote('shared') + '</div><p class="small mt">' + PIN_HELP + '</p>';
     $('admShared').innerHTML = h;
     show('admshared');
@@ -2842,8 +2844,8 @@ document.addEventListener('click', e => {
   if(k === 'login'){ act('adminPsnLogin'); return; }
   const pin = (($(k) || {}).value || '').replace(/\D/g, '');
   const key = k === 'pinShared' ? 'shared' : 'c' + k.slice(3);
-  if(pin.length !== 8){ admMsg[key] = {ok: false, text: 'Код має бути з 8 цифр.'}; admRender(); return; }
-  admMsg[key] = {ok: true, text: 'Прив\'язую приставку, це до хвилини…'};
+  if(pin.length !== 8){ admMsg[key] = {ok: false, text: T('Код має складатися з 8 цифр.')}; admRender(); return; }
+  admMsg[key] = {ok: true, text: T('Прив\'язую приставку. Це займе до хвилини…')};
   if(k === 'pinShared'){ admBusy = 'shared'; act('adminSharedLink', JSON.stringify({pin})); }
   else { const id = +k.slice(3), u = ((ADM && ADM.psnClients) || []).find(x => x.userId === id) || {};
     admBusy = 'c' + id; act('adminLink', JSON.stringify({userId: id, accountId: u.accountId || '', pin})); }
@@ -2874,6 +2876,8 @@ window.__anyplayBack = () => {
 if(MODE === 'menu') pmInit();
 else if(MODE === 'single'){ if(ROUTE === 'mine') bookTab = 'mine'; go(ROUTE === 'mine' ? 'book' : ROUTE); }
 else { const h = nativeJson('info'); if(h && h.state) H = h; homeChanged(); }
+
+try { if (window.langSelect) langSelect(document.getElementById('langBox')); } catch (e) {}
 </script>
 </body>
 </html>

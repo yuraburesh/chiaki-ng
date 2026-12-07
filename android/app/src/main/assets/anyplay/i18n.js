@@ -73,7 +73,8 @@
     var sel = document.createElement('select');
     sel.className = 'langsel';
     sel.setAttribute('aria-label', 'Language');
-    var opts = [{ code: 'auto', name: '🌐 ' + (L === 'uk' ? 'Як на пристрої' : (window.I18N && window.I18N['Як на пристрої']) || 'Auto') }].concat(window.LANGS);
+    // «авто» показуємо назвою мови, що діє зараз (вибрати конкретну — нижче у списку)
+    var opts = [{ code: 'auto', name: '🌐 ' + NAMES[L] }].concat(window.LANGS);
     opts.forEach(function (o) { var op = document.createElement('option'); op.value = o.code; op.textContent = o.code === 'auto' ? o.name : o.name; sel.appendChild(op); });
     sel.value = window.langChoice();
     sel.onchange = function () { window.setLang(sel.value); };

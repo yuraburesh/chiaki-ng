@@ -108,7 +108,7 @@ AnyPlayCloud::AnyPlayCloud(Settings *settings, QmlBackend *backend, QObject *par
 		{
 			oauth_timer.stop();
 			oauth_code_.clear();
-			auth_busy_ = false;
+			auth_busy_ = oauth_waiting_ = false;
 			emit accountsChanged();
 			return;
 		}
@@ -117,14 +117,14 @@ AnyPlayCloud::AnyPlayCloud(Settings *settings, QmlBackend *backend, QObject *par
 			{
 				oauth_timer.stop();
 				oauth_code_.clear();
-				auth_busy_ = false;
+				auth_busy_ = oauth_waiting_ = false;
 				adoptToken(o.value("token").toString(), o.value("admin").toBool(), o.value("profile").toObject());
 			}
 			else if(status == 404 || (o.contains("ok") && !o.value("ok").toBool()))
 			{
 				oauth_timer.stop();
 				oauth_code_.clear();
-				auth_busy_ = false;
+				auth_busy_ = oauth_waiting_ = false;
 				emit accountsChanged();
 				emit authError(o.value("error").toString() == "cancelled" ? tr("Вхід скасовано") : tr("Не вдалося увійти. Спробуй ще раз."));
 			}
@@ -470,8 +470,20 @@ void AnyPlayCloud::loadAuthMethods()
 	}, false);
 }
 
+void AnyPlayCloud::cancelOauth()
+{
+	// 169: людина передумала входити через браузер — кнопки знову працюють (раніше «Зачекай…» висіло до 5 хв)
+	if(!oauth_waiting_)
+		return;
+	oauth_timer.stop();
+	oauth_code_.clear();
+	auth_busy_ = oauth_waiting_ = false;
+	emit accountsChanged();
+}
+
 void AnyPlayCloud::authPost(const QString &path, QJsonObject body)
 {
+	cancelOauth();
 	if(auth_busy_)
 		return;
 	auth_busy_ = true;
@@ -519,9 +531,10 @@ void AnyPlayCloud::emailVerify(const QString &email, const QString &code)
 
 void AnyPlayCloud::oauthStart(const QString &provider)
 {
+	cancelOauth();
 	if(auth_busy_)
 		return;
-	auth_busy_ = true;
+	auth_busy_ = oauth_waiting_ = true;
 	emit accountsChanged();
 	QUrlQuery q;
 	q.addQueryItem("provider", provider);
@@ -529,9 +542,11 @@ void AnyPlayCloud::oauthStart(const QString &provider)
 	q.addQueryItem("build", QString::number(ANYPLAY_BUILD));
 	q.addQueryItem("device", QSysInfo::machineHostName());
 	request("GET", "/api/auth/oauth/start?" + q.toString(QUrl::FullyEncoded), {}, [this](int, const QJsonObject &o) {
+		if(!oauth_waiting_)   // уже скасували, поки сервер відповідав
+			return;
 		if(!o.value("url").isString())
 		{
-			auth_busy_ = false;
+			auth_busy_ = oauth_waiting_ = false;
 			emit accountsChanged();
 			emit authError(o.value("text").toString().isEmpty() ? tr("Цей спосіб входу ще не ввімкнено") : o.value("text").toString());
 			return;

@@ -38,6 +38,7 @@ class AnyPlayCloud : public QObject
 	Q_PROPERTY(QVariantMap profile READ profile NOTIFY profileChanged)          // {id, name, login, avatar, hideOnline, hideGame, telegram, email, hasPassword…}
 	Q_PROPERTY(QVariantMap authMethods READ authMethods NOTIFY accountsChanged) // які способи входу ввімкнено на сервері
 	Q_PROPERTY(bool authBusy READ authBusy NOTIFY accountsChanged)
+	Q_PROPERTY(bool oauthWaiting READ oauthWaiting NOTIFY accountsChanged)
 	Q_PROPERTY(bool addingAccount READ addingAccount NOTIFY accountsChanged)    // вхід у ще один акаунт (попередні лишаються)
 	Q_PROPERTY(bool admin READ admin NOTIFY changed)
 	Q_PROPERTY(QString userName READ userName NOTIFY changed)
@@ -160,6 +161,7 @@ public:
 	Q_INVOKABLE void emailStart(const QString &email);
 	Q_INVOKABLE void emailVerify(const QString &email, const QString &code);
 	Q_INVOKABLE void oauthStart(const QString &provider);
+	Q_INVOKABLE void cancelOauth();
 	Q_INVOKABLE void loadProfile();
 	Q_INVOKABLE void saveProfile(const QVariantMap &values);
 	Q_INVOKABLE void uploadAvatar(const QString &fileUrl);
@@ -312,6 +314,7 @@ private:
 	QVariantMap profile() const { return profile_; }
 	QVariantMap authMethods() const { return auth_methods_; }
 	bool authBusy() const { return auth_busy_; }
+	bool oauthWaiting() const { return oauth_waiting_; }
 	bool addingAccount() const { return adding_account_; }
 	void adoptToken(const QString &token, bool admin, const QJsonObject &profile, bool quiet = false);
 	void saveAccounts();
@@ -320,6 +323,7 @@ private:
 	QJsonArray accounts_;            // [{id, name, login, avatar, token}] у QSettings anyplay/accounts
 	QVariantMap profile_, auth_methods_;
 	bool auth_busy_ = false, adding_account_ = false;
+	bool oauth_waiting_ = false;   // 169: чекаємо входу через Google/Apple у браузері (можна скасувати)
 	QString prev_token_;             // під час «Додати акаунт»: до якого повернутись, якщо скасувати
 	QString oauth_code_;
 	int oauth_polls_ = 0;

@@ -21,9 +21,12 @@ Popup {
 
     AnyPlayStyle { id: ap }
 
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(parent ? parent.width - 40 : 480, 480)
+    // 169: Overlay.overlay ще не готовий, коли вікно створюється, і тоді діалог ліпився в лівий верхній кут
+    // без затемнення. Прив'язуємось до головного елемента (як RemindDialog) і самі ставимо по центру.
+    parent: root
+    width: Math.min(root.width - 40, 480)
+    x: Math.round((root.width - width) / 2)
+    y: Math.round((root.height - height) / 2)
     modal: true
     focus: true
     closePolicy: Popup.NoAutoClose

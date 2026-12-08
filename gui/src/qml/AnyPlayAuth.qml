@@ -10,7 +10,8 @@ ColumnLayout {
     property string emailSent: ""
     property string error: ""
     readonly property var m: cloud ? cloud.authMethods : ({})
-    readonly property bool busy: !!cloud && cloud.authBusy
+    readonly property bool busy: !!cloud && cloud.authBusy && !cloud.oauthWaiting   // 169: очікування браузера не блокує форму
+    readonly property bool waiting: !!cloud && cloud.oauthWaiting
     spacing: 10
     AnyPlayStyle { id: ap }
 
@@ -71,11 +72,18 @@ ColumnLayout {
         ApButton { visible: !!auth.m.apple; ghost: true; small: true; enabled: !auth.busy; text: "Apple"; onClicked: { auth.error = ""; auth.cloud.oauthStart("apple"); } }
     }
     ApText {
-        visible: auth.mode === "" && auth.busy
+        visible: auth.waiting
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         role: "small"
         text: qsTr("Заверши вхід у браузері — програма продовжить сама")
+    }
+    ApButton {
+        visible: auth.waiting
+        Layout.alignment: Qt.AlignHCenter
+        ghost: true; small: true
+        text: qsTr("Скасувати")
+        onClicked: auth.cloud.cancelOauth()
     }
 
     // ── форма ──

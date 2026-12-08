@@ -6,13 +6,28 @@ TextField {
     id: f
     AnyPlayStyle { id: ap }
     color: ap.ink
-    placeholderTextColor: ap.faint
+    // 167: власна підказка замість вбудованої. Стиль Material при фокусі «піднімає» підказку на рамку поля —
+    // вона налазила на край і її погано видно. Вбудовану робимо прозорою, свою ховаємо, щойно є текст.
+    placeholderTextColor: "transparent"
     selectionColor: "#668fe3ff"
     selectedTextColor: ap.ink
     font.family: ap.body
     font.pixelSize: ap.fsBody
     leftPadding: 14; rightPadding: 14
     topPadding: 12; bottomPadding: 12
+    Text {
+        x: f.leftPadding
+        y: f.topPadding
+        width: f.width - f.leftPadding - f.rightPadding
+        height: f.height - f.topPadding - f.bottomPadding
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: f.horizontalAlignment === TextInput.AlignHCenter ? Text.AlignHCenter : Text.AlignLeft
+        visible: f.length === 0 && f.preeditText.length === 0
+        text: f.placeholderText
+        color: ap.faint
+        font: f.font
+        elide: Text.ElideRight
+    }
     background: Rectangle {
         implicitWidth: 200
         implicitHeight: 46

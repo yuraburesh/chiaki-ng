@@ -100,13 +100,13 @@ jobs:
   # always(): коли GitHub не дав машину, він позначає весь запуск як скасований, і !cancelled() не пускав повтори (так 164–166 лишились без Mac M).
   macos_retry1:
     needs: macos
-    if: ${{ always() && needs.macos.result == 'cancelled' }}
+    if: ${{ always() && needs.macos.result != 'success' && needs.macos.result != 'skipped' }}
     uses: ./.github/workflows/build-macos-arm.yml
     with:
       runner: macos-15
   macos_retry2:
     needs: macos_retry1
-    if: ${{ always() && needs.macos_retry1.result == 'cancelled' }}
+    if: ${{ always() && needs.macos_retry1.result != 'success' && needs.macos_retry1.result != 'skipped' }}
     uses: ./.github/workflows/build-macos-arm.yml
     with:
       runner: macos-26

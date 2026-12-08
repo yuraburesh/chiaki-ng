@@ -734,7 +734,7 @@ Rectangle {
                             visible: !home.overGame
                             text: "🌐 " + (Chiaki.i18n ? Chiaki.i18n.language.toUpperCase() : "UK")
                             onClicked: langMenu.opened ? langMenu.close() : langMenu.open()
-                            AnyPlayLangMenu { id: langMenu; y: langBtn.height + 6; x: langBtn.width - width }
+                            AnyPlayLangMenu { id: langMenu; i18n: Chiaki.i18n; y: langBtn.height + 6; x: langBtn.width - width }
                         }
                         LinkButton {   // повний екран і назад (F11, на Mac ще Ctrl+Cmd+F)
                             visible: !home.overGame && !!home.appWindow

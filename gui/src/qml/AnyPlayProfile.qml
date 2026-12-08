@@ -2,6 +2,8 @@
 import QtQuick
 import QtQuick.Layouts
 
+import org.streetpea.chiaking
+
 GridLayout {
     id: prof
     property var cloud: null

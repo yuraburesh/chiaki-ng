@@ -2,6 +2,8 @@
 import QtQuick
 import QtQuick.Controls
 
+import org.streetpea.chiaking
+
 Popup {
     id: menu
     property var i18n: Chiaki.i18n

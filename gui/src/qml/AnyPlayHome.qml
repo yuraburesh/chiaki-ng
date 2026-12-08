@@ -724,6 +724,7 @@ Rectangle {
                                 overGame: home.overGame
                                 y: accChip.height + 6
                                 x: accChip.width - width
+                                onAboutToShow: langMenu.close()   // 170: одне меню за раз (раніше відкривались обидва одне поверх одного)
                                 onOpenProfile: home.view = "profile"
                                 onSwitched: home.view = "home"
                                 onAskLogout: root.showConfirmDialog(qsTr("Вийти з акаунта"), qsTr("Вийти з цього акаунта на цьому комп'ютері?"), () => home.cloud.logout())
@@ -734,7 +735,7 @@ Rectangle {
                             visible: !home.overGame
                             text: "🌐 " + (Chiaki.i18n ? Chiaki.i18n.language.toUpperCase() : "UK")
                             onClicked: langMenu.opened ? langMenu.close() : langMenu.open()
-                            AnyPlayLangMenu { id: langMenu; i18n: Chiaki.i18n; y: langBtn.height + 6; x: langBtn.width - width }
+                            AnyPlayLangMenu { id: langMenu; i18n: Chiaki.i18n; y: langBtn.height + 6; x: langBtn.width - width; onAboutToShow: accMenu.close() }
                         }
                         LinkButton {   // повний екран і назад (F11, на Mac ще Ctrl+Cmd+F)
                             visible: !home.overGame && !!home.appWindow

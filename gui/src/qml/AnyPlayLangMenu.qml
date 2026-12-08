@@ -14,7 +14,16 @@ Popup {
     contentItem: Column {
         spacing: 2
         Repeater {
-            model: [{ code: "auto", name: qsTr("Як на пристрої") }].concat(menu.i18n ? menu.i18n.languages : [])
+            // 167: список з C++ (QVariantList) — не справжній масив JS, і concat додавав його одним елементом:
+            // у меню був лише «Як на пристрої». Збираємо масив вручну.
+            model: {
+                const out = [{ code: "auto", name: qsTr("Як на пристрої") }];
+                const L = menu.i18n ? menu.i18n.languages : null;
+                if (L)
+                    for (let i = 0; i < L.length; i++)
+                        out.push({ code: L[i].code, name: L[i].name });
+                return out;
+            }
             Rectangle {
                 id: row
                 required property var modelData

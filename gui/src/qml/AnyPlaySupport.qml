@@ -63,7 +63,7 @@ Item {
         height: parent.height
         spacing: 10
 
-        ApText { role: "eyebrow"; text: qsTr("Підтримка"); Layout.topMargin: 8 }
+        ApText { role: "h2"; text: qsTr("Підтримка") }
         ApText {
             Layout.fillWidth: true
             role: "lead"

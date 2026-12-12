@@ -299,7 +299,7 @@ FocusScope {
                                     required property var modelData
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 1
-                                    Layout.alignment: Qt.AlignTop
+                                    Layout.fillHeight: true   // 175: плитки в ряду однакової висоти
                                     data_: modelData
                                 }
                             }
@@ -691,7 +691,7 @@ FocusScope {
             Rectangle { x: 1; y: 1; width: parent.width - 2; height: 1; color: ap.cardTop }
             ColumnLayout {
                 id: lcCol
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                anchors { fill: parent; margins: 10 }   // 175: на всю висоту плитки, швидкість унизу на одному рівні
                 spacing: 6
                 Item {   // приклад
                     id: tile
@@ -730,6 +730,7 @@ FocusScope {
                     wrapMode: Text.WordWrap
                     text: lc.data_.sub
                 }
+                Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
                 Flow {
                     Layout.fillWidth: true
                     spacing: 4

@@ -26,7 +26,24 @@ Button {
     rightPadding: leftPadding
     topPadding: small ? 7 : 14
     bottomPadding: topPadding
-    implicitWidth: Math.max(minWidth, implicitContentWidth + leftPadding + rightPadding)
+    // 175: кнопки, що стоять разом (у рядку чи стовпчику одного батька), однакової ширини — за найширшою
+    // з того ж розміру (великі з великими, малі з малими). solo: true — кнопка сама по собі, не рівняти.
+    property bool solo: false
+    readonly property bool apButton: true
+    readonly property real naturalWidth: Math.max(minWidth, implicitContentWidth + leftPadding + rightPadding)
+    readonly property real groupWidth: {
+        let w = b.naturalWidth;
+        if (b.solo || !b.parent)
+            return w;
+        const kids = b.parent.children;
+        for (let i = 0; i < kids.length; i++) {
+            const k = kids[i];
+            if (k !== b && k.apButton === true && !k.solo && k.small === b.small && k.visible)
+                w = Math.max(w, k.naturalWidth);
+        }
+        return w;
+    }
+    implicitWidth: groupWidth
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
     font.family: ap.display
     font.weight: Font.DemiBold

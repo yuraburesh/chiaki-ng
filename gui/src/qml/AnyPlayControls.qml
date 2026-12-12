@@ -1109,10 +1109,12 @@ Item {
                     horizontalItemAlignment: Grid.AlignRight
                     verticalItemAlignment: Grid.AlignVCenter
                     Row {
+                        id: actRow
                         spacing: 8
-                        LinkButton { text: qsTr("Скинути до стандартної"); onClicked: root.resetKeys() }
-                        LinkButton { text: qsTr("Показати вибір перед грою"); onClicked: root.askBeforeGame() }
-                        LinkButton { text: qsTr("Ще…"); onClicked: { root.cancelWait(); morePanel.open = !morePanel.open; } }
+                        readonly property real bw: Math.max(lbReset.natW, lbAsk.natW, lbMore.natW)
+                        LinkButton { id: lbReset; forceW: actRow.bw; text: qsTr("Скинути до стандартної"); onClicked: root.resetKeys() }
+                        LinkButton { id: lbAsk; forceW: actRow.bw; text: qsTr("Показати вибір перед грою"); onClicked: root.askBeforeGame() }
+                        LinkButton { id: lbMore; forceW: actRow.bw; text: qsTr("Ще…"); onClicked: { root.cancelWait(); morePanel.open = !morePanel.open; } }
                     }
                     // нове: чутливість миші для камери та інверсія вертикалі (діють одразу, і в грі теж)
                     Row {
@@ -1909,7 +1911,9 @@ Item {
         id: lb
         property alias text: lbText.text
         signal clicked()
-        width: lbText.implicitWidth + Math.round(22 * root.k)
+        readonly property real natW: lbText.implicitWidth + Math.round(22 * root.k)
+        property real forceW: 0      // 175: кнопки в одному рядку однакової ширини
+        width: Math.max(natW, forceW)
         height: lbText.implicitHeight + Math.max(11, Math.round(12 * root.k))
         // скляна кнопка: наведення піднімає й підсвічує край заходом сонця, натиск опускає
         Rectangle {   // тінь

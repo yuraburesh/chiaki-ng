@@ -1084,9 +1084,10 @@ Rectangle {
                         id: hero
                         readonly property bool timer: (home.st === "play") || (home.st === "wait" && home.cloud.nextStart > 0 && home.cloud.nextStart - home.nowTs() > 0)
                         Layout.preferredWidth: home.leftW
+                        Layout.fillHeight: home.twoCol   // картки в парі однакової висоти
                         Layout.maximumWidth: home.leftW
                         Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: 8
+                        Layout.topMargin: 0   // картки в парі: верх на одному рівні
                         spacing: 12
                         ApText {
                             role: "eyebrow"
@@ -1170,9 +1171,10 @@ Rectangle {
                     // праворуч: мої броні й налаштування гри
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
                         Layout.preferredWidth: home.rightW
+                        Layout.fillHeight: home.twoCol   // картки в парі однакової висоти
                         Layout.maximumWidth: home.rightW
                         Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: 12
+                        Layout.topMargin: 0   // картки в парі: верх на одному рівні
                         spacing: 0
                         ApText { role: "cap"; text: qsTr("Мої броні"); Layout.bottomMargin: 6 }
                         ApText {
@@ -1522,7 +1524,7 @@ Rectangle {
             AnyPlaySupport {
                 anchors.fill: parent
                 visible: !home.gated && !home.isAdmin && home.view === "support"
-                contentWidth: Math.min(home.cw, 860)
+                contentWidth: home.cw   // 175: з того ж лівого краю, що й інші вкладки
             }
 
             // ═════════ БРОНЮВАННЯ ═════════
@@ -1593,6 +1595,7 @@ Rectangle {
                     rowSpacing: 28
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
                         Layout.preferredWidth: home.leftW
+                        Layout.fillHeight: home.twoCol   // картки в парі однакової висоти
                         Layout.maximumWidth: home.leftW
                         Layout.alignment: Qt.AlignTop
                         spacing: 12
@@ -1729,9 +1732,10 @@ Rectangle {
                     }
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
                         Layout.preferredWidth: home.rightW
+                        Layout.fillHeight: home.twoCol   // картки в парі однакової висоти
                         Layout.maximumWidth: home.rightW
                         Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: home.twoCol ? 4 : 0   // верх підпису праворуч — на рівні верху заголовка ліворуч
+                        Layout.topMargin: 0   // картки в парі: верх на одному рівні
                         spacing: 0
                         ApText { role: "cap"; text: qsTr("Зараз"); Layout.bottomMargin: 6 }
                         ApRow {
@@ -1851,6 +1855,7 @@ Rectangle {
                     rowSpacing: 28
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
                         Layout.preferredWidth: home.leftW
+                        Layout.fillHeight: home.twoCol   // картки в парі однакової висоти
                         Layout.maximumWidth: home.leftW
                         Layout.alignment: Qt.AlignTop
                         spacing: 10
@@ -1938,9 +1943,10 @@ Rectangle {
                     }
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
                         Layout.preferredWidth: home.rightW
+                        Layout.fillHeight: home.twoCol   // картки в парі однакової висоти
                         Layout.maximumWidth: home.rightW
                         Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: home.twoCol ? 4 : 0   // верх підпису праворуч — на рівні верху заголовка ліворуч
+                        Layout.topMargin: 0   // картки в парі: верх на одному рівні
                         spacing: 0
                         ApText {
                             role: "cap"; Layout.bottomMargin: 6
@@ -2033,6 +2039,7 @@ Rectangle {
                     rowSpacing: 28
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
                         Layout.preferredWidth: home.leftW
+                        Layout.fillHeight: home.twoCol   // картки в парі однакової висоти
                         Layout.maximumWidth: home.leftW
                         Layout.alignment: Qt.AlignTop
                         spacing: 10
@@ -2050,9 +2057,10 @@ Rectangle {
                     }
                     ApCard {   // дизайн 112: блок сторінки на скляній панелі
                         Layout.preferredWidth: home.rightW
+                        Layout.fillHeight: home.twoCol   // картки в парі однакової висоти
                         Layout.maximumWidth: home.rightW
                         Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: home.twoCol ? 4 : 0   // верх підпису праворуч — на рівні верху заголовка ліворуч
+                        Layout.topMargin: 0   // картки в парі: верх на одному рівні
                         spacing: 0
                         ApText { role: "cap"; text: qsTr("Заявки"); Layout.bottomMargin: 6 }
                         ApText {

@@ -260,7 +260,9 @@ Item {
                         const f = activeScale / last;
                         last = activeScale;
                         const p = centroid.position;
-                        mp.web.runJavaScript("window.__anyplayPinch && window.__anyplayPinch(" + f.toFixed(4) + "," + Math.round(p.x) + "," + Math.round(p.y) + ")");
+                        // колесо з Ctrl, як у Chrome при щипку: карта (OpenLayers) зумує біля пальців
+                        mp.web.runJavaScript("(function(f,x,y){var t=document.elementFromPoint(x,y);if(t)t.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,composed:true,clientX:x,clientY:y,deltaY:-Math.log(f)/Math.LN2*300,deltaMode:0,ctrlKey:true,view:window}))})("
+                            + f.toFixed(4) + "," + Math.round(p.x) + "," + Math.round(p.y) + ")");
                     }
                 }
             }

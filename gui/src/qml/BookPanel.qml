@@ -503,9 +503,7 @@ ColumnLayout {
             }
             ApButton {
                 Layout.fillWidth: true
-                font.pixelSize: 15
-                font.letterSpacing: 1.6
-                leftPadding: 14; rightPadding: 14
+                leftPadding: 14; rightPadding: 14   // 175: шрифт як у всіх великих кнопок
                 enabled: panel.start > 0 && !!panel.tariff && !panel.cloud.busy
                 text: !(panel.start > 0 && panel.tariff) ? qsTr("Обери час початку")
                     : panel.payMode === "wallet" ? qsTr("Оплатити з балансу %1").arg(panel.money(panel.quote.price))

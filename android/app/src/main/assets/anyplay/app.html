@@ -64,7 +64,8 @@ h2{font:600 22px/1.15 var(--display);letter-spacing:2px;text-transform:uppercase
 .tri{display:inline-block;width:0;height:0;border-style:solid;border-width:.42em 0 .42em .7em;border-color:transparent transparent transparent currentColor;margin-right:-2px}
 .btn:active{background:#fff}
 .btn[disabled]{opacity:.45}
-.btn.ghost{background:none;color:var(--ink);border-color:var(--edge);font-size:14px;letter-spacing:1.6px;min-width:0;padding:11px 18px}
+/* 175: скляна кнопка того ж розміру й шрифту, що й головна: у парі вони рівні */
+.btn.ghost{background:none;color:var(--ink);border-color:var(--edge)}
 .btn.ghost:active{border-color:var(--ink)}
 .btn.bad{color:var(--bad);border-color:#ff9a9a66}
 .btn.sm{font-size:12.5px;letter-spacing:1.3px;padding:8px 13px;min-width:0}
@@ -111,7 +112,8 @@ h2{font:600 22px/1.15 var(--display);letter-spacing:2px;text-transform:uppercase
 .or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12.5px;margin:18px 0 10px}
 .or:before,.or:after{content:"";flex:1;height:1px;background:var(--hair)}
 .ways{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.ways .btn{width:auto;min-width:0;flex:0 0 auto;padding:9px 14px;font-size:13px;letter-spacing:1.2px}
+.ways{width:100%}
+.ways .btn{width:auto;min-width:0;flex:1 1 140px;padding:9px 14px;font-size:13px;letter-spacing:1.2px}
 .authf{display:flex;flex-direction:column;gap:6px;max-width:380px;margin:0 auto;width:100%;text-align:left}
 .authf .btn{width:100%;margin-top:10px}
 .authf .err{color:#ff8f8f;font-size:13px;min-height:1em}
@@ -365,7 +367,6 @@ body.wallet #methods{margin-top:6px}
   .home .hero{gap:6px}
   .home .hero .actions{flex-direction:row;margin-top:4px}
   .home .hero .actions .btn{flex:1 1 0;width:auto;padding:12px 8px}
-  .home .hero .actions .btn.ghost{padding:11px 6px;font-size:13.5px;letter-spacing:1.2px}
   .lg{display:none}
   .home .timer{font-size:clamp(44px,min(15vw,10vh),76px)}
   .home .lead{font-size:13.5px}
@@ -533,7 +534,7 @@ main{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 #wCur button{flex:1 1 0;padding:9px 6px}
 #wAmts{display:flex;gap:6px}
 #wAmts button{flex:1 1 0;min-width:0}
-#wAmts button[data-amt=own]{flex:1.35 1 0}
+#wAmts button[data-amt=own]{flex:1 1 0;padding-left:2px;padding-right:2px}   /* 175: усі суми однакової ширини */
 .wcurbox .capx{margin-bottom:6px}
 .wcurbox .capx .more{text-transform:none}
 #wBal{margin-bottom:6px}
@@ -903,6 +904,32 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
   </div></main>
 </div>
 <div id="toast"></div>
+<script>
+// 175: кнопки, що стоять разом (.actions, .ways), однакової ширини — за найширшою (великі з великими, малі з малими)
+(function(){
+  let q = 0;
+  function eq(){
+    q = 0;
+    document.querySelectorAll('.actions,.ways').forEach(g => {
+      const bs = Array.from(g.children).filter(b => b.classList && b.classList.contains('btn'));
+      bs.forEach(b => { if(b.style.minWidth) b.style.minWidth = ''; if(b.style.minHeight) b.style.minHeight = ''; });
+      const vis = bs.filter(b => b.offsetParent !== null);
+      [true, false].forEach(sm => {
+        const set = vis.filter(b => b.classList.contains('sm') === sm);
+        if(set.length < 2) return;
+        const w = Math.min(g.clientWidth, Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().width))));
+        const h = Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().height)));
+        set.forEach(b => { b.style.minWidth = w + 'px'; b.style.minHeight = h + 'px'; });   // і однакової висоти, якщо одна в два рядки
+      });
+    });
+  }
+  const later = () => { if(!q) q = requestAnimationFrame(eq); };
+  new MutationObserver(later).observe(document.documentElement, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden']});
+  addEventListener('resize', later);
+  if(document.fonts) document.fonts.ready.then(later);
+  later();
+})();
+</script>
 
 <script>
 'use strict';

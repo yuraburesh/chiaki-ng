@@ -8,23 +8,30 @@
   if (window.__anyplayCtl) return;
   window.__anyplayCtl = 1;
   var me = document.currentScript && document.currentScript.src ? new URL(document.currentScript.src) : null;
-  var LANG = (me && me.searchParams.get('lang')) || 'uk';
+  var LANG = (me && me.searchParams.get('lang')) || window.__apLang || 'uk';
   var HOST = (me && me.searchParams.get('host')) || 'desktop';
   var TX = {
     uk: { ls: 'Лівий стік', rs: 'Правий стік', pad: 'Джойстик', keys: 'Клавіатура', cur: 'курсор', pan: 'рухати карту', zoom: 'збільшити, зменшити', click: 'натиснути', back: 'назад у меню',
-      menu: 'список категорій', search: 'пошук', help: 'підказка', game: 'у гру', wheel: 'коліщатко або тачпад теж працюють' },
+      menu: 'список категорій', search: 'пошук', help: 'підказка', game: 'у гру', wheel: 'коліщатко або тачпад теж працюють',
+      lang: 'мова сайту', auto: 'автопереклад', orig: 'Показати оригінал без перекладу', trn: 'Перекладати автоматично', langT: 'Мова сайту' },
     ru: { ls: 'Левый стик', rs: 'Правый стик', pad: 'Джойстик', keys: 'Клавиатура', cur: 'курсор', pan: 'двигать карту', zoom: 'приблизить, отдалить', click: 'нажать', back: 'назад в меню',
-      menu: 'список категорий', search: 'поиск', help: 'подсказка', game: 'в игру', wheel: 'колесо мыши и тачпад тоже работают' },
+      menu: 'список категорий', search: 'поиск', help: 'подсказка', game: 'в игру', wheel: 'колесо мыши и тачпад тоже работают',
+      lang: 'язык сайта', auto: 'автоперевод', orig: 'Показать оригинал без перевода', trn: 'Переводить автоматически', langT: 'Язык сайта' },
     pl: { ls: 'Lewa gałka', rs: 'Prawa gałka', pad: 'Pad', keys: 'Klawiatura', cur: 'kursor', pan: 'przesuń mapę', zoom: 'przybliż, oddal', click: 'kliknij', back: 'wróć do menu',
-      menu: 'lista kategorii', search: 'szukaj', help: 'pomoc', game: 'do gry', wheel: 'kółko myszy i touchpad też działają' },
+      menu: 'lista kategorii', search: 'szukaj', help: 'pomoc', game: 'do gry', wheel: 'kółko myszy i touchpad też działają',
+      lang: 'język strony', auto: 'tłumaczenie automatyczne', orig: 'Pokaż oryginał bez tłumaczenia', trn: 'Tłumacz automatycznie', langT: 'Język strony' },
     en: { ls: 'Left stick', rs: 'Right stick', pad: 'Gamepad', keys: 'Keyboard', cur: 'cursor', pan: 'move the map', zoom: 'zoom in, out', click: 'click', back: 'back to menu',
-      menu: 'category list', search: 'search', help: 'help', game: 'to the game', wheel: 'mouse wheel and touchpad work too' },
+      menu: 'category list', search: 'search', help: 'help', game: 'to the game', wheel: 'mouse wheel and touchpad work too',
+      lang: 'site language', auto: 'auto-translated', orig: 'Show the original', trn: 'Translate automatically', langT: 'Site language' },
     de: { ls: 'Linker Stick', rs: 'Rechter Stick', pad: 'Gamepad', keys: 'Tastatur', cur: 'Cursor', pan: 'Karte bewegen', zoom: 'zoomen', click: 'klicken', back: 'zurück zum Menü',
-      menu: 'Kategorienliste', search: 'Suche', help: 'Hilfe', game: 'zum Spiel', wheel: 'Mausrad und Touchpad gehen auch' },
+      menu: 'Kategorienliste', search: 'Suche', help: 'Hilfe', game: 'zum Spiel', wheel: 'Mausrad und Touchpad gehen auch',
+      lang: 'Sprache der Seite', auto: 'automatisch übersetzt', orig: 'Original anzeigen', trn: 'Automatisch übersetzen', langT: 'Sprache der Seite' },
     es: { ls: 'Stick izq.', rs: 'Stick der.', pad: 'Mando', keys: 'Teclado', cur: 'cursor', pan: 'mover el mapa', zoom: 'acercar, alejar', click: 'pulsar', back: 'volver al menú',
-      menu: 'lista de categorías', search: 'buscar', help: 'ayuda', game: 'al juego', wheel: 'la rueda y el touchpad también funcionan' },
+      menu: 'lista de categorías', search: 'buscar', help: 'ayuda', game: 'al juego', wheel: 'la rueda y el touchpad también funcionan',
+      lang: 'idioma del sitio', auto: 'traducción automática', orig: 'Mostrar el original', trn: 'Traducir automáticamente', langT: 'Idioma del sitio' },
     pt: { ls: 'Analógico esq.', rs: 'Analógico dir.', pad: 'Controle', keys: 'Teclado', cur: 'cursor', pan: 'mover o mapa', zoom: 'aproximar, afastar', click: 'clicar', back: 'voltar ao menu',
-      menu: 'lista de categorias', search: 'buscar', help: 'ajuda', game: 'ao jogo', wheel: 'roda do mouse e touchpad também funcionam' }
+      menu: 'lista de categorias', search: 'buscar', help: 'ajuda', game: 'ao jogo', wheel: 'roda do mouse e touchpad também funcionam',
+      lang: 'idioma do site', auto: 'tradução automática', orig: 'Mostrar o original', trn: 'Traduzir automaticamente', langT: 'Idioma do site' }
   };
   var T = TX[LANG] || TX.en;
   var say = function (m) { try { console.log('anyplay:' + m); } catch (e) {} };
@@ -134,9 +141,9 @@
     var k = function (a, b) { return '<span><kbd>' + a + '</kbd>' + b + '</span>'; };
     help.innerHTML = kind === 'pad'
       ? '<b>' + T.pad + '</b>' + k(T.ls, T.cur) + k(T.rs, T.pan) + k('RT / LT', T.zoom) + k('✕ / A', T.click)
-        + k('○ / B', T.back) + k('△ / Y', T.menu) + k('□ / X', T.search) + k('Options', T.game)
+        + k('○ / B', T.back) + k('△ / Y', T.menu) + k('□ / X', T.search) + k('Options', T.game) + k('Share / View', T.lang)
       : '<b>' + T.keys + '</b>' + k('W A S D', T.pan) + k('← ↑ → ↓', T.pan) + k('+ / −', T.zoom) + k('M', T.menu) + k('/', T.search)
-        + k('Esc', T.back) + k('H', T.help) + '<span>' + T.wheel + '</span>';
+        + k('Esc', T.back) + k('L', T.lang) + k('H', T.help) + '<span>' + T.wheel + '</span>';
     help.style.opacity = '1';
     clearTimeout(helpT); helpT = setTimeout(function () { help.style.opacity = '0'; }, ms || 7000);
   }
@@ -144,20 +151,228 @@
   function hint(kind) { if (helpKind !== kind) { helpKind = kind; showHelp(kind); } }
   setTimeout(function () { hint('keys'); }, 1500);
 
+  // ── мова сайту ──
+  // Сайт має свої мови (адреса /ru, /pl…; англійська без префікса). Мови, якої на сайті немає (українська),
+  // показуємо так: сайт відкривається мовою-джерелом, а тексти на сторінці підміняються перекладом зі словника
+  // сервера AnyPlay (власник править його в CRM: Ще → Переклад карти). Сервер недоступний — перекладаємо самі (Google).
+  // Вибір клієнта (наша кнопка мови або перемикач мови самого сайту) запам'ятовується, поки мова програми та сама.
+  var SITE = { en: 'English', ru: 'Русский', pl: 'Polski', de: 'Deutsch', es: 'Español', pt: 'Português', fr: 'Français',
+    it: 'Italiano', ja: '日本語', ko: '한국어', 'zh-CN': '简体中文', 'zh-TW': '繁體中文' };
+  var AUTO = { uk: ['Українська', 'ru'] };   // мова: [назва, мова сайту, з якої перекладаємо]
+  var SERVER = String((me && me.searchParams.get('api')) || window.__apServer || 'https://34-123-25-16.sslip.io').replace(/\/+$/, '');
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var pref = lsGet('anyplay-lang');
+  var want = pref && pref.app === LANG && (SITE[pref.lang] || AUTO[pref.lang]) ? pref.lang : LANG;
+  if (!SITE[want] && !AUTO[want]) want = 'en';
+  function siteFor(l) { return SITE[l] ? l : AUTO[l][1]; }
+  function pageLang() {
+    var h = String(document.documentElement.lang || 'en').toLowerCase();
+    for (var c in SITE) if (c.toLowerCase() === h) return c;
+    return SITE[h.split('-')[0]] ? h.split('-')[0] : 'en';
+  }
+  function pathFor(code) {
+    var parts = location.pathname.split('/');
+    for (var c in SITE) if (parts[1] && parts[1].toLowerCase() === c.toLowerCase()) { parts.splice(1, 1); break; }
+    var rest = parts.join('/').replace(/^\/+/, '');
+    return (code === 'en' ? '/' : '/' + code + (rest ? '/' : '')) + rest + location.search + location.hash;
+  }
+  function langChoose(l) {
+    lsSet('anyplay-lang', { app: LANG, lang: l });
+    if (AUTO[l]) lsSet('anyplay-tr-off', null);
+    var to = pathFor(siteFor(l));
+    if (to === location.pathname + location.search + location.hash) location.reload(); else location.href = to;
+  }
+  // мова сторінки не та, що треба (перший запуск, інша мова програми) — переходимо один раз
+  var redirect = false;
+  if (pageLang() !== siteFor(want)) {
+    var lastR = +sessionStorage.getItem('anyplay-redir') || 0;
+    if (Date.now() - lastR > 15000) { sessionStorage.setItem('anyplay-redir', String(Date.now())); redirect = true; location.replace(pathFor(siteFor(want))); }
+  }
+  // клієнт перемкнув мову перемикачем самого сайту — запам'ятовуємо
+  new MutationObserver(function () {
+    var pl = pageLang();
+    if (pl !== siteFor(want)) { want = pl; lsSet('anyplay-lang', { app: LANG, lang: pl }); trStop(); langBtn(); }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+
+  // кнопка й меню мови
+  css.textContent += '#ap-lang{position:fixed;top:12px;right:64px;z-index:2147483644;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;'
+    + 'border-radius:10px;border:1px solid #ffffff33;background:#1b1230e6;color:#f5f3f7;font:600 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    + 'cursor:pointer;box-shadow:0 4px 16px #0006}#ap-lang:hover,#ap-lang:focus-visible{border-color:#8fe3ff;outline:none}#ap-lang small{font-weight:500;opacity:.7}'
+    + '#ap-lmenu{position:fixed;top:54px;right:64px;z-index:2147483645;min-width:250px;max-height:calc(100vh - 70px);overflow:auto;padding:6px;border-radius:12px;'
+    + 'background:#1b1230f5;border:1px solid #ffffff33;box-shadow:0 12px 40px #000b;font:500 14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f5f3f7}'
+    + '#ap-lmenu b{display:block;padding:8px 10px 6px;font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:#8fe3ff}'
+    + '#ap-lmenu button{display:flex;width:100%;justify-content:space-between;gap:12px;padding:9px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}'
+    + '#ap-lmenu button small{opacity:.6}#ap-lmenu button.on{color:#ff4f8b}#ap-lmenu button.sel,#ap-lmenu button:hover{background:#ffffff1a}'
+    + '#ap-lmenu hr{border:0;border-top:1px solid #ffffff22;margin:6px 4px}';
+  var lbtn = document.createElement('button'); lbtn.id = 'ap-lang'; lbtn.type = 'button';
+  lbtn.addEventListener('click', function (e) { e.stopPropagation(); langMenu(!langOpen); });
+  var lmenu = null, langOpen = false, langSel = 0;
+  function langBtn() {
+    var auto = AUTO[want] && trOn;
+    lbtn.innerHTML = '🌐 ' + (AUTO[want] ? AUTO[want][0] : SITE[want]) + (auto ? ' <small>' + T.auto + '</small>' : '');
+    lbtn.title = T.langT;
+  }
+  function langItems() { return lmenu ? [].slice.call(lmenu.querySelectorAll('button')) : []; }
+  function langMenu(on) {
+    if (!on) { if (lmenu) lmenu.remove(); lmenu = null; langOpen = false; return; }
+    mount(); langMenu(false);
+    lmenu = document.createElement('div'); lmenu.id = 'ap-lmenu';
+    var h = '<b>' + T.langT + '</b>', l;
+    for (l in AUTO) h += '<button type="button" data-l="' + l + '"' + (want === l ? ' class="on"' : '') + '>' + AUTO[l][0] + '<small>' + T.auto + '</small></button>';
+    for (l in SITE) h += '<button type="button" data-l="' + l + '"' + (want === l ? ' class="on"' : '') + '>' + SITE[l] + '</button>';
+    if (AUTO[want]) h += '<hr><button type="button" data-t="1">' + (trOn ? T.orig : T.trn) + '</button>';
+    lmenu.innerHTML = h;
+    lmenu.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      e.stopPropagation();
+      if (b.dataset.t) { lsSet('anyplay-tr-off', trOn ? 1 : null); location.reload(); return; }
+      langMenu(false); if (b.dataset.l !== want || (AUTO[want] && !trOn)) langChoose(b.dataset.l);
+    });
+    document.body.appendChild(lmenu); langOpen = true;
+    var items = langItems(); langSel = Math.max(0, items.findIndex(function (b) { return b.classList.contains('on'); })); langMove(0);
+  }
+  function langMove(d) {
+    var items = langItems(); if (!items.length) return;
+    langSel = (langSel + d + items.length) % items.length;
+    items.forEach(function (b, i) { b.classList.toggle('sel', i === langSel); });
+    items[langSel].scrollIntoView({ block: 'nearest' });
+  }
+  function langPick() { var b = langItems()[langSel]; if (b) b.click(); }
+  function langKey(e) {
+    if (!langOpen) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (performance.now() - padT > 400) langMove(e.key === 'ArrowDown' ? 1 : -1); return true; }
+    if (e.key === 'Enter' || e.key === ' ') { if (performance.now() - padT > 400) langPick(); return true; }
+    if (e.key === 'Escape' || e.code === 'KeyL') { langMenu(false); return true; }
+    return false;
+  }
+  addEventListener('click', function (e) { if (langOpen && lmenu && !lmenu.contains(e.target)) langMenu(false); }, true);
+
+  // ── автопереклад сторінки ──
+  var userOff = !!lsGet('anyplay-tr-off'), srvOff = !!lsGet('anyplay-tr-srvoff-' + want);
+  var trOn = !!AUTO[want] && !userOff && !srvOff && !redirect;
+  var dict = {}, mode = 'server', SRC = AUTO[want] ? AUTO[want][1] : 'en';
+  var HAS = SRC === 'ru' ? /[А-Яа-яЁё]/ : /[A-Za-z]/;
+  var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|CODE|PRE|INPUT|SELECT|OPTION)$/;
+  var ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
+  var done = new WeakMap(), adone = new WeakMap();
+  var miss = {}, tries = {}, flushT = 0, scanT = 0, saveT = 0;
+  function norm(s) { return s.replace(/\s+/g, ' ').trim(); }
+  function mine(el) { return !!el.closest('#ap-cur,#ap-help,#ap-lang,#ap-lmenu,[translate=no],[contenteditable=true]'); }
+  function ask(k) { if (!dict[k] && !miss[k] && (tries[k] || 0) < 6) { miss[k] = 1; if (!flushT) flushT = setTimeout(flush, 350); } }
+  function doText(n) {
+    var p = n.parentElement, v = n.nodeValue; if (!p || SKIP.test(p.tagName) || done.get(n) === v || mine(p)) return;
+    var k = norm(v); if (!k || k.length > 1500 || !HAS.test(k)) return;
+    var d = dict[k]; if (!d) { ask(k); return; }
+    var out = v.match(/^\s*/)[0] + d + v.match(/\s*$/)[0]; done.set(n, out); n.nodeValue = out;
+  }
+  function doAttrs(el) {
+    if (mine(el)) return;
+    var rec = adone.get(el) || {};
+    ATTRS.forEach(function (a) {
+      var v = el.getAttribute(a); if (!v || rec[a] === v) return;
+      var k = norm(v); if (!k || k.length > 1500 || !HAS.test(k)) return;
+      var d = dict[k]; if (!d) { ask(k); return; }
+      rec[a] = d; el.setAttribute(a, d);
+    });
+    adone.set(el, rec);
+  }
+  function scan(root) {
+    if (!trOn || !root) return;
+    if (root.nodeType === 3) { doText(root); return; }
+    if (root.nodeType !== 1) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) doText(n);
+    if (root.matches && root.matches('[placeholder],[aria-label],[title],[alt]')) doAttrs(root);
+    root.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach(doAttrs);
+  }
+  function rescan() { if (!scanT) scanT = setTimeout(function () { scanT = 0; scan(document.body); }, 120); }
+  function addTr(tr) {
+    var any = false;
+    for (var k in tr) if (tr[k] && dict[k] !== tr[k]) { dict[k] = tr[k]; any = true; }
+    if (any) { rescan(); clearTimeout(saveT); saveT = setTimeout(function () { lsSet('anyplay-tr-' + want, { mode: mode, tr: dict }); }, 1500); }
+  }
+  function flush() {
+    flushT = 0;
+    var list = Object.keys(miss).slice(0, 100);
+    list.forEach(function (k) { delete miss[k]; tries[k] = (tries[k] || 0) + 1; });
+    if (Object.keys(miss).length) flushT = setTimeout(flush, 350);
+    if (!list.length) return;
+    if (mode === 'server') {
+      fetch(SERVER + '/api/sitetr/miss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: want, texts: list }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j.auto === false) { serverOff(); return; }
+          addTr(j.tr || {});
+          if (j.pending) setTimeout(function () { list.forEach(function (k) { if (!dict[k]) ask(k); }); }, 2500);
+        })
+        .catch(function () { mode = 'direct'; list.forEach(function (k) { tries[k]--; ask(k); }); });
+    } else google(list);
+  }
+  function google(list) {   // запасний шлях без сервера: Google Translate прямо зі сторінки, кількома текстами за раз
+    var base = 'https://translate.googleapis.com/translate_a/t?client=gtx&sl=' + SRC + '&tl=' + want, url = base, part = [];
+    var go = function (u, p) {
+      fetch(u).then(function (r) { return r.json(); }).then(function (j) {
+        if (typeof j === 'string') j = [j];
+        var tr = {}; p.forEach(function (k, i) { var x = j[i]; if (Array.isArray(x)) x = x[0]; if (typeof x === 'string' && x.trim()) tr[k] = x.trim(); });
+        addTr(tr);
+      }).catch(function () {});
+    };
+    list.forEach(function (k) {
+      var q = '&q=' + encodeURIComponent(k);
+      if (part.length && url.length + q.length > 6000) { go(url, part); url = base; part = []; }
+      url += q; part.push(k);
+    });
+    if (part.length) go(url, part);
+  }
+  function trStop() { trOn = false; langBtn(); }
+  function serverOff() {   // власник вимкнув автопереклад у CRM: показуємо сайт мовою-джерелом
+    lsSet('anyplay-tr-srvoff-' + want, 1); lsSet('anyplay-tr-' + want, null);
+    if (trOn) { trStop(); location.reload(); }
+  }
+  if (AUTO[want] && !userOff && !redirect) {
+    var cached = trOn && lsGet('anyplay-tr-' + want);
+    if (cached && cached.tr) dict = cached.tr;
+    new MutationObserver(function (ms) {
+      if (!trOn) return;
+      ms.forEach(function (m) {
+        if (m.type === 'characterData') doText(m.target);
+        else if (m.type === 'attributes') doAttrs(m.target);
+        else m.addedNodes.forEach(scan);
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    fetch(SERVER + '/api/sitetr/' + want, { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) throw 0;
+      if (!j.auto) { serverOff(); return; }
+      if (srvOff) { lsSet('anyplay-tr-srvoff-' + want, null); location.reload(); return; }   // знову ввімкнули
+      if (cached && cached.mode === 'direct') dict = {};   // словник сервера головніший за власний переклад
+      addTr(j.tr || {});
+    }).catch(function () { if (trOn) { mode = 'direct'; rescan(); } });
+  }
+  function startLang() { mount(); if (!lbtn.parentNode) document.body.appendChild(lbtn); langBtn(); scan(document.body); }
+  if (document.body) startLang(); else document.addEventListener('DOMContentLoaded', startLang);
+
   // ── клавіатура ──
   var held = {};
   var PAN = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
   addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (langKey(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape') { if (typing() || document.querySelector('[role=dialog]')) { escape(); e.preventDefault(); e.stopPropagation(); } return; }
     if (typing()) return;
-    if (PAN[e.code]) { held[e.code] = 1; e.preventDefault(); e.stopPropagation(); return; }
+    // джойстик через програму теж шле стрілки, Enter і Esc: коли джойстик щойно рухали, ці клавіші вже оброблено вище
+    if (performance.now() - padT < 400 && /^(Arrow|Enter$|Escape$|Backspace$)/.test(e.key)) { e.preventDefault(); e.stopPropagation(); return; }
+    if (PAN[e.code]) {
+      if (!e.repeat) dragBy(-PAN[e.code][0] * 90, -PAN[e.code][1] * 90);   // короткий натиск теж зсуває карту
+      held[e.code] = 1; e.preventDefault(); e.stopPropagation(); return;
+    }
     var k = e.key;
     if (k === '+' || k === '=' || e.code === 'NumpadAdd' || e.code === 'KeyE') { zoom(1, padOn ? cx : null, padOn ? cy : null); }
     else if (k === '-' || k === '_' || e.code === 'NumpadSubtract' || e.code === 'KeyQ') { zoom(-1, padOn ? cx : null, padOn ? cy : null); }
     else if (e.code === 'KeyM') toggleMenu();
     else if (k === '/' || e.code === 'KeyF') focusSearch();
     else if (e.code === 'KeyH') showHelp('keys', 12000);
+    else if (e.code === 'KeyL') langMenu(true);
     else return;
     hint('keys'); e.preventDefault(); e.stopPropagation();
   }, true);
@@ -166,7 +381,7 @@
   addEventListener('mousemove', function (e) { if (padOn && e.isTrusted) showCur(false); }, true);
 
   // ── джойстик (Gamepad API: Xbox, DualSense, DualShock, Switch Pro та інші зі стандартною розкладкою) ──
-  var prev = [], rep = {}, last = performance.now();
+  var prev = [], rep = {}, last = performance.now(), padT = -1e9;
   function pressed(gp, i) { var b = gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); }
   function dz(v) { return Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82; }
   function tick(now) {
@@ -174,7 +389,7 @@
     // клавіші, що тримають: плавний рух карти
     var kx = 0, ky = 0;
     for (var c in held) { kx += PAN[c][0]; ky += PAN[c][1]; }
-    if (kx || ky) dragBy(-kx * 900 * dt, -ky * 900 * dt);
+    if (kx || ky) dragBy(-kx * 650 * dt, -ky * 650 * dt);
     var pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (var p = 0; p < pads.length; p++) {
       var gp = pads[p]; if (!gp || !gp.connected) continue;
@@ -183,7 +398,15 @@
       var down = function (i) { return now2[i] && !pr[i]; };
       var lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
       var any = lx || ly || rx || ry || now2.some(Boolean);
-      if (any) { if (!padOn) showCur(true); hint('pad'); }
+      if (any) { padT = now; if (!padOn) showCur(true); hint('pad'); }
+      if (langOpen) {   // відкрите меню мови: хрестовина або стік вибирає, ✕/A — вибрати, ○/B — закрити
+        var mv = (down(13) ? 1 : 0) - (down(12) ? 1 : 0);
+        if (!mv && Math.abs(ly) > 0.6) { if (!rep[p + ':ly'] || now - rep[p + ':ly'] > 260) { rep[p + ':ly'] = now; mv = ly > 0 ? 1 : -1; } } else if (!ly) delete rep[p + ':ly'];
+        if (mv) langMove(mv);
+        if (down(0)) langPick();
+        if (down(1) || down(8)) langMenu(false);
+        prev[p] = now2; continue;
+      }
       // лівий стік — курсор; біля краю карти карта їде сама
       if (lx || ly) {
         var sp = 1100 * dt;
@@ -212,7 +435,7 @@
       if (down(3)) toggleMenu();
       if (down(2)) focusSearch();
       if (down(9)) say('game');
-      if (down(8)) showHelp('pad', 12000);
+      if (down(8)) langMenu(true);
       prev[p] = now2;
     }
     requestAnimationFrame(tick);

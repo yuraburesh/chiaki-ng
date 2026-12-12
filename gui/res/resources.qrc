@@ -19,6 +19,7 @@
     <file>anyplay-controls.json</file>
     <file>anyplay-controls-gta6.json</file>
     <file>anyplay-controls-universal.json</file>
+    <file>anyplay-gta6map-control.js</file>
     <file>anyplay-mac-update.sh</file>
   </qresource>
   <qresource prefix="/anyplay-pad">

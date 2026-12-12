@@ -1,12 +1,17 @@
-// AnyPlay 172: своя карта GTA VI поверх гри, з меню паузи: пункт «Карта GTA VI» (раніше, у 171, тут був сайт gta6map.io).
-// Сторінка карти лежить на сервері AnyPlay: <сервер>/app/map/ (код у репозиторії anyplay-bot, webapp/map). Підкладка —
-// GTA VI Map Tiles з map.gtadb.org (CC BY 4.0, підпис авторів на самій сторінці), позначки власні: власник додає їх у CRM.
+// AnyPlay 171: інтерактивна карта GTA VI (сайт gta6map.io) поверх гри, з меню паузи: пункт «Карта GTA VI».
+// 172: сайт без змін, але ним можна керувати клавіатурою й будь-яким джойстиком: у сторінку додається скрипт керування
+//   (курсор, рух карти, збільшення, клац). Скрипт береться з сервера AnyPlay (/app/gta6map/control.js, правки без
+//   збірок), а якщо сервер не відповів — запасна копія з програми (qrc:/anyplay/anyplay-gta6map-control.js).
+//   Скрипт пише в консоль «anyplay:back» (○ / B) і «anyplay:game» (Options): назад у меню або одразу в гру.
+// 172: вхід на сайт лишається між запусками (свій постійний профіль); вхід через Google відкривається у вікні
+//   програми з тим самим профілем, тож після нього клієнт уже на сайті з входом.
 // Пункт є лише тоді, коли клієнт обрав розкладку «GTA VI» (Chiaki.settings.anyplayLayout() === "gta6").
 // - Сторінку створюють, коли карту вперше відкрили, і далі лише ховають: друге відкриття миттєве, карта на тому ж місці.
 //   Схована сторінка «заморожена» (lifecycleState Frozen): не їсть процесор, поки йде гра.
-// - Свій постійний профіль браузера (anyplay-map): карта пам'ятає місце, фільтри й знайдені позначки.
-// - Ходити можна лише сторінкою карти; інші посилання (автори підкладки, ліцензія) відкриваються в браузері.
+// - Свій постійний профіль браузера (anyplay-map): сайт пам'ятає мову, знайдені позначки, обране й вхід.
+// - Ходити можна лише сайтом карти (і його вбудованими частинами, як-от реклама); інші сайти й нові вікна — у браузері.
 // - Esc або «← Меню» — назад у меню паузи; «Повернутись у гру» — одразу в гру.
+// Позначки й тексти — сайту gta6map.io (неофіційний фанатський сайт), ми їх не копіюємо; підпис про це внизу.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -23,12 +28,35 @@ Item {
     signal backToGame()
     AnyPlayStyle { id: ap }
 
-    readonly property string server: (cloud && cloud.server) ? String(cloud.server).replace(/\/+$/, "") : "https://34-123-25-16.sslip.io"
+    // Мова сайту за мовою програми. Української на сайті немає — тоді російська (на сайті є перемикач мови).
     function siteUrl() {
         const lang = Chiaki.i18n ? String(Chiaki.i18n.language) : "uk";
-        return server + "/app/map/?embed=desktop&lang=" + encodeURIComponent(lang || "uk");
+        const known = ["ru", "pl", "de", "es", "pt", "it", "fr", "ja", "ko"];
+        const code = lang === "uk" ? "ru" : (known.indexOf(lang) >= 0 ? lang : "");
+        return "https://gta6map.io/" + code;
     }
     function reload() { failure = ""; if (web) web.reload(); }
+    readonly property string server: (cloud && cloud.server) ? String(cloud.server).replace(/\/+$/, "") : "https://34-123-25-16.sslip.io"
+    property string control: ""   // текст скрипта керування (з сервера або запасний)
+    function loadControl(done) {
+        const lang = Chiaki.i18n ? String(Chiaki.i18n.language) : "uk";
+        const head = "var __apLang='" + lang.replace(/[^a-z]/g, "") + "', __apServer='" + server.replace(/[^A-Za-z0-9:\/._-]/g, "") + "';\n";
+        const fromQrc = () => {
+            const q = new XMLHttpRequest();
+            q.onreadystatechange = () => { if (q.readyState === XMLHttpRequest.DONE) { mp.control = head + (q.responseText || ""); done(); } };
+            q.open("GET", "qrc:/anyplay/anyplay-gta6map-control.js");
+            q.send();
+        };
+        const x = new XMLHttpRequest();
+        x.timeout = 4000;
+        x.onreadystatechange = () => {
+            if (x.readyState !== XMLHttpRequest.DONE) return;
+            if (x.status === 200 && String(x.responseText).indexOf("__anyplayCtl") >= 0) { mp.control = head + x.responseText; done(); }
+            else fromQrc();
+        };
+        x.open("GET", server + "/app/gta6map/control.js?v=" + Math.floor(Date.now() / 3600000));
+        x.send();
+    }
 
     Rectangle { anchors.fill: parent; color: "#120b22" }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: (w) => w.accepted = true }   // гра під картою не отримує клаців
@@ -108,24 +136,67 @@ Item {
                     settings.localStorageEnabled: true
                     settings.javascriptCanOpenWindows: true
                     backgroundColor: '#120b22'
-                    property string mapHost: ''
-                    function hostOf(u) { return String(u).replace(/^https?:\\/\\//, '').split(/[\\/?#:]/)[0].toLowerCase(); }
-                    function isMapUrl(u) { return hostOf(u) === mapHost && String(u).indexOf('/app/map/') >= 0; }
-                    function start(address) { mapHost = hostOf(address); v.url = address; }
+                    function isMapUrl(u) {
+                        const h = String(u).replace(/^https?:\\/\\//, '').split(/[\\/?#:]/)[0].toLowerCase();
+                        return h === 'gta6map.io' || h.endsWith('.gta6map.io');
+                    }
+                    // 163: сторінки малює процесор — розмиття під шарами смикає прокрутку, вимикаємо його
+                    signal pageSaid(string what)
+                    property string controlCode: ''
+                    function isLoginUrl(u) {
+                        const h = String(u).replace(/^https?:\\/\\//, '').split(/[\\/?#:]/)[0].toLowerCase();
+                        return h === 'accounts.google.com' || h.endsWith('.google.com') || h.endsWith('.firebaseapp.com') || h.endsWith('.supabase.co') || h.endsWith('.gstatic.com');
+                    }
+                    onJavaScriptConsoleMessage: (level, message, line, source) => {
+                        const m = String(message);
+                        if (m === 'anyplay:back' || m === 'anyplay:game') v.pageSaid(m.substring(8));
+                    }
+                    function addControl() {
+                        if (!v.controlCode) return;
+                        const c = WebEngine.script();
+                        c.name = 'anyplay-map-control';
+                        c.sourceCode = v.controlCode;
+                        c.injectionPoint = WebEngineScript.DocumentReady;
+                        c.worldId = WebEngineScript.MainWorld;
+                        c.runsOnSubFrames = false;
+                        v.userScripts.insert(c);
+                    }
+                    function start(address) {
+                        const s = WebEngine.script();
+                        s.name = 'anyplay-map-css';
+                        s.sourceCode = `(function(){function add(){try{var st=document.createElement('style');st.textContent='*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';(document.head||document.documentElement).appendChild(st);}catch(e){}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();})();`;
+                        s.injectionPoint = WebEngineScript.DocumentReady;
+                        s.worldId = WebEngineScript.MainWorld;
+                        s.runsOnSubFrames = false;
+                        v.userScripts.insert(s);
+                        v.addControl();
+                        v.url = address;
+                    }
                     onContextMenuRequested: (request) => request.accepted = true
                     onNavigationRequested: (request) => {
-                        // сама сторінка — лише карта AnyPlay; посилання на авторів підкладки й ліцензію — у браузері
-                        if (!request.isMainFrame || v.isMapUrl(request.url)) { request.accept(); return; }
+                        // вбудовані частини сторінки (реклама, вхід) — як є; сама сторінка — лише сайт карти
+                        if (!request.isMainFrame || v.isMapUrl(request.url) || v.isLoginUrl(request.url)) { request.accept(); return; }
                         request.reject();
                         Qt.openUrlExternally(request.url);
                     }
+                    // вхід через Google: вікно входу в програмі з тим самим профілем (не в браузері), щоб вхід лишився на сайті
+                    property var loginWin: null
                     onNewWindowRequested: (request) => {
+                        if (v.isLoginUrl(request.requestedUrl)) {
+                            if (!v.loginWin) {
+                                v.loginWin = Qt.createQmlObject('import QtQuick; import QtQuick.Window; import QtWebEngine; Window { id: lw; width: 520; height: 680; title: \\'Вхід\\'; color: \\'#120b22\\'; property alias view: w; WebEngineView { id: w; anchors.fill: parent; onWindowCloseRequested: lw.close() } }', v, 'anyplayMapLogin');
+                                v.loginWin.view.profile = v.profile;
+                            }
+                            request.openIn(v.loginWin.view);
+                            v.loginWin.show(); v.loginWin.raise(); v.loginWin.requestActivate();
+                            return;
+                        }
                         if (v.isMapUrl(request.requestedUrl)) v.url = request.requestedUrl;
                         else Qt.openUrlExternally(request.requestedUrl);
                     }
                     onLoadingChanged: (info) => {
                         if (info.status === 3 && info.errorCode !== -3)
-                            v.failed(qsTr('Не вдалося відкрити карту: немає зв\\'язку з сервером AnyPlay.'));
+                            v.failed(qsTr('Не вдалося відкрити карту: немає зв\\'язку з сайтом gta6map.io.'));
                     }
                     // схована карта не працює у фоні й не забирає процесор у гри
                     onVisibleChanged: {
@@ -145,9 +216,28 @@ Item {
                 mp.web.anchors.fill = holder;
                 mp.web.failed.connect((t) => mp.failure = t);
                 mp.web.visible = Qt.binding(() => mp.visible && mp.failure === "");
-                mp.web.start(mp.siteUrl());
+                // мова сторінки, щоб сайт не пропонував перейти на англійську
+                const lang = Chiaki.i18n ? String(Chiaki.i18n.language) : "uk";
+                try { mp.web.profile.httpAcceptLanguage = lang === "uk" ? "uk,ru;q=0.9" : lang + ",en;q=0.8"; } catch (e) {}
+                mp.web.pageSaid.connect((w) => { if (w === 'back') mp.backToMenu(); else if (w === 'game') mp.backToGame(); });
+                // звичайний Chrome замість «QtWebEngine» у назві браузера: інакше Google не пускає увійти у вбудованому вікні
+                try { mp.web.profile.httpUserAgent = String(mp.web.profile.httpUserAgent).replace(/\s*QtWebEngine\/[\d.]+/, ''); } catch (e) {}
+                mp.loadControl(() => { mp.web.controlCode = mp.control; mp.web.start(mp.siteUrl()); });
             }
             Component.onCompleted: create()
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 24
+            color: "#1b1230"
+            ApText {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left; anchors.leftMargin: 14
+                anchors.right: parent.right; anchors.rightMargin: 14
+                role: "small"; color: ap.faint
+                elide: Text.ElideRight; wrapMode: Text.NoWrap
+                text: qsTr("Карта: gta6map.io, неофіційний фанатський сайт. Позначки й описи належать його авторам.")
+            }
         }
     }
 }

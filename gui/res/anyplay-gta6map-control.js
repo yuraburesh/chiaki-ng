@@ -1,7 +1,8 @@
 /* AnyPlay 172: керування сайтом gta6map.io з клавіатури й будь-якого джойстика, коли сайт відкритий у програмі AnyPlay
    поверх гри. Сам сайт не змінюємо: усі позначки, іконки, вхід — його. Скрипт лише імітує мишу (курсор, перетягування,
    коліщатко, клац) у сторінці. Лежить на сервері бота (/app/gta6map/control.js), тож правки не потребують нових збірок.
-   Програма додає його в сторінку так: <script src="…/control.js?lang=uk&host=desktop">.
+   Програма на комп'ютері вставляє текст скрипта (на початку var __apLang, __apServer); Android і iPhone вставляють
+   <script src="…/control.js?lang=uk&host=mobile&api=…"> у рамку, якій сторінка меню дала ім'я anyplay|мова|сервер.
    Повідомлення програмі: console.log("anyplay:back") — назад у меню паузи, "anyplay:game" — одразу в гру. */
 (function () {
   'use strict';
@@ -34,7 +35,10 @@
       lang: 'idioma do site', auto: 'tradução automática', orig: 'Mostrar o original', trn: 'Traduzir automaticamente', langT: 'Idioma do site' }
   };
   var T = TX[LANG] || TX.en;
-  var say = function (m) { try { console.log('anyplay:' + m); } catch (e) {} };
+  var say = function (m) {   // програмі на комп'ютері — через консоль; на телефоні сайт у рамці сторінки меню — повідомленням
+    try { console.log('anyplay:' + m); } catch (e) {}
+    try { if (HOST === 'mobile' && parent !== window) parent.postMessage({ anyplayMap: m }, '*'); } catch (e) {}
+  };
 
   // ── курсор джойстика ──
   var css = document.createElement('style');
@@ -149,7 +153,7 @@
   }
   var helpKind = '';
   function hint(kind) { if (helpKind !== kind) { helpKind = kind; showHelp(kind); } }
-  setTimeout(function () { hint('keys'); }, 1500);
+  if (HOST === 'desktop') setTimeout(function () { hint('keys'); }, 1500);
 
   // ── мова сайту ──
   // Сайт має свої мови (адреса /ru, /pl…; англійська без префікса). Мови, якої на сайті немає (українська),
@@ -441,6 +445,14 @@
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+  // телефон: кнопки джойстика приходять від сторінки меню AnyPlay (стрілки рухають карту, ✕ наближає)
+  addEventListener('message', function (e) {
+    var c = e.data && e.data.anyplayMapPad; if (!c || e.source !== parent) return;
+    var D = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    if (langOpen) { if (c === 'up' || c === 'down') langMove(c === 'down' ? 1 : -1); else if (c === 'ok') langPick(); return; }
+    if (D[c]) dragBy(-D[c][0] * 160, -D[c][1] * 160);
+    else if (c === 'ok') zoom(1);
+  });
   addEventListener('gamepadconnected', function () { showCur(true); showHelp('pad', 9000); helpKind = 'pad'; });
   say('ready:' + HOST);
 })();

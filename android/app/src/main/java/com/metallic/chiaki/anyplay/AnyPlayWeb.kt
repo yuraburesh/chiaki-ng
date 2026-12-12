@@ -37,6 +37,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.metallic.chiaki.R
 import com.metallic.chiaki.touchcontrols.ButtonHaptics
 import org.json.JSONObject
@@ -84,6 +86,10 @@ interface AnyPlayHost
 	fun pictureChanged() {}
 }
 
+/** 172: у рамку з сайтом карти gta6map.io (меню гри, рамка з ім'ям anyplay|мова|сервер) додаємо скрипт керування
+ *  з сервера AnyPlay: кнопка мови, автопереклад українською, кнопки джойстика. Сам сайт не змінюється. */
+const val MAP_LOADER = "(function(){try{if(location.hostname!=='gta6map.io'||window.__anyplayLoad)return;var n=String(window.name||'').split('|');if(n[0]!=='anyplay'||!/^https:\\/\\/[^\\/]+\$/.test(n[2]||''))return;window.__anyplayLoad=1;var lang=(n[1]||'uk').replace(/[^a-zA-Z-]/g,''),go=function(){var s=document.createElement('script');s.src=n[2]+'/app/gta6map/control.js?lang='+lang+'&host=mobile&api='+encodeURIComponent(n[2])+'&v='+Math.floor(Date.now()/36e5);(document.head||document.documentElement).appendChild(s)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()}catch(e){}})();"
+
 /** WebView для сторінки AnyPlay; будь-яке стороннє посилання відкривається в браузері */
 @SuppressLint("SetJavaScriptEnabled")
 fun anyplayWebView(activity: Activity, transparent: Boolean): WebView
@@ -99,6 +105,14 @@ fun anyplayWebView(activity: Activity, transparent: Boolean): WebView
 	web.overScrollMode = View.OVER_SCROLL_NEVER
 	web.isVerticalScrollBarEnabled = false
 	web.isHorizontalScrollBarEnabled = false
+	// 172: карта gta6map.io у рамці: її вхід (cookie) має зберігатись, і в неї додаємо скрипт керування
+	CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+	try
+	{
+		if(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+			WebViewCompat.addDocumentStartJavaScript(web, MAP_LOADER, setOf("https://gta6map.io"))
+	}
+	catch(e: Exception) {}
 	web.webViewClient = object: WebViewClient()
 	{
 		// сторінка лише наша, з програми: будь-яке інше посилання відкриваємо в браузері
@@ -107,7 +121,7 @@ fun anyplayWebView(activity: Activity, transparent: Boolean): WebView
 			val url = request.url.toString()
 			if(url.startsWith("file:///android_asset/anyplay/"))
 				return false
-			// 172: карта GTA VI у рамці (сторінка сервера /app/map/) ходить у своїй рамці, сторінку меню не чіпає
+			// 172: карта GTA VI (сайт gta6map.io у рамці меню гри) ходить у своїй рамці, сторінку меню не чіпає
 			if(!request.isForMainFrame && url.startsWith("https://"))
 				return false
 			openExternal(activity, url)

@@ -42,6 +42,8 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 	var onClose: (() -> Void)?
 	private let haptic = UIImpactFeedbackGenerator(style: .light)
 
+	static let mapLoader = "(function(){try{if(location.hostname!=='gta6map.io'||window.__anyplayLoad)return;var n=String(window.name||'').split('|');if(n[0]!=='anyplay'||!/^https:\\/\\/[^\\/]+$/.test(n[2]||''))return;window.__anyplayLoad=1;var lang=(n[1]||'uk').replace(/[^a-zA-Z-]/g,''),go=function(){var s=document.createElement('script');s.src=n[2]+'/app/gta6map/control.js?lang='+lang+'&host=mobile&api='+encodeURIComponent(n[2])+'&v='+Math.floor(Date.now()/36e5);(document.head||document.documentElement).appendChild(s)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()}catch(e){}})();"
+
 	init(page: String, transparent: Bool, host: WebHost?)
 	{
 		self.host = host
@@ -53,6 +55,8 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 		super.init()
 		uc.add(WeakHandler(self), name: "anyplay")
 		uc.addUserScript(WKUserScript(source: WebPage.shim(initial: WebPage.state(host)), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+		// 172: у рамку з сайтом карти gta6map.io (рамка з ім'ям anyplay|мова|сервер) додаємо скрипт керування з сервера AnyPlay
+		uc.addUserScript(WKUserScript(source: WebPage.mapLoader, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 		// 133: на iPad сторінка в 1,5 раза більша через meta viewport (сторінка вважає екран вужчим, а iPad
 		// збільшує її на весь екран). pageZoom тут не годиться: розмітка лишалась на повну ширину і вилазила за край
 		if UIDevice.current.userInterfaceIdiom == .pad

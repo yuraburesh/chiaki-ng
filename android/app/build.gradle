@@ -161,6 +161,7 @@ dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation libs.activity.ktx
     implementation libs.appcompat
+    implementation libs.webkit
     implementation libs.core.ktx
     implementation libs.constraintlayout
     implementation libs.recyclerview

@@ -17,10 +17,6 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install protobuf
-        run: |
-          pip3 install --user 'protobuf>=5,<6' --break-system-packages
-
       # Homebrew no longer ships Intel bottles (Tier 3), so Qt comes from the official
       # universal build and the C libraries from MacPorts' prebuilt x86_64 archives.
       - name: Setup Qt
@@ -30,6 +26,13 @@ jobs:
           host: 'mac'
           target: 'desktop'
           modules: 'qtwebengine qtpositioning qtwebchannel qtwebsockets qtserialport'
+
+      # install-qt-action ставить свій Python і робить його першим у PATH, тож protobuf (для nanopb) ставимо
+      # після нього і тим самим python3, яким потім користується збірка
+      - name: Install protobuf
+        run: |
+          python3 -m pip install --user 'protobuf>=5,<6' --break-system-packages || python3 -m pip install 'protobuf>=5,<6'
+          python3 -c "import google.protobuf; print('protobuf', google.protobuf.__version__)"
 
       - name: Install MacPorts
         env:
@@ -81,6 +84,8 @@ jobs:
 
       - name: Configure chiaki-ng
         run: |
+          # nanopb запускається тим python3, що першим у PATH саме зараз: переконуємось, що в ньому є protobuf
+          python3 -c "import google.protobuf" 2>/dev/null || python3 -m pip install --user 'protobuf>=5,<6' --break-system-packages
           cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 \
             -DANYPLAY_LIVE=ON -DFETCHCONTENT_SOURCE_DIR_LIBDATACHANNEL="$GITHUB_WORKSPACE/ldc-src" \
             -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF \

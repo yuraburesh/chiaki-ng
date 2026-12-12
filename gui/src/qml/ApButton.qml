@@ -21,17 +21,18 @@ Button {
 
     focusPolicy: Qt.TabFocus
     hoverEnabled: true
-    leftPadding: small ? 14 : (ghost || danger ? 22 : 32)
+    // 174: усі великі кнопки (головна, скляна, червона) однакової висоти й шрифту, щоб у парі стояли рівно
+    leftPadding: small ? 14 : 26
     rightPadding: leftPadding
-    topPadding: small ? 7 : (ghost || danger ? 12 : 15)
+    topPadding: small ? 7 : 14
     bottomPadding: topPadding
     implicitWidth: Math.max(minWidth, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
     font.family: ap.display
     font.weight: Font.DemiBold
     font.capitalization: Font.AllUppercase
-    font.pixelSize: small ? ap.fsButtonSmall : (ghost || danger ? 16 : ap.fsButton)
-    font.letterSpacing: small ? 1.3 : (ghost || danger ? 1.7 : 2.4)
+    font.pixelSize: small ? ap.fsButtonSmall : ap.fsButton
+    font.letterSpacing: small ? 1.3 : 2.0
     opacity: enabled ? 1 : 0.45
 
     Keys.onReturnPressed: clicked()

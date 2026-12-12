@@ -73,24 +73,44 @@ Item {
         anchors.fill: parent
         spacing: 0
         Rectangle {
+            id: bar
             Layout.fillWidth: true
-            Layout.preferredHeight: 54
+            Layout.preferredHeight: 56
             color: "#1b1230"
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                spacing: 12
-                ApButton { small: true; ghost: true; text: qsTr("← Меню"); onClicked: mp.backToMenu() }
-                ApText { role: "eyebrow"; text: qsTr("Карта GTA VI"); wrapMode: Text.NoWrap }
+            // 174: шапка симетрична: ліворуч «← Меню», праворуч кнопки, посередині назва й підказка точно по центру
+            readonly property real side: Math.max(leftBtn.width, rightRow.width)
+            ApButton {
+                id: leftBtn
+                anchors.left: parent.left; anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                small: true; ghost: true
+                text: qsTr("← Меню")
+                onClicked: mp.backToMenu()
+            }
+            Column {
+                anchors.centerIn: parent
+                width: Math.max(0, bar.width - 2 * (bar.side + 32))
+                spacing: 2
                 ApText {
-                    Layout.fillWidth: true
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    role: "eyebrow"; text: qsTr("Карта GTA VI"); wrapMode: Text.NoWrap; elide: Text.ElideRight
+                }
+                ApText {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
                     role: "small"
                     color: ap.faint
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
                     text: mp.web && mp.web.loading ? qsTr("завантажую…") : mp.inGame ? qsTr("Гра на приставці йде далі. Esc: назад у меню.") : qsTr("Esc: назад у меню.")
                 }
+            }
+            Row {
+                id: rightRow
+                anchors.right: parent.right; anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 10
                 ApButton { visible: mp.available; small: true; ghost: true; text: qsTr("Оновити"); onClicked: mp.reload() }
                 ApButton { visible: mp.inGame; small: true; text: qsTr("Повернутись у гру"); onClicked: mp.backToGame() }
             }
@@ -119,11 +139,15 @@ Item {
                     text: mp.failure !== "" ? mp.failure
                         : qsTr("У цій збірці програми немає вбудованого браузера. Карту можна відкрити в звичайному браузері.")
                 }
-                Flow {
+                // 174: дві кнопки поруч, однакової ширини й висоти, рівно по центру
+                RowLayout {
+                    id: failBtns
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 10
-                    ApButton { visible: mp.failure !== ""; text: qsTr("Спробувати ще раз"); onClicked: mp.reload() }
-                    ApButton { ghost: true; text: qsTr("Відкрити в браузері"); onClicked: Qt.openUrlExternally(mp.siteUrl()) }
+                    Layout.topMargin: 6
+                    spacing: 12
+                    readonly property real w: Math.max(retryBtn.implicitWidth, browserBtn.implicitWidth)
+                    ApButton { id: retryBtn; visible: mp.failure !== ""; Layout.preferredWidth: failBtns.w; text: qsTr("Спробувати ще раз"); onClicked: mp.reload() }
+                    ApButton { id: browserBtn; ghost: true; Layout.preferredWidth: failBtns.w; text: qsTr("Відкрити в браузері"); onClicked: Qt.openUrlExternally(mp.siteUrl()) }
                 }
             }
 
@@ -277,6 +301,7 @@ Item {
                 anchors.left: parent.left; anchors.leftMargin: 14
                 anchors.right: parent.right; anchors.rightMargin: 14
                 role: "small"; color: ap.faint
+                horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight; wrapMode: Text.NoWrap
                 text: qsTr("Карта: gta6map.io, неофіційний фанатський сайт. Позначки й описи належать його авторам.")
             }

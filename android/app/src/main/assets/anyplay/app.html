@@ -334,6 +334,11 @@ body.wallet #methods{margin-top:6px}
 .foot{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 20px;font:500 12px/1.4 var(--display);letter-spacing:1.2px;text-transform:uppercase;color:var(--faint);
   border-top:1px solid var(--hair);padding:8px 0 calc(4px + env(safe-area-inset-bottom,0px))}
 
+#mapOv{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;background:#1b1230;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+#mapOv.hidden{display:none}
+#mapOv .mapbar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;border-bottom:1px solid var(--hair);font:600 15px/1.2 var(--display);letter-spacing:1.6px;text-transform:uppercase}
+#mapOv .mapback{font:500 13.5px var(--display);letter-spacing:1.4px;text-transform:uppercase;color:var(--ink);padding:8px 4px;opacity:.85}
+#mapOv iframe{flex:1;width:100%;border:0;background:#2f90b0}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:30;transform:translate(-50%,10px);width:max-content;max-width:min(92vw,520px);
   background:#221d2ef2;border:1px solid #ffffff66;border-radius:4px;padding:10px 16px;font-weight:500;text-align:center;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -2594,10 +2599,28 @@ $('frAddGo').onclick = fAdd;
 $('frAdd').addEventListener('keydown', e => { if(e.key === 'Enter') fAdd(); });
 $('frGifts').onclick = () => { haptic(); if(native && native.page) native.page('/app/book.html#gift'); };
 
+// ── 172: своя карта GTA VI (сторінка сервера /app/map/) поверх меню; створюється раз, далі лише ховається ──
+const mapOpen = () => !!$('mapOv') && !$('mapOv').classList.contains('hidden');
+function mapShow(){
+  let ov = $('mapOv');
+  if(!ov){
+    const base = window.ANYPLAY_API || 'https://34-123-25-16.sslip.io';
+    ov = document.createElement('div'); ov.id = 'mapOv';
+    ov.innerHTML = '<div class="mapbar"><button type="button" class="mapback" id="mapBack">' + T('← Меню') + '</button><span>' + T('Карта GTA VI') + '</span><button type="button" class="mapback" id="mapGame">' + T('У гру') + '</button></div>'
+      + '<iframe id="mapFrame" title="' + esc(T('Карта GTA VI')) + '" src="' + esc(base + '/app/map/?embed=mobile&lang=' + encodeURIComponent(window.LANG || 'uk')) + '"></iframe>';
+    document.body.appendChild(ov);
+    $('mapBack').onclick = () => { haptic(); mapHide(); };
+    $('mapGame').onclick = () => { haptic(); closeApp(); };
+  }
+  ov.classList.remove('hidden');
+}
+function mapHide(){ const ov = $('mapOv'); if(ov) ov.classList.add('hidden'); }
+
 // ── меню під час гри (як пауза в GTA): ліворуч розділи, праворуч зміст ──
-const PM = [['back', T('Повернутись у гру')], ['ps', T('Кнопка PS')], ['home', T('На головну')], ['extend', T('Продовжити бронювання')], ['friends', T('Друзі')], ['quality', T('Зображення')], ['controls', T('Кнопки й стіки')], ['console', T('Кнопки в GTA')], ['exit', T('Вийти з гри')]];
+const PM = [['back', T('Повернутись у гру')], ['ps', T('Кнопка PS')], ['home', T('На головну')], ['extend', T('Продовжити бронювання')], ['friends', T('Друзі')], ['map', T('Карта GTA VI')], ['quality', T('Зображення')], ['controls', T('Кнопки й стіки')], ['console', T('Кнопки в GTA')], ['exit', T('Вийти з гри')]];
 // розділ меню прихований: гостю й тому, хто грає в бронь друга, продовжувати нічого
-const pmHidden = p => ((G.guest || G.helperOf) && p === 'extend') || (G.admin && p === 'friends') || ((p === 'home' || p === 'ps') && !APPLE);
+const pmHidden = p => ((G.guest || G.helperOf) && p === 'extend') || (G.admin && p === 'friends') || ((p === 'home' || p === 'ps') && !APPLE)
+  || (p === 'map' && (!native || gtaGame !== 'gta6'));   // 172: своя карта GTA VI лише в програмі (не в браузері) і лише для GTA VI
 let pmSel = 'back', pmDetail = false, G = {};
 function pmInit(){
   $('pm').classList.remove('hidden');
@@ -2609,6 +2632,7 @@ function pmInit(){
     if(b.dataset.p === 'back'){ closeApp(); return; }
     if(b.dataset.p === 'home'){ act('home'); return; }   // 145: головна, гра лишається
     if(b.dataset.p === 'ps'){ haptic(); act('psTap'); return; }   // 146: PS на приставку (iPad забирає PS геймпада собі)
+    if(b.dataset.p === 'map'){ haptic(); mapShow(); return; }   // 172: карта поверх меню, гра йде далі
     const changed = pmSel !== b.dataset.p;
     pmSel = b.dataset.p; pmDetail = true; haptic(); if(changed) anim($('pm')); pmRender();
   });
@@ -2636,6 +2660,11 @@ function padFocus(e){
 }
 window.__anyplayPad = function(cmd){
   if(MODE !== 'menu') return false;
+  if(mapOpen()){   // 172: карта відкрита: ○ закриває, стрілки рухають, ✕ наближає
+    if(cmd === 'back') mapHide();
+    else { const f = $('mapFrame'); try { f && f.contentWindow.postMessage({anyplayMapPad: cmd}, '*'); } catch(e) {} }
+    return true;
+  }
   const items = padItems();
   if(padEl && !items.includes(padEl)) padEl = null;
   if(cmd === 'back'){
@@ -2897,6 +2926,7 @@ $('tabNew').onclick = () => { bookTab = 'new'; renderBook(); };
 $('tabMine').onclick = () => { bookTab = 'mine'; confirmId = 0; loadBook(true); };
 // кнопка «Назад» на телефоні: true — сторінка обробила сама
 window.__anyplayBack = () => {
+  if(mapOpen()){ mapHide(); return true; }
   if(!$('sheet').classList.contains('hidden')){ closePay(); return true; }
   if(MODE === 'menu'){ if(pmDetail && getComputedStyle($('pmBack')).display !== 'none'){ pmDetail = false; pmRender(); return true; } return false; }
   if(MODE === 'home' && view && view !== 'home' && view !== 'gate'){ go('home'); return true; }

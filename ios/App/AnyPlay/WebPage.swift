@@ -251,6 +251,8 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 	func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void)
 	{
 		if let u = action.request.url, u.isFileURL { decisionHandler(.allow); return }
+		// 172: карта GTA VI у рамці (сторінка сервера /app/map/): рамка вантажиться сама, Safari не відкриваємо
+		if let f = action.targetFrame, !f.isMainFrame, action.request.url?.scheme == "https" { decisionHandler(.allow); return }
 		if let u = action.request.url { UIApplication.shared.open(u) }
 		decisionHandler(.cancel)
 	}

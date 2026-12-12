@@ -1540,5 +1540,13 @@
 "🎮 Гра": "🎮 Juego",
 "🚗 Транспорт": "🚗 Vehículo",
 "🚶 Пішки": "🚶 A pie",
-"Ігри на приставці": "Juegos en la consola"
+"Ігри на приставці": "Juegos en la consola",
+"Карта GTA VI": "Mapa de GTA VI",
+"← Меню": "← Menú",
+"Гра на приставці йде далі. Esc: назад у меню.": "El juego en la consola sigue. Esc: volver al menú.",
+"У цій збірці програми немає вбудованого браузера. Карту можна відкрити в звичайному браузері.": "Esta versión no tiene navegador integrado. Puedes abrir el mapa en un navegador normal.",
+"Відкрити в браузері": "Abrir en el navegador",
+"Не вдалося відкрити карту: немає зв'язку з сервером AnyPlay.": "No se pudo abrir el mapa: sin conexión con el servidor de AnyPlay.",
+"У грі тут відкриється карта GTA VI поверх гри, гра йде далі.": "En el juego, aquí se abrirá el mapa de GTA VI sobre el juego, y el juego sigue.",
+"Карта AnyPlay з позначками: пограбування, транспорт, зброя, колекційні предмети, пасхалки. Пошук, відмітки «знайдено» й підказки під клавіші. Відкривається поверх гри, гра на приставці йде далі.": "Mapa de AnyPlay con marcadores: golpes, vehículos, armas, coleccionables, easter eggs. Búsqueda, marcas de «encontrado» y ayudas de teclas. Se abre sobre el juego, y el juego en la consola sigue."
 }

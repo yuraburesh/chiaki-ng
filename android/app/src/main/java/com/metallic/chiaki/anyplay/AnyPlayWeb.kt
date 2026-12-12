@@ -107,6 +107,9 @@ fun anyplayWebView(activity: Activity, transparent: Boolean): WebView
 			val url = request.url.toString()
 			if(url.startsWith("file:///android_asset/anyplay/"))
 				return false
+			// 172: карта GTA VI у рамці (сторінка сервера /app/map/) ходить у своїй рамці, сторінку меню не чіпає
+			if(!request.isForMainFrame && url.startsWith("https://"))
+				return false
 			openExternal(activity, url)
 			return true
 		}

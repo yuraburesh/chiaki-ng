@@ -1,11 +1,12 @@
-// AnyPlay 171: інтерактивна карта GTA VI (сайт gta6map.io) поверх гри, з меню паузи: пункт «Карта GTA VI».
+// AnyPlay 172: своя карта GTA VI поверх гри, з меню паузи: пункт «Карта GTA VI» (раніше, у 171, тут був сайт gta6map.io).
+// Сторінка карти лежить на сервері AnyPlay: <сервер>/app/map/ (код у репозиторії anyplay-bot, webapp/map). Підкладка —
+// GTA VI Map Tiles з map.gtadb.org (CC BY 4.0, підпис авторів на самій сторінці), позначки власні: власник додає їх у CRM.
 // Пункт є лише тоді, коли клієнт обрав розкладку «GTA VI» (Chiaki.settings.anyplayLayout() === "gta6").
 // - Сторінку створюють, коли карту вперше відкрили, і далі лише ховають: друге відкриття миттєве, карта на тому ж місці.
 //   Схована сторінка «заморожена» (lifecycleState Frozen): не їсть процесор, поки йде гра.
-// - Свій постійний профіль браузера (anyplay-map): сайт пам'ятає мову, знайдені позначки, обране й вхід.
-// - Ходити можна лише сайтом карти (і його вбудованими частинами, як-от реклама); інші сайти й нові вікна — у браузері.
+// - Свій постійний профіль браузера (anyplay-map): карта пам'ятає місце, фільтри й знайдені позначки.
+// - Ходити можна лише сторінкою карти; інші посилання (автори підкладки, ліцензія) відкриваються в браузері.
 // - Esc або «← Меню» — назад у меню паузи; «Повернутись у гру» — одразу в гру.
-// Позначки й тексти — сайту gta6map.io (неофіційний фанатський сайт), ми їх не копіюємо; підпис про це внизу.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -22,12 +23,10 @@ Item {
     signal backToGame()
     AnyPlayStyle { id: ap }
 
-    // Мова сайту за мовою програми. Української на сайті немає — тоді російська (на сайті є перемикач мови).
+    readonly property string server: (cloud && cloud.server) ? String(cloud.server).replace(/\/+$/, "") : "https://34-123-25-16.sslip.io"
     function siteUrl() {
         const lang = Chiaki.i18n ? String(Chiaki.i18n.language) : "uk";
-        const known = ["ru", "pl", "de", "es", "pt", "it", "fr", "ja", "ko"];
-        const code = lang === "uk" ? "ru" : (known.indexOf(lang) >= 0 ? lang : "");
-        return "https://gta6map.io/" + code;
+        return server + "/app/map/?embed=desktop&lang=" + encodeURIComponent(lang || "uk");
     }
     function reload() { failure = ""; if (web) web.reload(); }
 
@@ -109,24 +108,13 @@ Item {
                     settings.localStorageEnabled: true
                     settings.javascriptCanOpenWindows: true
                     backgroundColor: '#120b22'
-                    function isMapUrl(u) {
-                        const h = String(u).replace(/^https?:\\/\\//, '').split(/[\\/?#:]/)[0].toLowerCase();
-                        return h === 'gta6map.io' || h.endsWith('.gta6map.io');
-                    }
-                    // 163: сторінки малює процесор — розмиття під шарами смикає прокрутку, вимикаємо його
-                    function start(address) {
-                        const s = WebEngine.script();
-                        s.name = 'anyplay-map-css';
-                        s.sourceCode = `(function(){function add(){try{var st=document.createElement('style');st.textContent='*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';(document.head||document.documentElement).appendChild(st);}catch(e){}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();})();`;
-                        s.injectionPoint = WebEngineScript.DocumentReady;
-                        s.worldId = WebEngineScript.MainWorld;
-                        s.runsOnSubFrames = false;
-                        v.userScripts.insert(s);
-                        v.url = address;
-                    }
+                    property string mapHost: ''
+                    function hostOf(u) { return String(u).replace(/^https?:\\/\\//, '').split(/[\\/?#:]/)[0].toLowerCase(); }
+                    function isMapUrl(u) { return hostOf(u) === mapHost && String(u).indexOf('/app/map/') >= 0; }
+                    function start(address) { mapHost = hostOf(address); v.url = address; }
                     onContextMenuRequested: (request) => request.accepted = true
                     onNavigationRequested: (request) => {
-                        // вбудовані частини сторінки (реклама, вхід) — як є; сама сторінка — лише сайт карти
+                        // сама сторінка — лише карта AnyPlay; посилання на авторів підкладки й ліцензію — у браузері
                         if (!request.isMainFrame || v.isMapUrl(request.url)) { request.accept(); return; }
                         request.reject();
                         Qt.openUrlExternally(request.url);
@@ -137,7 +125,7 @@ Item {
                     }
                     onLoadingChanged: (info) => {
                         if (info.status === 3 && info.errorCode !== -3)
-                            v.failed(qsTr('Не вдалося відкрити карту: немає зв\\'язку з сайтом gta6map.io.'));
+                            v.failed(qsTr('Не вдалося відкрити карту: немає зв\\'язку з сервером AnyPlay.'));
                     }
                     // схована карта не працює у фоні й не забирає процесор у гри
                     onVisibleChanged: {
@@ -157,25 +145,9 @@ Item {
                 mp.web.anchors.fill = holder;
                 mp.web.failed.connect((t) => mp.failure = t);
                 mp.web.visible = Qt.binding(() => mp.visible && mp.failure === "");
-                // мова сторінки, щоб сайт не пропонував перейти на англійську
-                const lang = Chiaki.i18n ? String(Chiaki.i18n.language) : "uk";
-                try { mp.web.profile.httpAcceptLanguage = lang === "uk" ? "uk,ru;q=0.9" : lang + ",en;q=0.8"; } catch (e) {}
                 mp.web.start(mp.siteUrl());
             }
             Component.onCompleted: create()
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 24
-            color: "#1b1230"
-            ApText {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left; anchors.leftMargin: 14
-                anchors.right: parent.right; anchors.rightMargin: 14
-                role: "small"; color: ap.faint
-                elide: Text.ElideRight; wrapMode: Text.NoWrap
-                text: qsTr("Карта: gta6map.io, неофіційний фанатський сайт. Позначки й описи належать його авторам.")
-            }
         }
     }
 }

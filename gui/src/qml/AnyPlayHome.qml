@@ -151,6 +151,7 @@ Rectangle {
         if (view === "clients") { clientsPage.result = ""; home.cloud.refreshAdmin(); }
         if (view === "crm") crmOpened = true;
         if (view === "friends") friendsLoader.wanted = true;
+        if (view === "map" && home.overGame) view = "home";
         if (view === "crm" && home.overGame) view = "home";   // поверх гри CRM немає (вбудований браузер лише поза грою)
     }
     // ── повний екран (дизайн 112): кнопка «Весь екран» у шапці, F11 або Ctrl+Cmd+F; програма пам'ятає вибір
@@ -612,13 +613,15 @@ Rectangle {
             readonly property var tabModel: home.isAdmin
                 ? [{ id: "home", text: qsTr("Панель") }, ...(home.overGame ? [] : [{ id: "crm", text: qsTr("CRM") }]),
                    { id: "shared", text: qsTr("Спільний PSN") }, { id: "clients", text: qsTr("Свої PSN") },
-                   { id: "quality", text: qsTr("Зображення") }, { id: "guide", text: qsTr("Як керувати") }, { id: "keys", text: qsTr("Клавіші") }]
+                   { id: "quality", text: qsTr("Зображення") }, ...(home.overGame ? [] : [{ id: "map", text: qsTr("Карта") }]),
+                   { id: "guide", text: qsTr("Як керувати") }, { id: "keys", text: qsTr("Клавіші") }]
                 : clientTabs(home.walletOn, home.cloud.supportUnread, home.friendsOn, homeLive.friendRequests.length + (homeLive.incoming ? 1 : 0))
             // вкладки клієнта; «Баланс» — лише коли сервер його вміє
             function clientTabs(withWallet, unread, withFriends, friendBadge) {
                 return [{ id: "home", text: qsTr("Гра") }, { id: "book", text: qsTr("Бронювання") },
                         ...(withWallet ? [{ id: "wallet", text: qsTr("Баланс") }] : []),
                         ...(withFriends ? [{ id: "friends", text: qsTr("Друзі"), badge: friendBadge }] : []),
+                        ...(home.overGame ? [] : [{ id: "map", text: qsTr("Карта") }]),   // 173: карта GTA VI і поза грою
                         { id: "support", text: qsTr("Підтримка"), badge: unread },
                         { id: "quality", text: qsTr("Зображення") }, { id: "psn", text: qsTr("Мій PSN") },
                         { id: "guide", text: qsTr("Як керувати") }, { id: "keys", text: qsTr("Клавіші") }];
@@ -1496,6 +1499,22 @@ Rectangle {
                     rightW: home.rightW
                     onToast: (t) => toast.show(t)
                 }
+            }
+
+            // ═════════ КАРТА GTA VI (173): сайт gta6map.io і поза грою; поверх гри вона в меню паузи ═════════
+            Loader {
+                id: mapLoader
+                property bool wanted: true
+                anchors.fill: parent
+                // лише поки відкрита: у меню паузи своя карта з тим самим профілем браузера (вхід спільний)
+                active: wanted && !home.overGame && home.view === "map"
+                visible: active && status === Loader.Ready
+                sourceComponent: AnyPlayMapPage {
+                    inGame: false
+                    onBackToMenu: home.view = "home"
+                    onBackToGame: home.view = "home"
+                }
+                onVisibleChanged: if (visible && item) item.forceActiveFocus()
             }
 
             // ═════════ ПІДТРИМКА (клієнт): чат з адміном, і поверх гри теж ═════════

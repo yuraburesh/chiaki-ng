@@ -25,6 +25,7 @@ Item {
     property string failure: ""
     readonly property bool available: !!cloud && cloud.webEngine === true && web !== null
     signal backToMenu()
+    property bool inGame: true   // 173: false — карту відкрито з головного меню програми, гри немає
     signal backToGame()
     AnyPlayStyle { id: ap }
 
@@ -88,10 +89,10 @@ Item {
                     color: ap.faint
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
-                    text: mp.web && mp.web.loading ? qsTr("завантажую…") : qsTr("Гра на приставці йде далі. Esc: назад у меню.")
+                    text: mp.web && mp.web.loading ? qsTr("завантажую…") : mp.inGame ? qsTr("Гра на приставці йде далі. Esc: назад у меню.") : qsTr("Esc: назад у меню.")
                 }
                 ApButton { visible: mp.available; small: true; ghost: true; text: qsTr("Оновити"); onClicked: mp.reload() }
-                ApButton { small: true; text: qsTr("Повернутись у гру"); onClicked: mp.backToGame() }
+                ApButton { visible: mp.inGame; small: true; text: qsTr("Повернутись у гру"); onClicked: mp.backToGame() }
             }
             Rectangle {   // тонка смужка завантаження
                 anchors.left: parent.left; anchors.bottom: parent.bottom

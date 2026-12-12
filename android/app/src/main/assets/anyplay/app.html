@@ -1344,6 +1344,7 @@ const ICON = {
   vib: SVG('<rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M4.5 8.5v7M2.5 10v4M19.5 8.5v7M21.5 10v4"/>'),
   psn: SVG('<circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20.2c1.1-3.6 3.9-5.4 7.2-5.4s6.1 1.8 7.2 5.4"/>'),
   gift: SVG('<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19M12 9v11.5M12 9c-1.6-3.6-6-4.2-6-1.6C6 9 9.5 9 12 9zm0 0c1.6-3.6 6-4.2 6-1.6C18 9 14.5 9 12 9z"/>'),
+  map: SVG('<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>'),
   help: SVG('<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7.5 10.5h9M7.5 13.5h6"/>'),
 };
 function renderSide(){
@@ -1383,6 +1384,7 @@ function renderSide(){
     ['data-tab="feel"', 'vib', T('Стіки'), ['', T('і вібрація')]]);
   if(!H.admin){
     tiles.push(['data-tab="psn"', 'psn', T('Мій PSN'), psn]);
+    if(native) tiles.push(['data-act="gtamap"', 'map', T('Карта GTA VI'), ['', T('усі позначки')]]);   // 173: карта й поза грою
     if(document.body.classList.contains('friends')) tiles.push(['data-tab="friends"', 'gift', T('Друзі'), ['', T('і подарунки')]]);
     // 146: чат з підтримкою в самій програмі (webapp/support.html), без переходу в Telegram
     tiles.push(['data-act="support"', 'help', T('Підтримка'), H.support && H.support.unread ? ['wait', T('нових: ') + H.support.unread] : ['', T('чат у програмі')]]);
@@ -2610,11 +2612,11 @@ function mapShow(){
     const base = window.ANYPLAY_API || 'https://34-123-25-16.sslip.io', lang = String(window.LANG || 'uk');
     const own = ['ru', 'pl', 'de', 'es', 'pt', 'fr', 'it', 'ja', 'ko'], site = lang === 'uk' ? 'ru' : (own.includes(lang) ? lang : '');
     ov = document.createElement('div'); ov.id = 'mapOv';
-    ov.innerHTML = '<div class="mapbar"><button type="button" class="mapback" id="mapBack">' + T('← Меню') + '</button><span>' + T('Карта GTA VI') + '</span><button type="button" class="mapback" id="mapGame">' + T('У гру') + '</button></div>'
+    ov.innerHTML = '<div class="mapbar"><button type="button" class="mapback" id="mapBack">' + T('← Меню') + '</button><span>' + T('Карта GTA VI') + '</span>' + (MODE === 'menu' ? '<button type="button" class="mapback" id="mapGame">' + T('У гру') + '</button>' : '<span style="width:60px"></span>') + '</div>'
       + '<iframe id="mapFrame" allow="gamepad; clipboard-write" title="' + esc(T('Карта GTA VI')) + '" name="' + esc('anyplay|' + lang + '|' + base) + '" src="' + esc('https://gta6map.io/' + site) + '"></iframe>';
     document.body.appendChild(ov);
     $('mapBack').onclick = () => { haptic(); mapHide(); };
-    $('mapGame').onclick = () => { haptic(); closeApp(); };
+    if($('mapGame')) $('mapGame').onclick = () => { haptic(); closeApp(); };
   }
   ov.classList.remove('hidden');
 }
@@ -2622,7 +2624,7 @@ function mapHide(){ const ov = $('mapOv'); if(ov) ov.classList.add('hidden'); }
 window.addEventListener('message', ev => {   // скрипт керування в рамці: «назад у меню» або «у гру»
   const f = $('mapFrame'), d = ev.data;
   if(!f || ev.source !== f.contentWindow || !d || typeof d.anyplayMap !== 'string') return;
-  if(d.anyplayMap === 'back') mapHide(); else if(d.anyplayMap === 'game') closeApp();
+  if(d.anyplayMap === 'back' || MODE !== 'menu') mapHide(); else if(d.anyplayMap === 'game') closeApp();
 });
 
 // ── меню під час гри (як пауза в GTA): ліворуч розділи, праворуч зміст ──
@@ -2922,6 +2924,7 @@ document.addEventListener('click', e => {
 // ── запуск ──
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-tab]'); if(!t) return;
+  if(t.dataset.act === 'gtamap'){ haptic(); mapShow(); return; }
   if(t.dataset.act === 'support'){ haptic(); if(native && native.page) native.page('/app/support.html'); else act('bot'); return; }
   if(t.dataset.act){ haptic(); act(t.dataset.act, t.dataset.arg); }
   else if(t.dataset.tab){ haptic(); goTab(t.dataset.tab, t.dataset.sub); }

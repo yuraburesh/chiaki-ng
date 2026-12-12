@@ -1504,10 +1504,11 @@ Rectangle {
             // ═════════ КАРТА GTA VI (173): сайт gta6map.io і поза грою; поверх гри вона в меню паузи ═════════
             Loader {
                 id: mapLoader
-                property bool wanted: true
                 anchors.fill: parent
+                anchors.margins: 16
+                anchors.topMargin: 0
                 // лише поки відкрита: у меню паузи своя карта з тим самим профілем браузера (вхід спільний)
-                active: wanted && !home.overGame && home.view === "map"
+                active: !home.overGame && home.view === "map"
                 visible: active && status === Loader.Ready
                 sourceComponent: AnyPlayMapPage {
                     inGame: false

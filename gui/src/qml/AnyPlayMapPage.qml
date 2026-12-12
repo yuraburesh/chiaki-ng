@@ -36,7 +36,7 @@ Item {
         const code = lang === "uk" ? "ru" : (known.indexOf(lang) >= 0 ? lang : "");
         return "https://gta6map.io/" + code;
     }
-    function reload() { failure = ""; if (web) web.reload(); }
+    function reload() { failure = ""; if (web) { if (web.loadedAt) web.reload(); else web.url = web.homeUrl || siteUrl(); } }
     readonly property string server: (cloud && cloud.server) ? String(cloud.server).replace(/\/+$/, "") : "https://34-123-25-16.sslip.io"
     property string control: ""   // текст скрипта керування (з сервера або запасний)
     function loadControl(done) {
@@ -144,9 +144,12 @@ Item {
                     // 163: сторінки малює процесор — розмиття під шарами смикає прокрутку, вимикаємо його
                     signal pageSaid(string what)
                     property string controlCode: ''
+                    property string homeUrl: ''
+                    property double loadedAt: 0
+                    property double backAt: 0
                     function isLoginUrl(u) {
                         const h = String(u).replace(/^https?:\\/\\//, '').split(/[\\/?#:]/)[0].toLowerCase();
-                        return h === 'accounts.google.com' || h.endsWith('.google.com') || h.endsWith('.firebaseapp.com') || h.endsWith('.supabase.co') || h.endsWith('.gstatic.com');
+                        return /(^|\\.)google\\.[a-z.]+$/.test(h) || /(^|\\.)(youtube\\.com|gstatic\\.com|googleusercontent\\.com|googleapis\\.com|firebaseapp\\.com|supabase\\.co|appleid\\.apple\\.com)$/.test(h);
                     }
                     onJavaScriptConsoleMessage: (level, message, line, source) => {
                         const m = String(message);
@@ -171,12 +174,24 @@ Item {
                         s.runsOnSubFrames = false;
                         v.userScripts.insert(s);
                         v.addControl();
+                        // 174: карта малюється процесором (вбудований браузер без відеокарти), тож на екранах Retina сайт
+                        // малює карту в 1x замість 2x: у 4 рази менше точок, рух і зум плавні. Має бути до скриптів сайту.
+                        const d = WebEngine.script();
+                        d.name = 'anyplay-map-dpr';
+                        d.sourceCode = `try{if((window.devicePixelRatio||1)>1)Object.defineProperty(window,'devicePixelRatio',{get:function(){return 1},configurable:true})}catch(e){}`;
+                        d.injectionPoint = WebEngineScript.DocumentCreation;
+                        d.worldId = WebEngineScript.MainWorld;
+                        d.runsOnSubFrames = false;
+                        v.userScripts.insert(d);
+                        v.homeUrl = address;
                         v.url = address;
                     }
                     onContextMenuRequested: (request) => request.accepted = true
                     onNavigationRequested: (request) => {
                         // вбудовані частини сторінки (реклама, вхід) — як є; сама сторінка — лише сайт карти
-                        if (!request.isMainFrame || v.isMapUrl(request.url) || v.isLoginUrl(request.url)) { request.accept(); return; }
+                        // 174: переадресації й форми (вхід Google іде через кілька доменів Google) — завжди; у браузер лише клац на чуже посилання
+                        if (!request.isMainFrame || v.isMapUrl(request.url) || v.isLoginUrl(request.url)
+                            || request.navigationType !== WebEngineNavigationRequest.LinkClickedNavigation) { request.accept(); return; }
                         request.reject();
                         Qt.openUrlExternally(request.url);
                     }
@@ -196,8 +211,12 @@ Item {
                         else Qt.openUrlExternally(request.requestedUrl);
                     }
                     onLoadingChanged: (info) => {
-                        if (info.status === 3 && info.errorCode !== -3)
-                            v.failed(qsTr('Не вдалося відкрити карту: немає зв\\'язку з сайтом gta6map.io.'));
+                        if (info.status === 2 && v.isMapUrl(info.url)) v.loadedAt = Date.now();
+                        if (info.status !== 3 || info.errorCode === -3) return;
+                        // 174: помилку показуємо, лише коли карта не відкрилась жодного разу; збій пізніше (вхід, інша сторінка) —
+                        // тихо повертаємось на карту, щоб клієнт не бачив порожнього екрана
+                        if (!v.loadedAt) v.failed(qsTr('Не вдалося відкрити карту: немає зв\\'язку з сайтом gta6map.io.'));
+                        else if (v.homeUrl && Date.now() - v.backAt > 10000) { v.backAt = Date.now(); v.url = v.homeUrl; }
                     }
                     // схована карта не працює у фоні й не забирає процесор у гри
                     onVisibleChanged: {
@@ -224,6 +243,26 @@ Item {
                 // звичайний Chrome замість «QtWebEngine» у назві браузера: інакше Google не пускає увійти у вбудованому вікні
                 try { mp.web.profile.httpUserAgent = String(mp.web.profile.httpUserAgent).replace(/\s*QtWebEngine\/[\d.]+/, ''); } catch (e) {}
                 mp.loadControl(() => { mp.web.controlCode = mp.control; mp.web.start(mp.siteUrl()); });
+            }
+            // 174: щипок двома пальцями на тачпаді — зум карти біля пальців (вбудований браузер сам щипок карті не передає)
+            Item {
+                anchors.fill: parent
+                z: 5
+                visible: !!mp.web && mp.web.visible
+                PinchHandler {
+                    id: pinch
+                    target: null
+                    acceptedDevices: PointerDevice.TouchPad
+                    property real last: 1
+                    onActiveChanged: last = 1
+                    onActiveScaleChanged: {
+                        if (!mp.web || activeScale <= 0) return;
+                        const f = activeScale / last;
+                        last = activeScale;
+                        const p = centroid.position;
+                        mp.web.runJavaScript("window.__anyplayPinch && window.__anyplayPinch(" + f.toFixed(4) + "," + Math.round(p.x) + "," + Math.round(p.y) + ")");
+                    }
+                }
             }
             Component.onCompleted: create()
         }

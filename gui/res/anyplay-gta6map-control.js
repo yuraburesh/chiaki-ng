@@ -99,6 +99,13 @@
     var t = document.elementFromPoint(x, y) || v;
     t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, deltaY: dir > 0 ? -120 : 120, deltaMode: 0, view: window }));
   }
+  // щипок двома пальцями на тачпаді (програма передає його сюди): колесо з Ctrl, як у Chrome — карта зумує біля пальців
+  window.__anyplayPinch = function (f, x, y) {
+    if (!(f > 0) || f === 1) return;
+    var t = document.elementFromPoint(x, y) || viewport(); if (!t) return;
+    t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y,
+      deltaY: -Math.log(f) / Math.LN2 * 300, deltaMode: 0, ctrlKey: true, view: window }));
+  };
   function clickAt(x, y) {
     var el = document.elementFromPoint(x, y); if (!el) return;
     cur.classList.add('down'); setTimeout(function () { cur.classList.remove('down'); }, 120);

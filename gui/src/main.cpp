@@ -110,7 +110,10 @@ int real_main(int argc, char *argv[])
 #endif
 		QGuiApplication::setDesktopFileName("chiaki-ng");
 
-	qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu");
+	// вбудований браузер без відеокарти (так у chiaki-ng: інакше конфлікт з відео гри); 174: свої прапорці можна задати
+	// змінною QTWEBENGINE_CHROMIUM_FLAGS (для перевірок), тоді наш не перезаписує її
+	if(!qEnvironmentVariableIsSet("QTWEBENGINE_CHROMIUM_FLAGS"))
+		qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu");
 #if defined(Q_OS_WIN)
 	const size_t cSize = strlen(argv[0])+1;
 	wchar_t wc[cSize];

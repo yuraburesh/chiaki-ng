@@ -51,7 +51,7 @@
     + 'box-shadow:0 0 0 2px #ff4f8b,0 2px 10px #000a;z-index:2147483646;pointer-events:none;display:none;transition:transform .08s}'
     + '#ap-cur:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ff4f8b}'
     + '#ap-cur.down{transform:scale(.8)}'
-    + '#ap-help{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483645;background:#1b1230f2;color:#f5f3f7;'
+    + '#ap-help{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:2147483645;background:#1b1230f2;color:#f5f3f7;'
     + 'border:1px solid #ffffff40;border-radius:14px;padding:14px 18px 16px;font:500 13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'box-shadow:0 8px 30px #000a;width:min(94vw,760px);box-sizing:border-box;transition:opacity .25s;opacity:0;pointer-events:none}'
     + '#ap-help.on{opacity:1;pointer-events:auto}'

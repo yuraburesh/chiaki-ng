@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>AnyPlay</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#1b1426;color:#fff;font-family:"Samsung One",sans-serif;overflow:hidden}
+.c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+img{width:180px;height:180px;border-radius:40px}
+h1{margin:0;font-size:52px;letter-spacing:6px}
+p{margin:0;font-size:26px;opacity:.75}
+.err{display:none;text-align:center}
+.btn{margin-top:18px;display:inline-block;padding:16px 44px;border-radius:12px;background:#fff;color:#1b1426;font-size:28px;font-weight:bold}
+</style></head>
+<body>
+<div class="c" id="load"><img src="icon.png" alt=""><h1>ANYPLAY</h1><p>Підключаюсь до сервера…</p></div>
+<div class="c err" id="err"><h1>Немає зв'язку</h1><p>Перевір інтернет на телевізорі.</p><div class="btn">Спробувати ще раз (OK)</div></div>
+<script>
+// AnyPlay для Samsung: сама програма живе на сервері, тож оновлюється без перевстановлення.
+var URL_APP = "https://34-123-25-16.sslip.io/app/anyplay/app.html?tv=1&platform=samsung";
+function go() {
+  document.getElementById("err").style.display = "none"; document.getElementById("load").style.display = "flex";
+  var x = new XMLHttpRequest(); x.open("HEAD", URL_APP, true); x.timeout = 12000;
+  x.onload = function () { if (x.status && x.status < 500) location.replace(URL_APP); else fail(); };
+  x.onerror = x.ontimeout = fail; x.send();
+}
+function fail() { document.getElementById("load").style.display = "none"; document.getElementById("err").style.display = "flex"; }
+document.addEventListener("keydown", function (e) {
+  if (e.keyCode === 13) go();
+  if (e.keyCode === 10009) { try { tizen.application.getCurrentApplication().exit(); } catch (er) {} }
+});
+go();
+</script>
+</body></html>

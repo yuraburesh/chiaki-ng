@@ -75,9 +75,70 @@
     var mt = { pointerdown: 'mousedown', pointermove: 'mousemove', pointerup: 'mouseup' }[type];
     if (mt) target.dispatchEvent(new MouseEvent(mt, o));
   }
-  // перетягування карти: одна «рука» на весь рух, щоб карта йшла плавно
+  // 176: сама карта сайту (OpenLayers). Знаходимо її через React і керуємо нею напряму: рух і зум без імітації миші.
+  // Головне гальмо було в сайті: під час руху він заново малює всі 5000+ позначок у кожному кадрі (updateWhileInteracting).
+  // Вимикаємо це: під час руху позначки їдуть готовою картинкою, перемальовуються, коли рух зупинився (у 50 разів менше роботи).
+  var olMap = null, olTries = 0;
+  function findMap() {
+    var el = viewport();
+    while (el) {
+      var fk = Object.keys(el).find(function (k) { return k.indexOf('__reactFiber$') === 0; });
+      for (var f = fk ? el[fk] : null, n = 0; f && n < 80; f = f.return, n++) {
+        for (var st = f.memoizedState, m = 0; st && m < 50; st = st.next, m++) {
+          var c = [st.memoizedState, st.memoizedState && st.memoizedState.current];
+          for (var i = 0; i < 2; i++) if (c[i] && typeof c[i].getView === 'function' && typeof c[i].getLayers === 'function') return c[i];
+        }
+      }
+      el = el.parentElement;
+    }
+    return null;
+  }
+  function tune(map) {
+    try {
+      (map.getAllLayers ? map.getAllLayers() : map.getLayers().getArray()).forEach(function (l) {
+        if (l.updateWhileInteracting_) l.updateWhileInteracting_ = false;
+        if (l.updateWhileAnimating_) l.updateWhileAnimating_ = false;
+      });
+    } catch (e) {}
+  }
+  function getMap() {
+    if (olMap && olMap.getTargetElement && olMap.getTargetElement() && olMap.getTargetElement().isConnected) return olMap;
+    olMap = null;
+    if (olTries > 400) return null;
+    olTries++;
+    try { olMap = findMap(); } catch (e) { olMap = null; }
+    if (olMap) {
+      olTries = 0; tune(olMap);
+      try { olMap.getLayers().on('add', function () { tune(olMap); }); } catch (e) {}
+    }
+    return olMap;
+  }
+  var mapT = setInterval(function () { if (getMap()) clearInterval(mapT); }, 500);
+  // рух і зум «жестом»: поки рух іде, карта в режимі взаємодії (позначки не перемальовуються)
+  var act = null;
+  function actBegin(map) {
+    var v = map.getView();
+    if (!act) { act = { v: v }; try { v.beginInteraction(); } catch (e) {} }
+    act.last = Date.now();
+    return v;
+  }
+  setInterval(function () {
+    if (act && Date.now() - act.last > 160) { var v = act.v; act = null; try { v.endInteraction(); } catch (e) {} }
+  }, 50);
+  function pixelOf(map, x, y) { var b = map.getViewport().getBoundingClientRect(); return [x - b.left, y - b.top]; }
+
+  // запасний шлях, якщо карту не знайшли: перетягування мишею, одна «рука» на весь рух
   var drag = null;
   function dragBy(dx, dy) {
+    var map = getMap();
+    if (map) {
+      var view = actBegin(map), c = view.getCenter(), r = view.getResolution(), rot = view.getRotation() || 0;
+      if (c && r) {
+        var cos = Math.cos(rot), sin = Math.sin(rot);
+        view.setCenter([c[0] - (dx * cos + dy * sin) * r, c[1] + (dy * cos - dx * sin) * r]);
+      }
+      return;
+    }
     var v = viewport(); if (!v) return;
     var t = v.querySelector('canvas') || v;
     if (!drag) {
@@ -91,6 +152,16 @@
   function dragEnd() { if (drag) { pe('pointerup', drag.x, drag.y, drag.t, 0); drag = null; } }
   setInterval(function () { if (drag && Date.now() - drag.last > 120) dragEnd(); }, 60);
   function zoom(dir, x, y) {
+    var map = getMap();
+    if (map) {   // плавний зум на один крок біля курсора (або центру)
+      var view = map.getView(), z = view.getZoom();
+      if (z == null) return;
+      var o = { zoom: Math.round(z) + dir, duration: 220 };
+      if (x != null) o.anchor = map.getCoordinateFromPixel(pixelOf(map, x, y));
+      try { view.cancelAnimations(); } catch (e) {}
+      view.animate(o);
+      return;
+    }
     var v = viewport(); if (!v) return;
     // кнопки «Приблизить/Отдалить» сайту найнадійніші; біля курсора — коліщатком
     if (x == null) {
@@ -101,9 +172,17 @@
     var t = document.elementFromPoint(x, y) || v;
     t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, deltaY: dir > 0 ? -120 : 120, deltaMode: 0, view: window }));
   }
-  // щипок двома пальцями на тачпаді (програма передає його сюди): колесо з Ctrl, як у Chrome — карта зумує біля пальців
+  // щипок двома пальцями на тачпаді (програма передає його сюди): f > 1 — пальці розходяться, карта наближається
+  // біля пальців рівно настільки, наскільки розійшлися пальці (як на телефоні)
   window.__anyplayPinch = function (f, x, y) {
     if (!(f > 0) || f === 1) return;
+    var map = getMap();
+    if (map) {
+      var view = actBegin(map);
+      try { view.cancelAnimations(); } catch (e) {}
+      view.adjustResolution(1 / f, map.getCoordinateFromPixel(pixelOf(map, x, y)));
+      return;
+    }
     var t = document.elementFromPoint(x, y) || viewport(); if (!t) return;
     t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y,
       deltaY: -Math.log(f) / Math.LN2 * 300, deltaMode: 0, ctrlKey: true, view: window }));

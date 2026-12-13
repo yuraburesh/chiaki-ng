@@ -304,7 +304,8 @@ Item {
                         last = activeScale;
                         const p = centroid.position;
                         // колесо з Ctrl, як у Chrome при щипку: карта (OpenLayers) зумує біля пальців
-                        mp.web.runJavaScript("(function(f,x,y){var t=document.elementFromPoint(x,y);if(t)t.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,composed:true,clientX:x,clientY:y,deltaY:-Math.log(f)/Math.LN2*300,deltaMode:0,ctrlKey:true,view:window}))})("
+                        // 177: скрипт карти сам наближає карту біля пальців (window.__anyplayPinch); старий спосіб — запасний
+                        mp.web.runJavaScript("(function(f,x,y){if(window.__anyplayPinch){window.__anyplayPinch(f,x,y);return;}var t=document.elementFromPoint(x,y);if(t)t.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,composed:true,clientX:x,clientY:y,deltaY:-Math.log(f)/Math.LN2*300,deltaMode:0,ctrlKey:true,view:window}))})("
                             + f.toFixed(4) + "," + Math.round(p.x) + "," + Math.round(p.y) + ")");
                     }
                 }

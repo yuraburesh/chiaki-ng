@@ -40,7 +40,7 @@
 #include <memory>
 #include <mutex>
 
-static const int kBuild = 183;
+static const int kBuild = 184;
 static const char *const kTrackVideo = "video";
 static const char *const kTrackGame = "game";
 static const int kInputPacketSize = 28;
@@ -172,6 +172,7 @@ private:
 			job_id_ = job.value("id").toVariant().toLongLong();
 			device_token_ = job.value("token").toString();
 			kbps_ = job.value("kbps").toInt(6000);
+			hd_ = job.value("res").toString() == QStringLiteral("1080p");   // 184: клієнт обрав 1080p у меню «Зображення»
 			say(QStringLiteral("завдання %1: клієнт %2").arg(job_id_).arg(job.value("name").toString()));
 			report(QStringLiteral("starting"));
 			fetchConsole();
@@ -245,8 +246,9 @@ private:
 		ci.host = host_bytes_.constData();
 		memcpy(ci.regist_key, regist.constData(), CHIAKI_SESSION_AUTH_SIZE);
 		memcpy(ci.morning, morning.constData(), 0x10);
-		chiaki_connect_video_profile_preset(&ci.video_profile, CHIAKI_VIDEO_RESOLUTION_PRESET_720p, CHIAKI_VIDEO_FPS_PRESET_60);
-		ci.video_profile.bitrate = static_cast<unsigned>(qBound(2000, kbps_, 15000));
+		// відео не перекодовуємо: PS5 одразу дає потрібний режим, ми пересилаємо його як є
+		chiaki_connect_video_profile_preset(&ci.video_profile, hd_ ? CHIAKI_VIDEO_RESOLUTION_PRESET_1080p : CHIAKI_VIDEO_RESOLUTION_PRESET_720p, CHIAKI_VIDEO_FPS_PRESET_60);
+		ci.video_profile.bitrate = static_cast<unsigned>(qBound(2000, kbps_, 20000));
 		ci.video_profile.codec = CHIAKI_CODEC_H264;   // браузери: H.264 є всюди, H.265 — ні
 		ci.video_profile_auto_downgrade = true;
 		ci.enable_keyboard = false;
@@ -278,7 +280,7 @@ private:
 		}
 		session_running_ = true;
 		connected_at_ = nowMs();
-		say(QStringLiteral("підключаюсь до PS5 %1 (%2 кбіт/с)").arg(addr).arg(ci.video_profile.bitrate));
+		say(QStringLiteral("підключаюсь до PS5 %1 (%2, %3 кбіт/с)").arg(addr, hd_ ? QStringLiteral("1080p") : QStringLiteral("720p")).arg(ci.video_profile.bitrate));
 		tick_timer_.start();
 	}
 
@@ -428,7 +430,7 @@ private:
 	// ───────── трансляція (кімната + SFU) ─────────
 	void beginLive()
 	{
-		QJsonObject b{{"quality", "720p"}, {"gameAudio", true}, {"access", "link"}, {"webplay", true}, {"jobId", job_id_}};
+		QJsonObject b{{"quality", hd_ ? "1080p" : "720p"}, {"gameAudio", true}, {"access", "link"}, {"webplay", true}, {"jobId", job_id_}};
 		http(QStringLiteral("/api/live/start"), b, [this](int st, const QJsonObject &o) {
 			if(stopping_)
 				return;
@@ -802,6 +804,7 @@ private:
 	qint64 job_id_ = 0;
 	QString device_token_, member_token_, room_code_;
 	int kbps_ = 6000;
+	bool hd_ = false;
 	QByteArray host_bytes_;
 	std::unique_ptr<ChiakiSession> session_;
 	ChiakiAudioSink audio_sink_ = {};

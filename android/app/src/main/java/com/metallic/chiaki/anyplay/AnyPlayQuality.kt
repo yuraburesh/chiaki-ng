@@ -3,6 +3,8 @@ package com.metallic.chiaki.anyplay
 
 import android.content.Context
 import android.media.MediaCodecList
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.util.Log
 import com.metallic.chiaki.common.Preferences
@@ -18,7 +20,7 @@ object AnyPlayQuality
 	val levels = listOf(
 		Level(tr("Економна"), tr("540p, 30 кадрів: для слабкого або мобільного інтернету"), Preferences.Resolution.RES_540P, Preferences.FPS.FPS_30, null),
 		Level(tr("Оптимальна"), tr("720p, 60 кадрів: підходить більшості"), Preferences.Resolution.RES_720P, Preferences.FPS.FPS_60, null),
-		Level(tr("Максимальна"), tr("1080p, 60 кадрів: потрібен швидкий Wi-Fi"), Preferences.Resolution.RES_1080P, Preferences.FPS.FPS_60, 15000))
+		Level(tr("Максимальна"), tr("1080p, 60 кадрів: лише через Wi-Fi, на мобільному інтернеті буде 720p"), Preferences.Resolution.RES_1080P, Preferences.FPS.FPS_60, 15000))
 
 	private const val PREFS = "anyplay"
 	private const val KEY_AUTO = "auto_quality"
@@ -89,10 +91,35 @@ object AnyPlayQuality
 		sp.edit().remove(KEY_UP).apply()
 	}
 
+	// 183: через мобільний інтернет 1080p не проходить (оператор ріже швидкість, губляться пакети): там щонайбільше 720p.
+	// Вибір людини не міняємо: через Wi-Fi знову буде «Максимальна»
+	fun cellular(context: Context): Boolean
+	{
+		val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+		val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+		return caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+			&& !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+	}
+
+	/** Рівень, з яким підключаємось зараз (через мобільний інтернет не вище «Оптимальної») */
+	fun effectiveLevel(context: Context): Int = if(cellular(context)) minOf(level(context), 1) else level(context)
+
+	/** 183: дуже великі втрати (понад 30%) — рівень нижче і для вибраної вручну якості. Назва нового рівня або null */
+	fun downHeavy(context: Context): String?
+	{
+		if(auto(context))
+			return down(context)
+		val lvl = effectiveLevel(context)
+		if(lvl <= 0)
+			return null
+		setLevel(context, lvl - 1)
+		return levels[lvl - 1].title
+	}
+
 	/** Під час гри інтернет не тягне: рівень нижче. Повертає назву нового рівня або null, якщо нижче нікуди. */
 	fun down(context: Context): String?
 	{
-		val lvl = level(context)
+		val lvl = effectiveLevel(context)
 		if(!auto(context) || lvl <= 0)
 			return null
 		val sp = prefs(context)
@@ -161,8 +188,15 @@ object AnyPlayQuality
 	/** Профіль відео для гри: якість з налаштувань, формат — H.265, якщо телефон його справді показує, інакше H.264 */
 	fun videoProfile(context: Context): ConnectVideoProfile
 	{
-		val p = Preferences(context)
-		val profile = p.videoProfile
+		val p0 = Preferences(context)
+		val p = if(p0.resolution == Preferences.Resolution.RES_1080P && cellular(context))
+		{
+			AnyPlayDiag.i(tr("Мобільний інтернет: якість «{0}» замість «{1}»", levels[1].title, levels[2].title))
+			CellPrefs(Preferences.Resolution.RES_720P, Preferences.FPS.FPS_60, null, p0)
+		}
+		else CellPrefs(p0.resolution, p0.fps, p0.bitrate, p0)
+		val profile = if(p.resolution == p0.resolution) p0.videoProfile
+			else ConnectVideoProfile.preset(p.resolution.preset, p.fps.preset, p0.videoProfile.codec)
 		if(profile.codec != Codec.CODEC_H265)
 			return profile
 		// 155: гравець веде трансляції — гра в H.264, бо H.265 більшість браузерів глядачів не показує
@@ -180,6 +214,9 @@ object AnyPlayQuality
 		val h264 = ConnectVideoProfile.preset(p.resolution.preset, p.fps.preset, Codec.CODEC_H264)
 		return p.bitrate?.let { h264.copy(bitrate = it) } ?: h264
 	}
+
+	/** Налаштування для одного підключення (через мобільний інтернет 1080p замінюється на 720p) */
+	private class CellPrefs(val resolution: Preferences.Resolution, val fps: Preferences.FPS, val bitrate: Int?, val base: Preferences)
 
 	private const val KEY_LIVE_H264 = "liveH264"
 	fun liveH264(context: Context): Boolean = prefs(context).getBoolean(KEY_LIVE_H264, false)

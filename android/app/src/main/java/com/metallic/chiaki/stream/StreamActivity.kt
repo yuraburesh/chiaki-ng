@@ -1124,6 +1124,7 @@ class StreamActivity : AppCompatActivity()
 		var ticks = 0
 		var bad = 0
 		var good = 0
+		var heavy = 0
 		while(true)
 		{
 			var loss = 0.0
@@ -1138,10 +1139,28 @@ class StreamActivity : AppCompatActivity()
 				statLossSum += anyplayLoss
 				statLossN++
 			}
-			if(viewModel.session.state.value != StreamStateConnected || !AnyPlayQuality.auto(this))
+			if(viewModel.session.state.value != StreamStateConnected)
 			{
 				ticks = 0
 				bad = 0
+				heavy = 0
+				continue
+			}
+			// 183: якість вибрана вручну, але втрати понад 30% 6 с поспіль (мобільний інтернет) — теж рівень нижче
+			if(!AnyPlayQuality.auto(this))
+			{
+				ticks++
+				heavy = if(ticks > 4 && anyplayLoss > 0.3) heavy + 1 else 0
+				if(heavy < 3)
+					continue
+				ticks = 0
+				heavy = 0
+				val title = AnyPlayQuality.downHeavy(this) ?: continue
+				Toast.makeText(this, tr("Інтернет не встигає за картинкою. Знижую якість до «{0}» і підключаюсь заново…", title), Toast.LENGTH_LONG).show()
+				viewModel.session.shutdown()
+				anyplaySelfRetryWindow()
+				loadSince = SystemClock.elapsedRealtime()
+				anyplayFreshConnect(2500)
 				continue
 			}
 			ticks++

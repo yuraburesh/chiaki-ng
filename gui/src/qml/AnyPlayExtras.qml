@@ -21,7 +21,7 @@ FocusScope {
     property bool demo: false
     property Item navLeft: null
     property real maxW: 1180
-    property bool showKeyHints: false        // підказки клавіш у грі: з'явиться, коли їх додасть програма
+    property bool showKeyHints: true         // підказки клавіш у грі (180, anyplaykeyhints.h)
     readonly property Item firstControl: ex
     AnyPlayStyle { id: ap }
 

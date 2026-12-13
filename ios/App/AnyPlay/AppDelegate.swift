@@ -8,6 +8,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate
 	func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool
 	{
 		GamepadInput.shared.start()
+		Quality.startWatching()   // 183: мобільний інтернет чи Wi-Fi (через мобільний не вище 720p)
 		return true
 	}
 

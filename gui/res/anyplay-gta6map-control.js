@@ -6,6 +6,8 @@
    Повідомлення програмі: console.log("anyplay:back") — назад у меню паузи, "anyplay:game" — одразу в гру. */
 (function () {
   'use strict';
+  // лише на самій карті: на сторінках входу (Google тощо) нічого не чіпаємо, інакше вхід ламається
+  if (!/(^|\.)gta6map\.io$/i.test(location.hostname)) return;
   if (window.__anyplayCtl) return;
   window.__anyplayCtl = 1;
   var me = document.currentScript && document.currentScript.src ? new URL(document.currentScript.src) : null;
@@ -262,7 +264,7 @@
   // ── автопереклад сторінки ──
   var userOff = !!lsGet('anyplay-tr-off'), srvOff = !!lsGet('anyplay-tr-srvoff-' + want);
   var trOn = !!AUTO[want] && !userOff && !srvOff && !redirect;
-  var dict = {}, mode = 'server', SRC = AUTO[want] ? AUTO[want][1] : 'en';
+  var dict = {}, back = {}, srv = {}, mode = 'server', SRC = AUTO[want] ? AUTO[want][1] : 'en';
   var HAS = SRC === 'ru' ? /[А-Яа-яЁё]/ : /[A-Za-z]/;
   var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|CODE|PRE|INPUT|SELECT|OPTION)$/;
   var ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
@@ -273,8 +275,10 @@
   function ask(k) { if (!dict[k] && !miss[k] && (tries[k] || 0) < 6) { miss[k] = 1; if (!flushT) flushT = setTimeout(flush, 350); } }
   function doText(n) {
     var p = n.parentElement, v = n.nodeValue; if (!p || SKIP.test(p.tagName) || done.get(n) === v || mine(p)) return;
-    var k = norm(v); if (!k || k.length > 1500 || !HAS.test(k)) return;
+    var k = norm(v); if (back[k] && back[k] !== k) k = back[k];
+    if (!k || k.length > 1500 || !HAS.test(k)) return;
     var d = dict[k]; if (!d) { ask(k); return; }
+    if (norm(v) === d) { done.set(n, v); return; }
     var out = v.match(/^\s*/)[0] + d + v.match(/\s*$/)[0]; done.set(n, out); n.nodeValue = out;
   }
   function doAttrs(el) {
@@ -282,9 +286,10 @@
     var rec = adone.get(el) || {};
     ATTRS.forEach(function (a) {
       var v = el.getAttribute(a); if (!v || rec[a] === v) return;
-      var k = norm(v); if (!k || k.length > 1500 || !HAS.test(k)) return;
+      var k = norm(v); if (back[k] && back[k] !== k) k = back[k];
+      if (!k || k.length > 1500 || !HAS.test(k)) return;
       var d = dict[k]; if (!d) { ask(k); return; }
-      rec[a] = d; el.setAttribute(a, d);
+      rec[a] = d; if (v !== d) el.setAttribute(a, d);
     });
     adone.set(el, rec);
   }
@@ -298,10 +303,19 @@
     root.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach(doAttrs);
   }
   function rescan() { if (!scanT) scanT = setTimeout(function () { scanT = 0; scan(document.body); }, 120); }
-  function addTr(tr) {
-    var any = false;
-    for (var k in tr) if (tr[k] && dict[k] !== tr[k]) { dict[k] = tr[k]; any = true; }
-    if (any) { rescan(); clearTimeout(saveT); saveT = setTimeout(function () { lsSet('anyplay-tr-' + want, { mode: mode, tr: dict }); }, 1500); }
+  // відповідь перекладача, яка є помилкою, а не перекладом (MyMemory писав «MYMEMORY WARNING…» замість текстів)
+  var BAD = /MYMEMORY|YOU USED ALL AVAILABLE|QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR|TOO MANY REQUESTS|NEXT AVAILABLE IN|<html|<!doctype/i;
+  function good(k, v) { return typeof v === 'string' && !!v.trim() && !BAD.test(v) && v.length <= Math.max(60, k.length * 5); }
+  function unesc(s) { return s.replace(/&(amp|quot|lt|gt|#39|#x27);/g, function (m, e) { return { amp: '&', quot: '"', lt: '<', gt: '>', '#39': "'", '#x27': "'" }[e]; }); }
+  function addTr(tr, manual) {
+    var any = false, redo = false;
+    for (var k in tr) {
+      var v = tr[k]; if (!good(k, v)) continue;
+      if (manual) srv[k] = 1; else if (srv[k]) continue;   // словник сервера (вичитаний вручну) головніший
+      if (dict[k] !== v) { if (dict[k]) redo = true; dict[k] = v; back[v] = k; any = true; }
+    }
+    if (redo) { done = new WeakMap(); adone = new WeakMap(); }   // замінити вже показаний гірший переклад
+    if (any) { rescan(); clearTimeout(saveT); saveT = setTimeout(function () { lsSet('anyplay-tr2-' + want, { tr: dict }); }, 1500); }
   }
   function flush() {
     flushT = 0;
@@ -314,8 +328,10 @@
         .then(function (r) { return r.json(); })
         .then(function (j) {
           if (j.auto === false) { serverOff(); return; }
-          addTr(j.tr || {});
-          if (j.pending) setTimeout(function () { list.forEach(function (k) { if (!dict[k]) ask(k); }); }, 2500);
+          addTr(j.tr || {}, true);
+          // чого на сервері ще немає, перекладаємо одразу самі (Google з адреси клієнта), щоб не чекати
+          var rest = list.filter(function (k) { return !dict[k]; });
+          if (rest.length) google(rest);
         })
         .catch(function () { mode = 'direct'; list.forEach(function (k) { tries[k]--; ask(k); }); });
     } else google(list);
@@ -325,7 +341,7 @@
     var go = function (u, p) {
       fetch(u).then(function (r) { return r.json(); }).then(function (j) {
         if (typeof j === 'string') j = [j];
-        var tr = {}; p.forEach(function (k, i) { var x = j[i]; if (Array.isArray(x)) x = x[0]; if (typeof x === 'string' && x.trim()) tr[k] = x.trim(); });
+        var tr = {}; p.forEach(function (k, i) { var x = j[i]; if (Array.isArray(x)) x = x[0]; if (typeof x === 'string') tr[k] = unesc(x.trim()); });
         addTr(tr);
       }).catch(function () {});
     };
@@ -338,12 +354,13 @@
   }
   function trStop() { trOn = false; langBtn(); }
   function serverOff() {   // власник вимкнув автопереклад у CRM: показуємо сайт мовою-джерелом
-    lsSet('anyplay-tr-srvoff-' + want, 1); lsSet('anyplay-tr-' + want, null);
+    lsSet('anyplay-tr-srvoff-' + want, 1); lsSet('anyplay-tr2-' + want, null);
     if (trOn) { trStop(); location.reload(); }
   }
   if (AUTO[want] && !userOff && !redirect) {
-    var cached = trOn && lsGet('anyplay-tr-' + want);
-    if (cached && cached.tr) dict = cached.tr;
+    lsSet('anyplay-tr-' + want, null);   // старий кеш міг містити помилки перекладача
+    var cached = trOn && lsGet('anyplay-tr2-' + want);
+    if (cached && cached.tr) addTr(cached.tr);
     new MutationObserver(function (ms) {
       if (!trOn) return;
       ms.forEach(function (m) {
@@ -356,8 +373,7 @@
       if (!j.ok) throw 0;
       if (!j.auto) { serverOff(); return; }
       if (srvOff) { lsSet('anyplay-tr-srvoff-' + want, null); location.reload(); return; }   // знову ввімкнули
-      if (cached && cached.mode === 'direct') dict = {};   // словник сервера головніший за власний переклад
-      addTr(j.tr || {});
+      addTr(j.tr || {}, true);
     }).catch(function () { if (trOn) { mode = 'direct'; rescan(); } });
   }
   function startLang() { mount(); if (!lbtn.parentNode) document.body.appendChild(lbtn); langBtn(); scan(document.body); }

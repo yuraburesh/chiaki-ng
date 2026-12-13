@@ -192,7 +192,7 @@ Item {
                     function start(address) {
                         const s = WebEngine.script();
                         s.name = 'anyplay-map-css';
-                        s.sourceCode = `(function(){function add(){try{var st=document.createElement('style');st.textContent='*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';(document.head||document.documentElement).appendChild(st);}catch(e){}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();})();`;
+                        s.sourceCode = `(function(){if(!/(^|\\\\.)gta6map\\\\.io$/i.test(location.hostname))return;function add(){try{var st=document.createElement('style');st.textContent='*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';(document.head||document.documentElement).appendChild(st);}catch(e){}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();})();`;
                         s.injectionPoint = WebEngineScript.DocumentReady;
                         s.worldId = WebEngineScript.MainWorld;
                         s.runsOnSubFrames = false;
@@ -202,7 +202,7 @@ Item {
                         // малює карту в 1x замість 2x: у 4 рази менше точок, рух і зум плавні. Має бути до скриптів сайту.
                         const d = WebEngine.script();
                         d.name = 'anyplay-map-dpr';
-                        d.sourceCode = `try{if((window.devicePixelRatio||1)>1)Object.defineProperty(window,'devicePixelRatio',{get:function(){return 1},configurable:true})}catch(e){}`;
+                        d.sourceCode = `try{if(/(^|\\\\.)gta6map\\\\.io$/i.test(location.hostname)&&(window.devicePixelRatio||1)>1)Object.defineProperty(window,'devicePixelRatio',{get:function(){return 1},configurable:true})}catch(e){}`;
                         d.injectionPoint = WebEngineScript.DocumentCreation;
                         d.worldId = WebEngineScript.MainWorld;
                         d.runsOnSubFrames = false;
@@ -210,8 +210,25 @@ Item {
                         v.homeUrl = address;
                         v.url = address;
                     }
+                    // 176: Google не пускає увійти у вбудованому браузері («браузер небезпечний»). На сторінках входу Google
+                    // назва браузера Firefox (так робить і qutebrowser на тому ж рушії), на карті звичайний Chrome
+                    property string chromeUA: ''
+                    readonly property string firefoxUA: Qt.platform.os === 'osx'
+                        ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0'
+                        : Qt.platform.os === 'linux' ? 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'
+                        : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0'
+                    function isGoogleLogin(u) {
+                        const h = String(u).replace(/^https?:\\/\\//, '').split(/[\\/?#:]/)[0].toLowerCase();
+                        return /^accounts\\.google\\.[a-z.]+$/.test(h) || h === 'accounts.youtube.com';
+                    }
+                    function pickUA(u) {
+                        if (!v.chromeUA) v.chromeUA = String(v.profile.httpUserAgent);
+                        const want = v.isGoogleLogin(u) ? v.firefoxUA : (v.isMapUrl(u) ? v.chromeUA : '');
+                        if (want && String(v.profile.httpUserAgent) !== want) v.profile.httpUserAgent = want;
+                    }
                     onContextMenuRequested: (request) => request.accepted = true
                     onNavigationRequested: (request) => {
+                        if (request.isMainFrame) v.pickUA(request.url);
                         // вбудовані частини сторінки (реклама, вхід) — як є; сама сторінка — лише сайт карти
                         // 174: переадресації й форми (вхід Google іде через кілька доменів Google) — завжди; у браузер лише клац на чуже посилання
                         if (!request.isMainFrame || v.isMapUrl(request.url) || v.isLoginUrl(request.url)
@@ -224,9 +241,11 @@ Item {
                     onNewWindowRequested: (request) => {
                         if (v.isLoginUrl(request.requestedUrl)) {
                             if (!v.loginWin) {
-                                v.loginWin = Qt.createQmlObject('import QtQuick; import QtQuick.Window; import QtWebEngine; Window { id: lw; width: 520; height: 680; title: \\'Вхід\\'; color: \\'#120b22\\'; property alias view: w; WebEngineView { id: w; anchors.fill: parent; onWindowCloseRequested: lw.close() } }', v, 'anyplayMapLogin');
+                                v.loginWin = Qt.createQmlObject('import QtQuick; import QtQuick.Window; import QtWebEngine; Window { id: lw; width: 520; height: 680; title: \\'Вхід\\'; color: \\'#120b22\\'; property alias view: w; signal nav(url u); WebEngineView { id: w; anchors.fill: parent; onWindowCloseRequested: lw.close(); onNavigationRequested: (r) => { if (r.isMainFrame) lw.nav(r.url); r.accept(); } } }', v, 'anyplayMapLogin');
+                                v.loginWin.nav.connect((u) => v.pickUA(u));
                                 v.loginWin.view.profile = v.profile;
                             }
+                            v.pickUA(request.requestedUrl);
                             request.openIn(v.loginWin.view);
                             v.loginWin.show(); v.loginWin.raise(); v.loginWin.requestActivate();
                             return;

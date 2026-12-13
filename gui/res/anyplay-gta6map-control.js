@@ -188,9 +188,11 @@
   }
   // щипок двома пальцями на тачпаді (програма передає його сюди): f > 1 — пальці розходяться, карта наближається
   // біля пальців рівно настільки, наскільки розійшлися пальці (як на телефоні)
+  var PINCH_GAIN = 1.8;   // тачпад дає малий масштаб жесту; підсилюємо, щоб карта йшла за пальцями, як на телефоні
   window.__anyplayPinch = function (f, x, y) {
     if (!(f > 0) || f === 1) return;
     var map = getMap();
+    if (map) f = Math.pow(f, PINCH_GAIN);
     if (map) {
       var view = actBegin(map);
       try { view.cancelAnimations(); } catch (e) {}
@@ -201,6 +203,13 @@
     t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y,
       deltaY: -Math.log(f) / Math.LN2 * 300, deltaMode: 0, ctrlKey: true, view: window }));
   };
+  // щипок на тачпаді, який браузер сам передає як колесо з Ctrl: той самий плавний зум біля пальців
+  addEventListener('wheel', function (e) {
+    if (!e.ctrlKey || !e.isTrusted || !getMap() || !onMap(e.clientX, e.clientY)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    window.__anyplayPinch(Math.exp(-d / 100), e.clientX, e.clientY);
+  }, { capture: true, passive: false });
   function clickAt(x, y) {
     var el = document.elementFromPoint(x, y); if (!el) return;
     cur.classList.add('down'); setTimeout(function () { cur.classList.remove('down'); }, 120);

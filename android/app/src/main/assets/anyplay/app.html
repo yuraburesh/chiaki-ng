@@ -1020,6 +1020,8 @@ function go(v){
   if(view === 'quality' && v !== 'quality') netStop();
   if(view === 'wallet' && v !== 'wallet') clearInterval(wPoll);
   view = v; viewTok++;
+  // 13.12: оплата, баланс, бронювання й PSN — приватні: у «Екран програми» для власника меню тоді не потрапляє
+  try{ if(window.AnyPlay && AnyPlay.privateScreen) AnyPlay.privateScreen(['book','wallet','extend','psn'].includes(v)); }catch(e){}
   hideBar(); $('main').scrollTop = 0;
   $('subTitle').textContent = TITLES[v] || 'AnyPlay';
   markNav();

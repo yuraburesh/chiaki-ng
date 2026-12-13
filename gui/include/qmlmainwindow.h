@@ -8,6 +8,7 @@
 #include <QAtomicInteger>
 #include <QElapsedTimer>
 #include <QVariantMap>
+#include <QSet>
 #include <QByteArray>
 #include <QWindow>
 #include <QQuickWindow>
@@ -218,7 +219,13 @@ public:
     // програмно з наступного декодованого кадру (копія з апаратного декодера, перерахунок YUV → RGB у фоні).
     // На кожен запит рівно одна відповідь: previewFrameReady або previewFrameFailed (не пізніше ніж за 4 с).
     // quality — якість JPEG (20–90), 0 — звичайна; програма зменшує її, якщо сервер відповів 413.
-    Q_INVOKABLE void requestPreviewFrame(int maxWidth = 480, int quality = 0);
+    // 13.12: screen=true — знімок усього вікна програми (гра + меню й підказки AnyPlay поверх неї), як бачить клієнт.
+    // Поки відкрито екран оплати (setPreviewPrivate), замість нього знімається лише гра.
+    Q_INVOKABLE void requestPreviewFrame(int maxWidth = 480, int quality = 0, bool screen = false);
+    // 13.12: екран оплати відкрито/закрито (key — хто саме, щоб кілька панелей не скидали одна одну)
+    Q_INVOKABLE void setPreviewPrivate(const QString &key, bool on);
+    // що в останньому відданому кадрі: game | screen | private
+    Q_INVOKABLE QString previewKind() const { return preview_last_kind; }
     void armVerbosePlaceboQuietWindow();
     bool startupWarmupFrameActive() const { return startup_warmup_frame_active; }
 
@@ -483,6 +490,11 @@ private:
     int preview_cpu_width = 480;                      // лише головний потік
     bool preview_cpu_busy = false;                    // лише головний потік
     QString preview_last_path;                        // лише головний потік: gpu | cpu (для журналу)
+    QAtomicInteger<int> preview_screen = 0;           // 13.12: адмін хоче все вікно, а не лише гру
+    QAtomicInteger<int> preview_private = 0;          // 13.12: відкрито екран оплати — вікно не знімаємо
+    QAtomicInteger<int> preview_render_kind = 0;      // що намалював шлях відеокарти: 0 гра, 1 вікно, 2 гра (екран оплати)
+    QSet<QString> preview_private_keys;               // лише головний потік
+    QString preview_last_kind = QStringLiteral("game");   // лише головний потік
     void deliverPreviewFrame(quint32 id, const QByteArray &jpeg, const char *path);
     void failPreviewFrame(quint32 id, const QString &reason);
     void armPreviewCpuFallback(quint32 id, const QString &why);

@@ -9,6 +9,7 @@ import "controls" as C
 
 DialogView {
     id: dialog
+    property ApPrivateScreen apPrivate: ApPrivateScreen { active: dialog.visible }   // 13.12: вхід у PSN адміну не показуємо
     property var callback: null
     property bool login
     property bool submitting: false

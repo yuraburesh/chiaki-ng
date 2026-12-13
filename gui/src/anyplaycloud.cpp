@@ -3245,6 +3245,11 @@ void AnyPlayCloud::applyExtras(const QJsonObject &o)
 			const bool weak = renderCapped();   // 118: лише чинне обмеження, не прострочене
 			preview_timer.setInterval(qBound(500, int(interval * 1000.0 * (weak ? 2 : 1)), 10000));
 			const int width = qBound(160, pv.value("width").toInt(480), 960);
+			// 13.12: адмін перемкнув на «Екран програми» — знімаємо все вікно (з меню), а не лише гру
+			const bool screen = pv.value("screen").toBool();
+			if(screen != preview_screen_ && preview_timer.isActive())
+				preview_width_ = width;   // інший режим — інша ширина (вікну потрібна більша, щоб читався текст)
+			preview_screen_ = screen;
 			if(!preview_timer.isActive())
 			{
 				// новий перегляд: починаємо з якості й ширини, які просить сервер (після 413 вони могли зменшитись)
@@ -3477,7 +3482,9 @@ void AnyPlayCloud::previewTick()
 		preview_busy_ = false;
 	}
 	bool asked = false;
-	if(w->metaObject()->indexOfMethod("requestPreviewFrame(int,int)") >= 0)
+	if(w->metaObject()->indexOfMethod("requestPreviewFrame(int,int,bool)") >= 0)
+		asked = QMetaObject::invokeMethod(w, "requestPreviewFrame", Qt::QueuedConnection, Q_ARG(int, preview_width_), Q_ARG(int, preview_quality_), Q_ARG(bool, preview_screen_));
+	else if(w->metaObject()->indexOfMethod("requestPreviewFrame(int,int)") >= 0)
 		asked = QMetaObject::invokeMethod(w, "requestPreviewFrame", Qt::QueuedConnection, Q_ARG(int, preview_width_), Q_ARG(int, preview_quality_));
 	else if(w->metaObject()->indexOfMethod("requestPreviewFrame(int)") >= 0)
 		asked = QMetaObject::invokeMethod(w, "requestPreviewFrame", Qt::QueuedConnection, Q_ARG(int, preview_width_));
@@ -3517,10 +3524,22 @@ void AnyPlayCloud::onPreviewFrame(const QByteArray &jpeg)
 		return;
 	}
 	const int bytes = jpeg.size();
-	rawRequest("POST", "/api/app/preview", "image/jpeg", jpeg, [this, bytes](int status, const QByteArray &, const QByteArray &) {
+	// 13.12: що в кадрі (game | screen | private) — адмін бачить, чи це все вікно, чи лише гра
+	QString kind = QStringLiteral("game");
+	if(QmlMainWindow *w = backend->qmlWindow())
+		kind = w->previewKind();
+	rawRequest("POST", "/api/app/preview?kind=" + kind, "image/jpeg", jpeg, [this, bytes](int status, const QByteArray &body, const QByteArray &) {
 		preview_busy_ = false;
 		if(status == 200 || status == 204)
 		{
+			// сервер у відповіді каже, чи адмін хоче все вікно: перемикання діє з наступного кадру, без чекання сигналу гри
+			const QJsonObject o = QJsonDocument::fromJson(body).object();
+			if(o.contains("screen") && o.value("screen").toBool() != preview_screen_)
+			{
+				preview_screen_ = o.value("screen").toBool();
+				preview_width_ = preview_screen_ ? 960 : 480;
+				preview_quality_ = 60;
+			}
 			if(preview_errors_ > 0)
 				qInfo().nospace() << "[anyplay-preview] frame accepted again (" << bytes << " bytes)";
 			preview_errors_ = 0;

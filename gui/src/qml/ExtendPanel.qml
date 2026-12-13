@@ -30,6 +30,7 @@ ColumnLayout {
     property string verdict: ""
     property double paidEnd: 0
     AnyPlayStyle { id: ap }
+    property ApPrivateScreen apPrivate: ApPrivateScreen { active: panel.visible }   // 13.12: екран оплати адміну не показуємо
     AnyPlayWallet { id: wallet; cloud: panel.cloud }
 
     // ── баланс: з якої валюти платимо (звична клієнта, інакше будь-яка, де щось є) ──

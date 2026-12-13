@@ -1411,9 +1411,9 @@ function renderSide(){
     ['data-tab="quality"', 'pic', T('Картинка'), ['', String(q.name || T('Авто')).replace(/^Авто: /, '')]],
     ['data-act="layout" data-arg="map"', 'pad', T('Джойстик'), ['', T('на екрані')]],
     ['data-tab="feel"', 'vib', T('Стіки'), ['', T('і вібрація')]]);
+  if(!H.admin) tiles.push(['data-tab="psn"', 'psn', T('Мій PSN'), psn]);
+  if(native) tiles.push(['data-act="gtamap"', 'map', T('Карта GTA VI'), ['', T('усі позначки')]]);   // 173: карта й поза грою (181: і власнику)
   if(!H.admin){
-    tiles.push(['data-tab="psn"', 'psn', T('Мій PSN'), psn]);
-    if(native) tiles.push(['data-act="gtamap"', 'map', T('Карта GTA VI'), ['', T('усі позначки')]]);   // 173: карта й поза грою
     if(document.body.classList.contains('friends')) tiles.push(['data-tab="friends"', 'gift', T('Друзі'), ['', T('і подарунки')]]);
     // 146: чат з підтримкою в самій програмі (webapp/support.html), без переходу в Telegram
     tiles.push(['data-act="support"', 'help', T('Підтримка'), H.support && H.support.unread ? ['wait', T('нових: ') + H.support.unread] : ['', T('чат у програмі')]]);
@@ -1421,6 +1421,18 @@ function renderSide(){
   h += T('<p class="cap">Налаштування</p><div class="tiles">') + tiles.map(t => '<button type="button" class="tile" ' + t[0] + '>' + ICON[t[1]]
     + '<span class="tt">' + esc(t[2]) + '</span><span class="tv ' + t[3][0] + '">' + esc(t[3][1]) + '</span></button>').join('') + '</div>';
   $('side').innerHTML = h;
+  tilesEven();
+}
+// 181: остання плитка сама в рядку — того ж розміру, що й інші, і посередині (а не притиснута ліворуч)
+function tilesEven(){
+  document.querySelectorAll('#side .tiles').forEach(g => {
+    const all = [...g.children], gt = getComputedStyle(g).gridTemplateColumns, rep = /repeat\((\d+)/.exec(gt), cols = rep ? +rep[1] : gt.split(' ').filter(Boolean).length, last = all[all.length - 1];
+    if(!last) return;
+    last.style.gridColumn = ''; last.style.justifySelf = ''; last.style.width = '';
+    if(cols < 2 || all.length % cols !== 1 || all.length < 2) return;
+    const gap = parseFloat(getComputedStyle(g).columnGap) || 0;
+    last.style.gridColumn = '1 / -1'; last.style.justifySelf = 'center'; last.style.width = 'calc((100% - ' + (cols - 1) * gap + 'px) / ' + cols + ')';
+  });
 }
 // щосекунди: таймери гри; коли настав час гри, кілька разів питаємо сервер, щоб кнопка «Грати» з'явилась одразу
 let openAt = 0, openAsk = [];

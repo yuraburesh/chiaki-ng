@@ -39,8 +39,10 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	private var extraButtons: UInt32 = 0
 
 	// ── 145: головна під час гри ──
-	/** Гра, з якої вийшли на головну, не закриваючи її */
-	static weak var parked: GameViewController?
+	/** Гра, з якої вийшли на головну, не закриваючи її.
+	 181: посилання сильне. Слабке (weak) звільняло екран гри одразу після виходу на головну разом із сесією, а потік
+	 трансляції далі кликав її обробники, і програма падала («На головну» викидало з програми) */
+	static var parked: GameViewController?
 	/** 147: гра, що зараз іде (для закриття програми) */
 	static weak var active: GameViewController?
 
@@ -852,7 +854,9 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		cleanup()
 		let a = UIAlertController(title: nil, message: text, preferredStyle: .alert)
 		a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .default) { [weak self] _ in self?.dismissGame() })
-		if presentedViewController == nil { present(a, animated: true) } else { dismissGame() }
+		// 181: гра закінчилась, поки людина на головній: екран гри не показаний, тож лише оновлюємо головну
+		if parkedAway { dismissGame() }
+		else if presentedViewController == nil { present(a, animated: true) } else { dismissGame() }
 	}
 
 	private func finish()
@@ -885,6 +889,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 
 	private func dismissGame()
 	{
+		if parkedAway { parkedAway = false; onFinish?(); return }   // 181: екран гри вже закритий (людина на головній)
 		dismiss(animated: true) { [onFinish] in onFinish?() }
 	}
 }

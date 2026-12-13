@@ -319,6 +319,9 @@ body.wallet #methods{margin-top:6px}
 .pm-left button.on{opacity:1;background:linear-gradient(90deg,#ffffff1f,transparent);padding-left:12px}
 .pm-left button.exit{color:var(--bad)}
 .pm-right{overflow-y:auto;min-width:0;padding:14px 0 16px;display:flex;flex-direction:column;gap:10px}
+/* 185: смуга прокрутки iPhone лягала поверх кнопок і перемикачів: ховаємо (гортати можна й без неї) */
+.pm-right,.pm-left{scrollbar-width:none}
+.pm-right::-webkit-scrollbar,.pm-left::-webkit-scrollbar{display:none;width:0;height:0}
 .pm-close{font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--ink);padding:6px 0 6px 12px}
 .pm-back{display:none;font:500 15px var(--display);letter-spacing:1.6px;text-transform:uppercase;color:var(--ink);align-self:stretch;text-align:left;padding:12px 0 10px;
   /* 138: «‹ Меню» завжди видно вгорі, навіть коли розділ прогорнуто вниз */
@@ -3001,7 +3004,7 @@ function liveBoxWeb(l){
   let h = '<div class="seg fitseg lvtabs">' + tabs.map(t => '<button type="button" data-lvtab="' + t[0] + '" class="' + (lvTab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
   if(l.ctl) h += '<div class="lvst lvctl"><p class="lead">' + T('Керує {0}. Твої кнопки зараз не діють.', esc(l.ctl.name)) + '</p><button type="button" class="btn sm" data-live="take">' + T('Забрати керування') + '</button></div>';
   if(lvTab === 'live'){
-    if(!on) return h + T('<p class="small">Друзі дивляться за посиланням у браузері чи Telegram, без програми. Твоя гра не гальмуватиме, але потрібна швидкість віддачі 10–15 Мбіт/с, краще через Wi-Fi.</p>')
+    if(!on) return h + '<p class="small">' + T('Друзі дивляться за посиланням у браузері чи Telegram, без програми. Трансляцію веде сервер AnyPlay, тож на твою гру вона не впливає.') + '</p>'
       + '<div class="actions"><button type="button" class="btn" data-live="start" data-arg="1">' + T('Почати трансляцію') + '</button></div>';
     h += '<div class="lvst"><p class="lead">' + T('В ефірі. Глядачів: ') + v.length + T(' з ') + l.maxViewers + '.</p><button type="button" class="btn ghost sm" data-live="stop">' + T('Зупинити') + '</button></div>';
     if(l.webLink) h += '<p class="small lvurl">' + esc(l.webLink.replace(/^https?:\/\//, '')) + '</p>'

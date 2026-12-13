@@ -40,7 +40,7 @@
 #include <memory>
 #include <mutex>
 
-static const int kBuild = 165;
+static const int kBuild = 183;
 static const char *const kTrackVideo = "video";
 static const char *const kTrackGame = "game";
 static const int kInputPacketSize = 28;
@@ -405,6 +405,7 @@ private:
 				        .arg(frames_in_.load()).arg(fwd_.frames_in.load()).arg(fwd_.frames_sent.load())
 				        .arg(fwd_.frames_skipped.load()).arg(fwd_.keyframes.load()).arg(fwd_.waiting_key.load() ? "так" : "ні")
 				        .arg(peer_ ? peer_->videoBytesSent() / 1024 : -1));
+				say(QStringLiteral("керування: прийнято пакетів %1, керує учасник %2 (покоління %3)").arg(inputs_.load()).arg(control_member_).arg(control_gen_.load()));
 			}
 			pollRoom();
 			if(t - last_report_ > 5000)
@@ -693,7 +694,8 @@ private:
 		chiaki_controller_state_set_idle(&st);
 		if(!(flags & 1))
 		{
-			st.buttons = qFromLittleEndian<quint32>(d + 8) & 0xffffu & ~uint32_t(CHIAKI_CONTROLLER_BUTTON_PS);
+			// 183: кнопка PS теж іде на приставку: у грі в браузері керує сам клієнт своєї броні (як у програмі на телефоні)
+			st.buttons = qFromLittleEndian<quint32>(d + 8) & 0xffffu;
 			st.left_x = qFromLittleEndian<qint16>(d + 12);
 			st.left_y = qFromLittleEndian<qint16>(d + 14);
 			st.right_x = qFromLittleEndian<qint16>(d + 16);
@@ -702,6 +704,7 @@ private:
 			st.r2_state = d[21];
 		}
 		last_input_.store(nowMs());
+		inputs_.fetch_add(1, std::memory_order_relaxed);
 		if(memcmp(&st, &state_, sizeof(st)) != 0)
 		{
 			state_ = st;
@@ -823,6 +826,7 @@ private:
 	quint16 seq_ = 0;
 	ChiakiControllerState state_ = {};
 	std::atomic<qint64> last_input_{0};
+	std::atomic<quint64> inputs_{0};   // 183: скільки пакетів керування прийнято (діагностика в журналі)
 };
 
 int main(int argc, char **argv)

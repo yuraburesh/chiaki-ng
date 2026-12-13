@@ -152,6 +152,12 @@ Item {
     // AnyPlay: «віддача на екрані» (краї картинки пульсують разом з вібрацією); під усіма написами й меню
     AnyPlayRumbleEdge { }
 
+    // AnyPlay «Підказки клавіш»: біля підказок гри з кнопками геймпада — клавіша з розкладки (лише клавіатура й миша)
+    AnyPlayKeyHints {
+        z: 40
+        hidden: menuController.open || menuController.closing || view.sessionLoading || view.sessionError
+    }
+
     Rectangle {
         id: loadingView
         anchors.fill: parent

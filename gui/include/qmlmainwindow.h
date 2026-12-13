@@ -85,6 +85,8 @@ class QmlMainWindow : public QWindow
     Q_PROPERTY(int picSaturation READ picSaturation WRITE setPicSaturation NOTIFY pictureChanged)
     Q_PROPERTY(int picWarmth READ picWarmth WRITE setPicWarmth NOTIFY pictureChanged)
     Q_PROPERTY(bool picIsDefault READ picIsDefault NOTIFY pictureChanged)
+    // AnyPlay «Підказки клавіш»: рядки підказок гри, біля яких показати клавішу (setKeyHintsActive)
+    Q_PROPERTY(QVariantList keyHints READ keyHints NOTIFY keyHintsChanged)
 
 public:
     enum class UpdateRequestReason {
@@ -226,6 +228,12 @@ public:
     Q_INVOKABLE void setPreviewPrivate(const QString &key, bool on);
     // що в останньому відданому кадрі: game | screen | private
     Q_INVOKABLE QString previewKind() const { return preview_last_kind; }
+    // AnyPlay «Підказки клавіш»: поки увімкнено (граєш на клавіатурі, перемикач увімкнено, меню закрите),
+    // ~3 рази на секунду знімається зменшений кадр гри і в окремому потоці шукаються значки кнопок PS
+    // (anyplaykeyhints.h). keyHints — список {x, y, h, keys: [назви клавіш]}: x — де закінчується місце для клавіш
+    // (ліворуч від тексту підказки), y — середина рядка, h — висота значка; усе в частках вікна (0..1).
+    Q_INVOKABLE void setKeyHintsActive(bool on);
+    QVariantList keyHints() const { return key_hints; }
     void armVerbosePlaceboQuietWindow();
     bool startupWarmupFrameActive() const { return startup_warmup_frame_active; }
 
@@ -259,6 +267,7 @@ signals:
     void pictureChanged();
     void previewFrameReady(const QByteArray &jpeg);
     void previewFrameFailed(const QString &reason);   // К12: кадр не вдалося зняти (причина для журналу)
+    void keyHintsChanged();
 
 private:
     friend class BufferedPlaybackPacerThread;
@@ -500,6 +509,29 @@ private:
     void armPreviewCpuFallback(quint32 id, const QString &why);
     void capturePreviewFromFrame(const AVFrame *frame);
     void previewGpuFailed(quint32 id, const char *step);
+
+    // «Підказки клавіш» (див. setKeyHintsActive). Потік малювання: знімок, копія з відеокарти; фон: розпізнавання.
+    void renderKeyHintsIfRequested(const struct pl_frame *source, const struct pl_frame *target);
+    void pollKeyHintDownload();
+    void destroyKeyHintResources();
+    void keyHintScanTick();                                   // головний потік, таймер
+    void applyKeyHintRows(const QVariantList &rows);          // головний потік: стійкість і клавіші з розкладки
+    QAtomicInteger<int> key_hint_request = 0;                 // головний потік просить знімок
+    QAtomicInteger<int> key_hint_broken = 0;                  // відеокарта не вміє: підказки в цій грі вимкнено
+    bool key_hint_download_pending = false;                   // лише потік малювання
+    int key_hint_w = 0, key_hint_h = 0;                       // лише потік малювання
+    double key_hint_video[4] = {0, 0, 1, 1};                  // лише потік малювання: де гра у вікні (x0 y0 x1 y1, частки)
+    pl_renderer key_hint_renderer = {};
+    pl_tex key_hint_tex = {};
+    pl_buf key_hint_buf = {};
+    bool key_hints_on = false;                                // лише головний потік
+    bool key_hint_inflight = false;                           // лише головний потік
+    qint64 key_hint_asked_ms = 0;                             // лише головний потік
+    QTimer *key_hint_timer = nullptr;
+    struct KeyHintTrack { QString sig; double x = 0, y = 0, h = 0; QStringList buttons; int hits = 0, misses = 0; };
+    QList<KeyHintTrack> key_hint_tracks;                      // лише головний потік
+    QVariantList key_hints;                                   // лише головний потік
+    QSet<QString> key_hint_unknown_logged;                    // лише головний потік
 
     std::atomic<double> queue_depth_average{0.0};
     QAtomicInteger<int> queue_depth_cached = 0;

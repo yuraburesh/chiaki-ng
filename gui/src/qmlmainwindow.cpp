@@ -6,6 +6,7 @@
 #include "chiaki/time.h"
 #include "streamsession.h"
 #include "anyplayinput.h"
+#include "anyplaykeyhints.h"
 
 #include <qpa/qplatformnativeinterface.h>
 
@@ -24,6 +25,8 @@ extern "C" {
 
 #include <QByteArray>
 #include <QPointer>
+#include <QDateTime>
+#include <memory>
 #include <QCursor>
 #include <QWheelEvent>
 #ifdef Q_OS_MACOS
@@ -2795,6 +2798,7 @@ QmlMainWindow::~QmlMainWindow()
     pl_cache_destroy(&placebo_cache);
     pl_queue_destroy(&placebo_queue);
     destroyPreviewResources();
+    destroyKeyHintResources();
     pl_renderer_destroy(&placebo_renderer);
     // User shader hooks hold a reference to the GPU (their descriptors destroy
     // buffers/textures via p->gpu), so they must be released before the GPU is.
@@ -5620,6 +5624,12 @@ renderer_backend_ready:
         startup_video_visible_generation.fetchAndAddRelaxed(1);
         resetStartupSettle();
         preview_gpu_broken.storeRelease(0);   // К12: у новій грі знову пробуємо спершу через відеокарту
+        key_hint_broken.storeRelease(0);      // «Підказки клавіш»: так само
+        if (!key_hint_tracks.isEmpty() || !key_hints.isEmpty()) {
+            key_hint_tracks.clear();
+            key_hints.clear();
+            emit keyHintsChanged();
+        }
         grab_input = 0;
         if (session)
             session->BlockInput(0);
@@ -8360,6 +8370,9 @@ void QmlMainWindow::render()
     // AnyPlay К12: зменшений кадр для адміна — уже після показу, щоб не затримувати кадр гри
     if ((preview_request_width.loadAcquire() > 0 || preview_download_pending) && stream_session_active.loadAcquire() != 0)
         renderPreviewIfRequested(bypass_frame_queue ? &direct_render_frame : hint_frame);
+    // AnyPlay «Підказки клавіш»: зменшений кадр для пошуку значків кнопок (раз на ~0,3 с, копія без очікування)
+    if ((key_hint_request.loadAcquire() != 0 || key_hint_download_pending) && stream_session_active.loadAcquire() != 0)
+        renderKeyHintsIfRequested(bypass_frame_queue ? &direct_render_frame : hint_frame, &target_frame);
 
     if (startup_video_visible_refresh_pending.loadAcquire() != 0) {
         loading_transition_complete.storeRelease(1);
@@ -9151,4 +9164,282 @@ void QmlMainWindow::renderPreviewIfRequested(const struct pl_frame *source)
     preview_w = w;
     preview_h = h;
     preview_download_pending = true;   // забираємо при наступних показах, коли відеокарта закінчить
+}
+
+
+// ── AnyPlay «Підказки клавіш» ──────────────────────────────────────────────────────────────────────────────
+// Головний потік раз на 0,3 с просить знімок (key_hint_request). Потік малювання після показу кадру гри малює той
+// самий кадр зменшеним до висоти 1080 у свою текстуру і ставить копію в пам'ять (не чекаючи), а при наступних
+// показах забирає її. Розпізнавання (~20–40 мс) іде у фоновому потоці; поки воно не закінчилось, новий знімок
+// не просимо. Так кадр гри не затримується, а процесор зайнятий лише кілька відсотків одного ядра.
+
+void QmlMainWindow::setKeyHintsActive(bool on)
+{
+    if (on == key_hints_on)
+        return;
+    key_hints_on = on;
+    if (!key_hint_timer) {
+        key_hint_timer = new QTimer(this);
+        key_hint_timer->setInterval(300);
+        connect(key_hint_timer, &QTimer::timeout, this, &QmlMainWindow::keyHintScanTick);
+    }
+    if (on) {
+        qCInfo(chiakiGui) << "[anyplay-hints] on";
+        key_hint_timer->start();
+    } else {
+        key_hint_timer->stop();
+        key_hint_request.storeRelease(0);
+        key_hint_tracks.clear();
+        if (!key_hints.isEmpty()) {
+            key_hints.clear();
+            emit keyHintsChanged();
+        }
+    }
+}
+
+void QmlMainWindow::keyHintScanTick()
+{
+    if (!key_hints_on || stream_session_active.loadAcquire() == 0 || key_hint_broken.loadAcquire() != 0)
+        return;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (key_hint_inflight && now - key_hint_asked_ms < 2000)
+        return;   // попередній знімок ще розпізнається (або гра стоїть і нових кадрів нема)
+    key_hint_inflight = true;
+    key_hint_asked_ms = now;
+    key_hint_request.storeRelease(1);
+}
+
+void QmlMainWindow::destroyKeyHintResources()
+{
+    pl_gpu gpu = placeboGpu();
+    if (gpu) {
+        pl_buf_destroy(gpu, &key_hint_buf);
+        pl_tex_destroy(gpu, &key_hint_tex);
+    }
+    pl_renderer_destroy(&key_hint_renderer);
+    key_hint_download_pending = false;
+}
+
+void QmlMainWindow::renderKeyHintsIfRequested(const struct pl_frame *source, const struct pl_frame *target_window)
+{
+    pl_gpu gpu = placeboGpu();
+    if (!gpu)
+        return;
+    if (render_backend == RenderBackend::OpenGL && !makeOpenGLContextCurrent())
+        return;
+    if (key_hint_download_pending) {
+        pollKeyHintDownload();
+        return;
+    }
+    if (key_hint_request.loadAcquire() == 0 || !source || source->num_planes <= 0)
+        return;
+    key_hint_request.storeRelease(0);
+    auto fail = [this](const char *step) {
+        if (key_hint_broken.fetchAndStoreOrdered(1) == 0)
+            qCWarning(chiakiGui) << "[anyplay-hints] off for this game, GPU step failed:" << step;
+    };
+    float src_w = fabsf(source->crop.x1 - source->crop.x0);
+    float src_h = fabsf(source->crop.y1 - source->crop.y0);
+    if (src_w <= 0 || src_h <= 0) {
+        src_w = source->planes[0].texture ? source->planes[0].texture->params.w : 16;
+        src_h = source->planes[0].texture ? source->planes[0].texture->params.h : 9;
+    }
+    // значки шукаються в кадрі висотою 1080 (розміри значків у anyplaykeyhints.cpp — для неї)
+    const int h = 1080;
+    const int w = qBound(640, static_cast<int>(src_w * h / qMax(1.0f, src_h)), 2560) & ~1;
+    // де гра у вікні: та сама рамка, у яку щойно намальовано кадр (звичайний режим, «Заповнити», «Розтягнути»)
+    if (target_window && target_window->num_planes > 0 && target_window->planes[0].texture) {
+        const double tw = target_window->planes[0].texture->params.w;
+        const double th = target_window->planes[0].texture->params.h;
+        const pl_rect2df c = target_window->crop;
+        if (tw > 0 && th > 0) {
+            key_hint_video[0] = qMin(c.x0, c.x1) / tw;
+            key_hint_video[1] = qMin(c.y0, c.y1) / th;
+            key_hint_video[2] = qMax(c.x0, c.x1) / tw;
+            key_hint_video[3] = qMax(c.y0, c.y1) / th;
+        }
+    }
+    pl_fmt fmt = pl_find_named_fmt(gpu, "rgba8");
+    if (!fmt || !(fmt->caps & PL_FMT_CAP_RENDERABLE) || !(fmt->caps & PL_FMT_CAP_HOST_READABLE)) {
+        fail("rgba8 format");
+        return;
+    }
+    if (!key_hint_renderer)
+        key_hint_renderer = pl_renderer_create(placebo_log, gpu);
+    struct pl_tex_params tex_params = {};
+    tex_params.w = w;
+    tex_params.h = h;
+    tex_params.format = fmt;
+    tex_params.renderable = true;
+    tex_params.host_readable = true;
+    if (!key_hint_renderer || !pl_tex_recreate(gpu, &key_hint_tex, &tex_params)) {
+        fail("texture");
+        return;
+    }
+    const size_t bytes = static_cast<size_t>(w) * h * 4;
+    if (!key_hint_buf || key_hint_buf->params.size != bytes) {
+        pl_buf_destroy(gpu, &key_hint_buf);
+        struct pl_buf_params buf_params = {};
+        buf_params.size = bytes;
+        buf_params.host_readable = true;
+        key_hint_buf = pl_buf_create(gpu, &buf_params);
+    }
+    if (!key_hint_buf) {
+        fail("buffer");
+        return;
+    }
+    struct pl_frame target = {};
+    target.num_planes = 1;
+    target.planes[0].texture = key_hint_tex;
+    target.planes[0].components = 4;
+    target.planes[0].component_mapping[0] = 0;
+    target.planes[0].component_mapping[1] = 1;
+    target.planes[0].component_mapping[2] = 2;
+    target.planes[0].component_mapping[3] = 3;
+    target.repr = pl_color_repr_rgb;
+    target.color = pl_color_space_srgb;
+    target.crop.x0 = 0;
+    target.crop.y0 = 0;
+    target.crop.x1 = static_cast<float>(w);
+    target.crop.y1 = static_cast<float>(h);
+    struct pl_render_params params = pl_render_fast_params;
+    if (!pl_render_image(key_hint_renderer, source, &target, &params)) {
+        fail("pl_render_image");
+        return;
+    }
+    struct pl_tex_transfer_params transfer = {};
+    transfer.tex = key_hint_tex;
+    transfer.buf = key_hint_buf;
+    transfer.row_pitch = static_cast<size_t>(w) * 4;
+    if (!pl_tex_download(gpu, &transfer)) {
+        fail("pl_tex_download");
+        return;
+    }
+    key_hint_w = w;
+    key_hint_h = h;
+    key_hint_download_pending = true;
+}
+
+void QmlMainWindow::pollKeyHintDownload()
+{
+    pl_gpu gpu = placeboGpu();
+    if (!key_hint_download_pending || !gpu || !key_hint_buf)
+        return;
+    if (pl_buf_poll(gpu, key_hint_buf, 0))
+        return;   // відеокарта ще копіює
+    key_hint_download_pending = false;
+    const int w = key_hint_w, h = key_hint_h;
+    auto rgba = std::make_shared<std::vector<uint8_t>>(static_cast<size_t>(w) * h * 4);
+    if (!pl_buf_read(gpu, key_hint_buf, 0, rgba->data(), rgba->size())) {
+        if (key_hint_broken.fetchAndStoreOrdered(1) == 0)
+            qCWarning(chiakiGui) << "[anyplay-hints] off for this game, GPU step failed: pl_buf_read";
+        return;
+    }
+    const double vx0 = key_hint_video[0], vy0 = key_hint_video[1], vx1 = key_hint_video[2], vy1 = key_hint_video[3];
+    QPointer<QmlMainWindow> self(this);
+    QThreadPool::globalInstance()->start([self, rgba, w, h, vx0, vy0, vx1, vy1]() {
+        std::vector<uint8_t> lum;
+        AnyPlayKeyHintScanner::Luma(rgba->data(), w, h, w * 4, &lum);
+        std::vector<APHintUnknown> unknown;
+        const std::vector<APHintRow> found = AnyPlayKeyHintScanner::Scan(lum.data(), w, h, &unknown);
+        // пікселі знімка → частки вікна
+        auto wx = [&](double x) { return vx0 + (x / w) * (vx1 - vx0); };
+        auto wy = [&](double y) { return vy0 + (y / h) * (vy1 - vy0); };
+        QVariantList rows;
+        for (const APHintRow &r : found) {
+            QStringList buttons;
+            for (const APHintGlyph &g : r.glyphs)
+                buttons << QString::fromStdString(g.button);
+            QVariantMap row;
+            row[QStringLiteral("buttons")] = buttons;
+            row[QStringLiteral("x")] = wx(r.text_left);
+            row[QStringLiteral("y")] = wy(r.y);
+            row[QStringLiteral("h")] = (2.0 * r.r / h) * (vy1 - vy0);
+            rows << row;
+        }
+        QStringList unknown_text;
+        for (const APHintUnknown &u : unknown)
+            unknown_text << QStringLiteral("%1 %2 at %3,%4 grid=%5").arg(QString::fromStdString(u.nearest)).arg(u.score, 0, 'f', 2)
+                                .arg(qRound(u.x)).arg(qRound(u.y)).arg(QString::fromStdString(u.grid));
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, rows, unknown_text]() {
+            if (!self)
+                return;
+            self->key_hint_inflight = false;
+            for (const QString &u : unknown_text) {
+                const QString grid = u.section(QStringLiteral("grid="), 1);
+                if (self->key_hint_unknown_logged.size() < 30 && !self->key_hint_unknown_logged.contains(grid)) {
+                    self->key_hint_unknown_logged.insert(grid);
+                    qCInfo(chiakiGui).noquote() << "[anyplay-hints] невідомий значок:" << u;
+                }
+            }
+            if (self->key_hints_on)
+                self->applyKeyHintRows(rows);
+        }, Qt::QueuedConnection);
+    });
+}
+
+// Підказка з'являється, коли її знайдено двічі поспіль, і зникає після двох промахів: без блимання від
+// одного невдалого знімка і без випадкових підказок. Клавіші беруться з розкладки щоразу (режим міг змінитись).
+void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
+{
+    QList<bool> matched(key_hint_tracks.size(), false);
+    for (const QVariant &v : rows) {
+        const QVariantMap row = v.toMap();
+        const QStringList buttons = row.value(QStringLiteral("buttons")).toStringList();
+        const QString sig = buttons.join(QLatin1Char('+'));
+        const double x = row.value(QStringLiteral("x")).toDouble();
+        const double y = row.value(QStringLiteral("y")).toDouble();
+        const double h = row.value(QStringLiteral("h")).toDouble();
+        int found = -1;
+        for (int i = 0; i < key_hint_tracks.size() && found < 0; i++) {
+            const KeyHintTrack &t = key_hint_tracks[i];
+            if (!matched[i] && t.sig == sig && qAbs(t.y - y) < qMax(0.02, t.h) && qAbs(t.x - x) < 0.08)
+                found = i;
+        }
+        if (found < 0) {
+            KeyHintTrack t;
+            t.sig = sig;
+            t.buttons = buttons;
+            key_hint_tracks << t;
+            matched << true;
+            found = key_hint_tracks.size() - 1;
+        } else {
+            matched[found] = true;
+        }
+        KeyHintTrack &t = key_hint_tracks[found];
+        // підказки біля предметів рухаються разом з камерою: беремо нове місце одразу
+        t.x = x; t.y = y; t.h = h;
+        t.hits++;
+        t.misses = 0;
+    }
+    for (int i = key_hint_tracks.size() - 1; i >= 0; i--) {
+        if (matched.value(i))
+            continue;
+        if (++key_hint_tracks[i].misses >= 2)
+            key_hint_tracks.removeAt(i);
+    }
+    QVariantList out;
+    for (const KeyHintTrack &t : key_hint_tracks) {
+        if (t.hits < 2 || !session)
+            continue;
+        QStringList keys;
+        for (const QString &b : t.buttons) {
+            const QString k = session->KeyHintFor(b);
+            if (!k.isEmpty() && (keys.isEmpty() || keys.last() != k))
+                keys << k;
+        }
+        if (keys.isEmpty())
+            continue;
+        QVariantMap m;
+        m[QStringLiteral("x")] = t.x;
+        m[QStringLiteral("y")] = t.y;
+        m[QStringLiteral("h")] = t.h;
+        m[QStringLiteral("keys")] = keys;
+        m[QStringLiteral("buttons")] = t.buttons;
+        out << m;
+    }
+    if (out != key_hints) {
+        key_hints = out;
+        emit keyHintsChanged();
+    }
 }

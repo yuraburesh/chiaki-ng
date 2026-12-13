@@ -48,6 +48,7 @@
     <file>StreamView.qml</file>
     <file>AnyPlayHud.qml</file>
     <file>AnyPlayRumbleEdge.qml</file>
+    <file>AnyPlayKeyHints.qml</file>
     <file>AnyPlayImage.qml</file>
     <file>AnyPlayQualityHint.qml</file>
     <file>StreamMenuWindow.qml</file>

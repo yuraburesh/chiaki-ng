@@ -450,6 +450,12 @@ class StreamSession : public QObject
 		// AnyPlay: розкладку змінили під час гри — перечитати її без перепідключення
 		Q_INVOKABLE void reloadControls() { if(anyplay) { anyplay->Load(); SendFeedbackState(); emit ControlProfileChanged(); } }
 		bool GetGamepadMode() const { return gamepad_mode; }
+		// «Підказки клавіш»: назва клавіші для кнопки геймпада в поточному режимі («ПКМ», «E»), "" — нема
+		QString KeyHintFor(const QString &button) const
+		{
+			const QString key = anyplay ? anyplay->KeyForButton(button) : QString();
+			return key.isEmpty() ? QString() : AnyPlayInput::DisplayName(key);
+		}
 		QVariantMap GetAnyplayMinigame() const { return anyplay && !gamepad_mode ? anyplay->MinigameState() : QVariantMap(); }
 		bool AnyPlayControlsActive() const { return anyplay != nullptr; }
 		ChiakiControllerState mouse_state;

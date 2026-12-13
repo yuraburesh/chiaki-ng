@@ -528,6 +528,32 @@ const APBinding *AnyPlayInput::Find(const QString &name) const
 	return global;
 }
 
+// «Підказки клавіш»: яка клавіша зараз натискає цю кнопку геймпада. Спершу поточний режим, потім спільні клавіші;
+// лише прості дії «тримай» рівно з цією кнопкою (без «лише в прицілі» і без стіків). "" — такої клавіші нема.
+QString AnyPlayInput::KeyForButton(const QString &button) const
+{
+	const uint32_t bit = ButtonFromName(button);
+	if(!bit)
+		return QString();
+	QString global;
+	for(const auto &p : profiles)
+	{
+		if(p.id != current_profile && p.id != QLatin1String("global"))
+			continue;
+		for(const auto &b : p.bindings)
+		{
+			if(b.key.isEmpty() || b.kind != APBinding::Kind::Hold || b.when || b.out.buttons != bit
+			   || b.out.lx || b.out.ly || b.out.rx || b.out.ry || b.key.startsWith(QLatin1String("Wheel")))
+				continue;
+			if(p.id == current_profile)
+				return b.key;
+			if(global.isEmpty())
+				global = b.key;
+		}
+	}
+	return global;
+}
+
 // «лише в прицілі»: дія працює, тільки поки натиснута потрібна кнопка (наприклад L2)
 bool AnyPlayInput::Allowed(const APBinding &b) const
 {

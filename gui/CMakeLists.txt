@@ -28,6 +28,8 @@ set(SOURCE_FILES
 	src/streamsession.cpp
 	include/anyplayinput.h
 	src/anyplayinput.cpp
+	include/anyplaykeyhints.h
+	src/anyplaykeyhints.cpp
 	include/anyplaycloud.h
 	src/anyplaycloud.cpp
 	include/anyplayi18n.h

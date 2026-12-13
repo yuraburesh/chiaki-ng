@@ -688,6 +688,26 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
 .tile{grid-column:span 2;align-content:center}
 @media (max-height:500px) and (min-width:560px){.tiles{--cols:2;grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* «Грати» і «Забронювати час» — один рядок, однакові (шрифт підганяє fitRow) */
+/* 184: профіль на телефоні вміщається на один екран: менше фото, ім'я й нік поруч, пароль і «Зберегти» поруч, без зайвих відступів */
+@media (max-width:700px) and (orientation:portrait),(max-width:520px){
+  #vProfile.grid2{gap:12px}
+  #vProfile .vtitle{font-size:19px}
+  #vProfile h2.mt{margin-top:12px}
+  #vProfile .hint{display:none}
+  .pf-head{margin:4px 0 8px;gap:12px}
+  .pf-head .av.big{width:58px;height:58px;font-size:26px}
+  .pf-head .btns{margin-top:4px}
+  #pfForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px;align-items:end}
+  #pfForm .pfc .cap{margin:0 0 4px}
+  #pfForm .field{padding-top:8px;padding-bottom:8px;margin:0}
+  #pfForm .pfw{grid-column:1/-1}
+  #pfForm .pfw .small{margin:0;font-size:11.5px}
+  #pfForm .pfs .btn{margin:0;width:100%;padding-top:10px;padding-bottom:10px}
+  #pfPriv .row{min-height:40px;padding:4px 0}
+  #pfAcc .acc{padding:6px 4px}
+  #pfAcc .actions{flex-direction:row;margin-top:10px!important}
+  #pfAcc .actions .btn{flex:1 1 0;width:auto;min-width:0;white-space:nowrap;padding-left:12px;padding-right:12px}
+}
 .fitseg{display:flex;width:100%}.fitseg button{flex:1 1 0;padding:8px 4px}
 .home .hero .actions .btn{white-space:nowrap;min-width:0;padding-left:14px;padding-right:14px}
 /* низ головної: кнопки однакові (висота, рамка, шрифт), мова — така сама кнопка */
@@ -1245,14 +1265,16 @@ function renderProfile(){
     + '<div class="btns"><label class="btn">' + (p.avatar ? T('Змінити фото') : T('Додати фото')) + '<input type="file" accept="image/*" id="pfFile" hidden></label>'
     + (p.avatar ? T('<button type="button" class="btn ghost" id="pfDelAv">Прибрати</button>') : '') + '</div></div></div>'
     + '<form class="authf" id="pfForm" novalidate style="margin:0;max-width:460px">'
-    + T('<p class="cap">Ім\'я</p><input class="field" id="pfName" maxlength="40" value="') + esc(p.name || '') + '">'
-    + T('<p class="cap mt">Нік</p><input class="field" id="pfLogin" maxlength="24" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Латиницею, за ним тебе знайдуть друзі" value="') + esc(p.login || '') + '">'
-    + T('<p class="small">З ніком і паролем можна входити без Telegram, на будь-якому пристрої.</p>')
-    + '<p class="cap mt">' + (p.hasPassword ? T('Новий пароль') : T('Пароль для входу без Telegram')) + '</p><input class="field" id="pfPw" type="password" autocomplete="new-password" placeholder="' + (p.hasPassword ? T('Залиш порожнім, щоб не змінювати') : T('Щонайменше 6 символів')) + '">'
-    + T('<button type="submit" class="btn">Зберегти</button></form>');
-  const sw = (key, on, title, sub) => '<div class="row"><div>' + title + '<span class="s">' + sub + '</span></div><button type="button" class="sw' + (on ? ' on' : '') + '" data-pf="' + key + '" role="switch" aria-checked="' + on + '" aria-label="' + title + '"><i></i></button></div>';
-  $('pfPriv').innerHTML = sw('hideOnline', !p.hideOnline, T('Показувати, що я онлайн'), T('Вимкнено: друзі бачать тебе не в мережі'))
-    + sw('hideGame', !p.hideGame, T('Показувати, що я граю'), T('Вимкнено: друзі не бачать, що ти зараз у грі'));
+    // 184: на телефоні форма сіткою (ім'я й нік поруч, пароль і «Зберегти» поруч), щоб профіль вміщався на один екран
+    + '<div class="pfc">' + T('<p class="cap">Ім\'я</p><input class="field" id="pfName" maxlength="40" value="') + esc(p.name || '') + '"></div>'
+    + '<div class="pfc">' + T('<p class="cap mt">Нік</p><input class="field" id="pfLogin" maxlength="24" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Латиницею, за ним тебе знайдуть друзі" value="') + esc(p.login || '') + '"></div>'
+    + '<div class="pfw">' + T('<p class="small">З ніком і паролем можна входити без Telegram, на будь-якому пристрої.</p>') + '</div>'
+    + '<div class="pfc"><p class="cap mt">' + (p.hasPassword ? T('Новий пароль') : T('Пароль для входу без Telegram')) + '</p><input class="field" id="pfPw" type="password" autocomplete="new-password" placeholder="' + (p.hasPassword ? T('Залиш порожнім, щоб не змінювати') : T('Щонайменше 6 символів')) + '"></div>'
+    + '<div class="pfc pfs">' + T('<button type="submit" class="btn">Зберегти</button></form>').replace('</form>', '</div></form>');
+  // 184: підпис під перемикачем — про те, що зараз увімкнено (а не завжди «Вимкнено: …»)
+  const sw = (key, on, title, subOn, subOff) => '<div class="row"><div>' + title + '<span class="s" data-on="' + esc(subOn) + '" data-off="' + esc(subOff) + '">' + (on ? subOn : subOff) + '</span></div><button type="button" class="sw' + (on ? ' on' : '') + '" data-pf="' + key + '" role="switch" aria-checked="' + on + '" aria-label="' + title + '"><i></i></button></div>';
+  $('pfPriv').innerHTML = sw('hideOnline', !p.hideOnline, T('Показувати, що я онлайн'), T('Друзі бачать, коли ти в мережі'), T('Вимкнено: друзі бачать тебе не в мережі'))
+    + sw('hideGame', !p.hideGame, T('Показувати, що я граю'), T('Друзі бачать, що ти зараз у грі'), T('Вимкнено: друзі не бачать, що ти зараз у грі'));
   $('pfAcc').innerHTML = accs.map(a => '<button type="button" class="acc' + (a.current ? ' cur' : '') + '" data-acc="' + esc(a.id) + '"><span class="av' + (a.current ? ' cur' : '') + '">' + avInner(a.avatar, a.name) + '</span>'
       + '<span class="n">' + esc(a.name || '?') + (a.login ? '<small>@' + esc(a.login) + '</small>' : '') + '</span><span class="t">' + (a.current ? T('зараз') : T('Перейти')) + '</span></button>').join('')
     + T('<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="addAccount">+ Додати акаунт</button><button type="button" class="btn ghost" id="pfOut">Вийти з цього акаунта</button></div>');
@@ -1265,7 +1287,10 @@ function renderProfile(){
     if(!Object.keys(v).length){ toast(T('Нічого не змінено')); return; }
     saveProfile(v);
   };
-  $('pfPriv').querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { haptic(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); saveProfile({[b.dataset.pf]: !on}, T('Збережено ✓')); });
+  $('pfPriv').querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { haptic(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+    const sub = b.parentNode.querySelector('.s'); if(sub) sub.textContent = on ? sub.dataset.on : sub.dataset.off;
+    saveProfile({[b.dataset.pf]: !on}, T('Збережено ✓')); });
+  fitRow($('pfAcc').querySelector('.actions'));
   $('pfAcc').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const a = accs.find(x => x.id === b.dataset.acc); if(a && !a.current){ haptic(); PF = null; act('switchAccount', a.id); go('home'); } });
   $('pfOut').onclick = () => { haptic(); act('logout'); };
   if($('pfDelAv')) $('pfDelAv').onclick = () => avatarUpload('');

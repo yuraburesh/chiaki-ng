@@ -681,6 +681,56 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
 .how+div{margin-top:6px}
 .how+div>.cap{padding-top:14px;border-top:1px solid var(--hair)}
 .langsel{appearance:none;-webkit-appearance:none;background:#ffffff14;color:inherit;border:1px solid #ffffff33;border-radius:10px;padding:6px 10px;font:500 13px/1.2 system-ui,sans-serif;cursor:pointer;max-width:150px}.langsel option{color:#111}
+
+/* ── 184: головна рівна й симетрична ── */
+/* плитки: сітка подвійних колонок (кожна плитка на дві), неповний рядок ділиться порівну (tilesEven); усі однієї висоти */
+.tiles{--cols:3;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:1fr}
+.tile{grid-column:span 2;align-content:center}
+@media (max-height:500px) and (min-width:560px){.tiles{--cols:2;grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* «Грати» і «Забронювати час» — один рядок, однакові (шрифт підганяє fitRow) */
+/* 184: профіль на телефоні вміщається на один екран: менше фото, ім'я й нік поруч, пароль і «Зберегти» поруч, без зайвих відступів */
+@media (max-width:700px) and (orientation:portrait),(max-width:520px){
+  #vProfile.grid2{gap:12px}
+  #vProfile .vtitle{font-size:19px}
+  #vProfile h2.mt{margin-top:12px}
+  #vProfile .hint{display:none}
+  .pf-head{margin:4px 0 8px;gap:12px}
+  .pf-head .av.big{width:58px;height:58px;font-size:26px}
+  .pf-head .btns{margin-top:4px}
+  #pfForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px;align-items:end}
+  #pfForm .pfc .cap{margin:0 0 4px}
+  #pfForm .field{padding-top:8px;padding-bottom:8px;margin:0}
+  #pfForm .pfw{grid-column:1/-1}
+  #pfForm .pfw .small{margin:0;font-size:11.5px}
+  #pfForm .pfs .btn{margin:0;width:100%;padding-top:10px;padding-bottom:10px}
+  #pfPriv .row{min-height:40px;padding:4px 0}
+  #pfAcc .acc{padding:6px 4px}
+  #pfAcc .actions{flex-direction:row;margin-top:10px!important}
+  #pfAcc .actions .btn{flex:1 1 0;width:auto;min-width:0;white-space:nowrap;padding-left:12px;padding-right:12px}
+}
+.fitseg{display:flex;width:100%}.fitseg button{flex:1 1 0;padding:8px 4px}
+.home .hero .actions .btn{white-space:nowrap;min-width:0;padding-left:14px;padding-right:14px}
+/* низ головної: кнопки однакові (висота, рамка, шрифт), мова — така сама кнопка */
+.foot2 .lnk,.foot2 .langsel{height:34px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;
+  border:1px solid var(--edge);border-radius:2px;background:#ffffff0a;font:500 12.5px/1 var(--body);color:var(--ink);max-width:none;text-align:center;text-align-last:center}
+.foot2 .me{gap:8px}
+/* телефон вертикально: кнопки рядком на всю ширину порівну («На головний екран» чи «Відкрити в Safari» — окремим рядком над ними),
+   номер збірки — окремим рядком по центру внизу */
+@media (max-width:700px) and (orientation:portrait),(max-width:520px){
+  .home .foot2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+  .home .foot2 .me{display:contents}
+  .home .foot2 #meName{display:none}
+  .home .foot2 #langBox{display:block;min-width:0}
+  .home .foot2 .lnk,.home .foot2 .langsel{width:100%;height:40px;font-size:13.5px}
+  .home .foot2 #apInstall,.home .foot2 #apBrowser{grid-column:1/-1}
+  .home .foot2 #ver{grid-column:1/-1;order:9;justify-content:center;text-align:center;margin-top:4px}
+}
+/* програма з головного екрана iPhone (без рядка адреси): назва не під розмиттям рядка стану, тло до самого низу */
+html{background:var(--bg3)}
+@media (display-mode:standalone){
+  #app{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}
+  body{min-height:100vh}
+}
 </style>
 <script src="i18n.js"></script>
 </head>
@@ -846,6 +896,7 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
       <div class="grid2">
         <div><h2 class="vtitle">Якість картинки</h2><p class="hint vtitle lhide">«Авто» знижує якість, коли зв'язок слабшає, щоб гра не відставала.</p>
           <div class="pick mt" id="qList"></div>
+          <div id="fitBox"></div>
           <p class="cap mt">Чіткість</p>
           <p class="small">Підкреслює дрібні деталі без затримки. Якщо телефон не встигатиме, вимкнеться сама.</p>
           <div class="pick mt" id="sharpList"></div>
@@ -918,6 +969,8 @@ main>.inner>#vGate:not(.hidden){margin:auto 0;min-height:0;padding:12px 0}
       const bs = Array.from(g.children).filter(b => b.classList && b.classList.contains('btn'));
       bs.forEach(b => { if(b.style.minWidth) b.style.minWidth = ''; if(b.style.minHeight) b.style.minHeight = ''; });
       const vis = bs.filter(b => b.offsetParent !== null);
+      // 184: рядок, де кнопки й так ділять ширину порівну (flex: 1 1 0, шрифт підганяє fitRow), не чіпаємо
+      if(vis.length && vis.every(b => getComputedStyle(b).flexBasis === '0px' && getComputedStyle(b).flexGrow === '1')) return;
       [true, false].forEach(sm => {
         const set = vis.filter(b => b.classList.contains('sm') === sm);
         if(set.length < 2) return;
@@ -1212,14 +1265,16 @@ function renderProfile(){
     + '<div class="btns"><label class="btn">' + (p.avatar ? T('Змінити фото') : T('Додати фото')) + '<input type="file" accept="image/*" id="pfFile" hidden></label>'
     + (p.avatar ? T('<button type="button" class="btn ghost" id="pfDelAv">Прибрати</button>') : '') + '</div></div></div>'
     + '<form class="authf" id="pfForm" novalidate style="margin:0;max-width:460px">'
-    + T('<p class="cap">Ім\'я</p><input class="field" id="pfName" maxlength="40" value="') + esc(p.name || '') + '">'
-    + T('<p class="cap mt">Нік</p><input class="field" id="pfLogin" maxlength="24" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Латиницею, за ним тебе знайдуть друзі" value="') + esc(p.login || '') + '">'
-    + T('<p class="small">З ніком і паролем можна входити без Telegram, на будь-якому пристрої.</p>')
-    + '<p class="cap mt">' + (p.hasPassword ? T('Новий пароль') : T('Пароль для входу без Telegram')) + '</p><input class="field" id="pfPw" type="password" autocomplete="new-password" placeholder="' + (p.hasPassword ? T('Залиш порожнім, щоб не змінювати') : T('Щонайменше 6 символів')) + '">'
-    + T('<button type="submit" class="btn">Зберегти</button></form>');
-  const sw = (key, on, title, sub) => '<div class="row"><div>' + title + '<span class="s">' + sub + '</span></div><button type="button" class="sw' + (on ? ' on' : '') + '" data-pf="' + key + '" role="switch" aria-checked="' + on + '" aria-label="' + title + '"><i></i></button></div>';
-  $('pfPriv').innerHTML = sw('hideOnline', !p.hideOnline, T('Показувати, що я онлайн'), T('Вимкнено: друзі бачать тебе не в мережі'))
-    + sw('hideGame', !p.hideGame, T('Показувати, що я граю'), T('Вимкнено: друзі не бачать, що ти зараз у грі'));
+    // 184: на телефоні форма сіткою (ім'я й нік поруч, пароль і «Зберегти» поруч), щоб профіль вміщався на один екран
+    + '<div class="pfc">' + T('<p class="cap">Ім\'я</p><input class="field" id="pfName" maxlength="40" value="') + esc(p.name || '') + '"></div>'
+    + '<div class="pfc">' + T('<p class="cap mt">Нік</p><input class="field" id="pfLogin" maxlength="24" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Латиницею, за ним тебе знайдуть друзі" value="') + esc(p.login || '') + '"></div>'
+    + '<div class="pfw">' + T('<p class="small">З ніком і паролем можна входити без Telegram, на будь-якому пристрої.</p>') + '</div>'
+    + '<div class="pfc"><p class="cap mt">' + (p.hasPassword ? T('Новий пароль') : T('Пароль для входу без Telegram')) + '</p><input class="field" id="pfPw" type="password" autocomplete="new-password" placeholder="' + (p.hasPassword ? T('Залиш порожнім, щоб не змінювати') : T('Щонайменше 6 символів')) + '"></div>'
+    + '<div class="pfc pfs">' + T('<button type="submit" class="btn">Зберегти</button></form>').replace('</form>', '</div></form>');
+  // 184: підпис під перемикачем — про те, що зараз увімкнено (а не завжди «Вимкнено: …»)
+  const sw = (key, on, title, subOn, subOff) => '<div class="row"><div>' + title + '<span class="s" data-on="' + esc(subOn) + '" data-off="' + esc(subOff) + '">' + (on ? subOn : subOff) + '</span></div><button type="button" class="sw' + (on ? ' on' : '') + '" data-pf="' + key + '" role="switch" aria-checked="' + on + '" aria-label="' + title + '"><i></i></button></div>';
+  $('pfPriv').innerHTML = sw('hideOnline', !p.hideOnline, T('Показувати, що я онлайн'), T('Друзі бачать, коли ти в мережі'), T('Вимкнено: друзі бачать тебе не в мережі'))
+    + sw('hideGame', !p.hideGame, T('Показувати, що я граю'), T('Друзі бачать, що ти зараз у грі'), T('Вимкнено: друзі не бачать, що ти зараз у грі'));
   $('pfAcc').innerHTML = accs.map(a => '<button type="button" class="acc' + (a.current ? ' cur' : '') + '" data-acc="' + esc(a.id) + '"><span class="av' + (a.current ? ' cur' : '') + '">' + avInner(a.avatar, a.name) + '</span>'
       + '<span class="n">' + esc(a.name || '?') + (a.login ? '<small>@' + esc(a.login) + '</small>' : '') + '</span><span class="t">' + (a.current ? T('зараз') : T('Перейти')) + '</span></button>').join('')
     + T('<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="addAccount">+ Додати акаунт</button><button type="button" class="btn ghost" id="pfOut">Вийти з цього акаунта</button></div>');
@@ -1232,7 +1287,10 @@ function renderProfile(){
     if(!Object.keys(v).length){ toast(T('Нічого не змінено')); return; }
     saveProfile(v);
   };
-  $('pfPriv').querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { haptic(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); saveProfile({[b.dataset.pf]: !on}, T('Збережено ✓')); });
+  $('pfPriv').querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { haptic(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+    const sub = b.parentNode.querySelector('.s'); if(sub) sub.textContent = on ? sub.dataset.on : sub.dataset.off;
+    saveProfile({[b.dataset.pf]: !on}, T('Збережено ✓')); });
+  fitRow($('pfAcc').querySelector('.actions'));
   $('pfAcc').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const a = accs.find(x => x.id === b.dataset.acc); if(a && !a.current){ haptic(); PF = null; act('switchAccount', a.id); go('home'); } });
   $('pfOut').onclick = () => { haptic(); act('logout'); };
   if($('pfDelAv')) $('pfDelAv').onclick = () => avatarUpload('');
@@ -1256,7 +1314,7 @@ let heroKey = '';
 function renderHome(force){
   const a = H.adminView, adminHero = H.admin && a && ['play','wait','no_console'].includes(H.state);
   const html = adminHero ? heroAdmin(a) : heroUser();
-  if(force || html !== heroKey){ heroKey = html; $('hero').innerHTML = html; }
+  if(force || html !== heroKey){ heroKey = html; $('hero').innerHTML = html; requestAnimationFrame(fitHome); }
   renderSide();
   tick();
 }
@@ -1381,7 +1439,7 @@ const ICON = {
   help: SVG('<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7.5 10.5h9M7.5 13.5h6"/>'),
 };
 function renderSide(){
-  const s = H.session || {}, q = H.quality || {}, a = H.adminView, up = H.update;
+  const s = H.session || {}, q = H.quality || {}, a = H.adminView || H.adminTiles, up = H.update;
   let h = '';
   // 118: знайдена нова версія програми видна тут завжди (вікно з пропозицією могли закрити «Пізніше»);
   // горизонтально на телефоні місця немає — там лише кнопка в рядку з номером збірки
@@ -1423,21 +1481,35 @@ function renderSide(){
     tiles.push(['data-act="support"', 'help', T('Підтримка'), H.support && H.support.unread ? ['wait', T('нових: ') + H.support.unread] : ['', T('чат у програмі')]]);
   }
   h += T('<p class="cap">Налаштування</p><div class="tiles">') + tiles.map(t => '<button type="button" class="tile" ' + t[0] + '>' + ICON[t[1]]
-    + '<span class="tt">' + esc(t[2]) + '</span><span class="tv ' + t[3][0] + '">' + esc(t[3][1]) + '</span></button>').join('') + '</div>';
+    + '<span class="tt">' + esc(t[2]) + '</span><span class="tv ' + t[3][0] + '">' + (esc(t[3][1]) || '&nbsp;') + '</span></button>').join('') + '</div>';
   $('side').innerHTML = h;
   tilesEven();
+  fitHome();
 }
-// 181: остання плитка сама в рядку — того ж розміру, що й інші, і посередині (а не притиснута ліворуч)
+// 184: сітка плиток без «сиріт»: сітка має вдвічі більше колонок, плитка займає дві; неповний останній рядок
+// ділять порівну плитки, що в ньому (одна — на всю ширину, дві з трьох — по половині)
 function tilesEven(){
   document.querySelectorAll('#side .tiles').forEach(g => {
-    const all = [...g.children], gt = getComputedStyle(g).gridTemplateColumns, rep = /repeat\((\d+)/.exec(gt), cols = rep ? +rep[1] : gt.split(' ').filter(Boolean).length, last = all[all.length - 1];
-    if(!last) return;
-    last.style.gridColumn = ''; last.style.justifySelf = ''; last.style.width = '';
-    if(cols < 2 || all.length % cols !== 1 || all.length < 2) return;
-    const gap = parseFloat(getComputedStyle(g).columnGap) || 0;
-    last.style.gridColumn = '1 / -1'; last.style.justifySelf = 'center'; last.style.width = 'calc((100% - ' + (cols - 1) * gap + 'px) / ' + cols + ')';
+    const all = [...g.children], half = g.style.getPropertyValue('--cols') || getComputedStyle(g).getPropertyValue('--cols');
+    all.forEach(t => { t.style.gridColumn = ''; });
+    const cols = parseInt(half, 10) || 3, r = all.length % cols;
+    if(!r || all.length < 2 || (2 * cols) % r) return;
+    all.slice(-r).forEach(t => { t.style.gridColumn = 'span ' + (2 * cols / r); });
   });
 }
+// 184: кнопки в одному рядку (головна: «Грати» і «Забронювати час») — один шрифт: зменшуємо, поки найдовший напис не влізе в рядок
+function fitRow(row){
+  if(!row || !row.offsetWidth) return;
+  const bs = [...row.children].filter(b => b.classList.contains('btn'));
+  if(!bs.length) return;
+  bs.forEach(b => { b.style.fontSize = ''; b.style.letterSpacing = ''; });
+  let fs = parseFloat(getComputedStyle(bs[0]).fontSize) || 16, ls = parseFloat(getComputedStyle(bs[0]).letterSpacing) || 2, k = 0;
+  // ширину напису міряємо діапазоном (при центруванні переповнення йде в обидва боки, scrollWidth бачить лише половину)
+  const rng = document.createRange(), cs = getComputedStyle(bs[0]), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const over = () => bs.some(b => { rng.selectNodeContents(b); return rng.getBoundingClientRect().width > b.getBoundingClientRect().width - pad - 2; });
+  while(over() && k++ < 30){ if(ls > 1) ls -= .25; else fs -= .5; if(fs < 11) break; bs.forEach(b => { b.style.fontSize = fs + 'px'; b.style.letterSpacing = ls + 'px'; }); }
+}
+function fitHome(){ document.querySelectorAll('#hero .actions').forEach(fitRow); }
 // щосекунди: таймери гри; коли настав час гри, кілька разів питаємо сервер, щоб кнопка «Грати» з'явилась одразу
 let openAt = 0, openAsk = [];
 function tick(){
@@ -2418,12 +2490,24 @@ function renderQuality(){
   renderPicture();
   renderHud();
   Q = qInfo();
-  const items = [{c: -1, t: T('Авто (радимо)'), s: T('програма сама підбирає якість під твій інтернет') + (Q.auto ? T(', зараз: ') + Q.levels[Q.level].title : '')}]
+  const items = (Q.noAuto ? [] : [{c: -1, t: T('Авто (радимо)'), s: T('програма сама підбирає якість під твій інтернет') + (Q.auto ? T(', зараз: ') + Q.levels[Q.level].title : '')}])
     .concat(Q.levels.map((l, i) => ({c: i, t: l.title, s: l.hint})));
   const cur = Q.auto ? -1 : Q.level;
   $('qList').innerHTML = items.map(x => '<button type="button" class="opt' + (x.c === cur ? ' on' : '') + '" data-q="' + x.c + '"><span><span class="ot">' + esc(x.t)
     + '</span><span class="small">' + esc(x.s) + '</span></span><i></i></button>').join('');
   $('qList').querySelectorAll('[data-q]').forEach(b => b.onclick = () => setQuality(+b.dataset.q));
+  renderFit();
+}
+// 184: розмір картинки (гра в браузері): розтягнути на весь екран, заповнити з обрізанням країв або як є
+function renderFit(){
+  const box = $('fitBox'); if(!box) return;
+  const f = nativeJson('fit');
+  if(!f || !f.mode){ box.innerHTML = ''; return; }
+  const opt = [['fill', T('Розтягнути')], ['cover', T('Заповнити')], ['contain', T('Як є')]];
+  const hint = {fill: T('Картинка на весь екран, трохи розтягнута вшир.'), cover: T('На весь екран без розтягування, краї зверху й знизу обрізано.'), contain: T('Уся картинка без змін, по боках чорні смуги.')};
+  box.innerHTML = T('<p class="cap mt">Розмір картинки</p>') + '<div class="seg fitseg">' + opt.map(o => '<button type="button" class="' + (o[0] === f.mode ? 'on' : '') + '" data-fit="' + o[0] + '">' + o[1] + '</button>').join('')
+    + '</div><p class="small" style="margin-top:6px">' + (hint[f.mode] || '') + '</p>';
+  box.querySelectorAll('[data-fit]').forEach(b => b.onclick = () => { haptic(); nativeJson('setFit', b.dataset.fit); renderFit(); });
 }
 function setQuality(c, force){
   const cur = Q.auto ? -1 : Q.level; if(c === cur && !force) return;
@@ -2884,7 +2968,7 @@ function liveBox(){
     h += T('<p class="small">Друзі дивляться за посиланням у браузері чи Telegram, без програми. Твоя гра не гальмуватиме, але потрібна швидкість віддачі 10–15 Мбіт/с, краще через Wi-Fi.</p>')
       + (st === 'error' && LV.text ? '<p class="small bad">' + esc(LV.text) + '</p>' : '')
       + T('<div class="actions"><button type="button" class="btn" data-live="start" data-arg="1">Почати трансляцію</button>')
-      + T('<button type="button" class="btn ghost" data-live="start" data-arg="0">Без звуку гри</button></div>');
+      + (LV.web ? '</div>' : T('<button type="button" class="btn ghost" data-live="start" data-arg="0">Без звуку гри</button></div>'));
     return h;
   }
   if(st === 'starting') return h + '<p class="lead">' + esc(LV.text || T('Запускаю трансляцію…')) + '</p><div class="spin"></div>';
@@ -2902,7 +2986,7 @@ function liveBox(){
     + (chat.length ? chat.map(c => c.name ? '<p class="small"><b>' + esc(c.name) + ':</b> ' + esc(c.text) + '</p>' : '<p class="small sysline">' + esc(c.text) + '</p>').join('') : T('<p class="small">Повідомлень ще немає.</p>'))
     + T('<div class="actions"><input id="liveMsg" class="field" type="text" maxlength="300" placeholder="Написати глядачам" style="flex:1 1 160px;min-width:0">')
     + T('<button type="button" class="btn ghost" data-live="chat">Надіслати</button></div>');
-  h += '<div class="actions"><button type="button" class="btn ghost" data-live="audio" data-arg="' + (LV.gameAudio ? '0' : '1') + '">' + (LV.gameAudio ? T('Вимкнути звук гри для глядачів') : T('Увімкнути звук гри для глядачів')) + '</button>'
+  h += '<div class="actions">' + (LV.web ? '' : '<button type="button" class="btn ghost" data-live="audio" data-arg="' + (LV.gameAudio ? '0' : '1') + '">' + (LV.gameAudio ? T('Вимкнути звук гри для глядачів') : T('Увімкнути звук гри для глядачів')) + '</button>')
     + T('<button type="button" class="btn ghost" data-live="stop">Зупинити трансляцію</button></div>');
   if(LV.sentKbps) h += T('<p class="small">Відправляю глядачам ') + (LV.sentKbps / 1000).toFixed(1) + T(' Мбіт/с.</p>');
   return h;

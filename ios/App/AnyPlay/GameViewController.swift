@@ -312,9 +312,15 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	}
 
 	// ── з'єднання ──
+	// 183: спершу напряму через PSN, як PlayStation Portal і програма для комп'ютера (без тунелю у Варшаву: менше втрат і
+	// затримки). Сервер у Варшаві — запасний шлях, коли PSN не пробив. Якщо PSN не пробив недавно (та сама мережа,
+	// мобільний оператор не пускає), 30 хв одразу через сервер, щоб не чекати хвилину на кожне підключення.
+	private static let psnFailKey = "psn_fail_at"
+
 	private func connect()
 	{
-		if target.lanAddr == nil, !relayTried, let relay = target.relay, target.registKey.count == 16, target.morning.count == 16
+		let psnFailedRecently = Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: GameViewController.psnFailKey) < 30 * 60
+		if target.lanAddr == nil, !relayTried, psnFailedRecently, let relay = target.relay, target.registKey.count == 16, target.morning.count == 16
 		{
 			relayTried = true
 			relayPsnTarget = target
@@ -328,11 +334,13 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		if switchView != nil { videoView.resetKeepImage() } else { videoView.reset() }
 		connected = false
 		let profile = Quality.profile
+		if Quality.effectiveLevel != Quality.level { Log.add(2, tr("Мобільний інтернет: якість «{0}» замість «{1}»", Quality.levels[Quality.effectiveLevel].title, Quality.levels[Quality.level].title)) }
 		if let err = s.create(target: target, profile: profile)
 		{
 			end(err)
 			return
 		}
+		if target.lanAddr == nil { Log.add(2, tr("Підключення напряму через PSN (сервер AnyPlay — запасний шлях)")) }
 		if target.lanAddr != nil
 		{
 			// 136: домашня мережа — без PSN, одразу гра
@@ -356,6 +364,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 				if r != 0
 				{
 					let step = s.psnStep
+					if step >= 5 { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: GameViewController.psnFailKey) }
 					self.psnFailNote = step >= 5
 						? tr("Не вдалося з'єднатися з приставкою через цю мережу (крок {0}, помилка {1}). Таке буває з мобільним інтернетом: оператор не пропускає пряме з'єднання з приставкою. Спробуй Wi-Fi або іншу мережу, а якщо не допоможе, напиши в підтримку через бота.", step, r)
 						: tr("Не вдалося з'єднатися з приставкою (крок {0}, помилка {1}). Перевір інтернет і спробуй ще раз.", step, r)
@@ -543,8 +552,9 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	{
 		guard !backgrounded, switchView == nil, menu == nil, Date().timeIntervalSince(connectedAt) > 8 else { heavyLoss = 0; return }
 		heavyLoss = lossNow > 0.3 ? heavyLoss + 1 : 0
-		guard heavyLoss >= 6, Quality.level > 0 else { return }
+		guard heavyLoss >= 6, Quality.effectiveLevel > 0 else { return }
 		heavyLoss = 0
+		if Quality.level > Quality.effectiveLevel { Quality.level = Quality.effectiveLevel }   // мобільний: уже 720p, нижче від нього
 		let from = Quality.levels[Quality.level].title
 		if Quality.auto { _ = Quality.down() } else { Quality.level -= 1 }
 		let to = Quality.levels[Quality.level].title

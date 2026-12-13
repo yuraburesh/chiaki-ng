@@ -8,7 +8,7 @@ on:
     branches: [anyplay]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: anyplay-play-${{ github.ref }}
@@ -102,3 +102,14 @@ jobs:
             dist/*.aab
             dist/*.pem
             dist/*.apk
+      # AAB також у чернетці релізу (не публічна): її можна забрати через API без сховища артефактів
+      - name: Чернетка релізу з AAB
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ steps.build.outputs.build }}
+        run: |
+          TAG="anyplay-play-$BUILD"
+          gh release delete "$TAG" --yes --cleanup-tag -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
+            --title "AnyPlay для Google Play (збірка $BUILD)" --notes "AAB для Play Console, підписаний ключем завантаження AnyPlay." \
+            dist/*.aab dist/*.pem

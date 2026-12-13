@@ -472,6 +472,8 @@ Item {
     readonly property real anyplayHudK: Math.max(1, Math.min(2, view.height / 1000))
     readonly property bool anyplayHudFits: Chiaki.window.videoMode === ChiakiWindow.VideoMode.Normal
     readonly property bool anyplayHudHidden: menuController.open || menuController.closing
+    // 180: перемикач «Спливні підказки» (Налаштування → Під час гри): режим, геймпад/клавіатура, порада про меню
+    function anyplayTips() { return Chiaki.settings.anyplayOption("hud_tips") !== false; }
 
     // Режим керування («Транспорт», «Пішки»), перемикання геймпад/клавіатура, картинка, зв'язок — угорі по центру.
     // Одна черга: нове повідомлення замінює попереднє, таймер усередині (show(label, text, ms, detail)).
@@ -1588,18 +1590,20 @@ Item {
             if (Chiaki.settings.audioVideoDisabled & 0x02)
                 sessionLoading = false;
             // AnyPlay: підказка новачку — де меню, клавіші й вихід
-            if (Chiaki.session && Chiaki.session.connected && view.anyplayClientMenu)
+            if (Chiaki.session && Chiaki.session.connected && view.anyplayClientMenu && view.anyplayTips())
                 anyplayStartHint.showHint();
         }
 
         // AnyPlay: show the control mode (on foot / vehicle / aircraft) for a moment when it changes
         function onControlProfileChanged() {
-            anyplayHud.showMode();
+            if (view.anyplayTips())   // 180: «Спливні підказки» в «Налаштуваннях»
+                anyplayHud.showMode();
         }
 
         // AnyPlay: керування перемкнулось між геймпадом і клавіатурою з мишкою
         function onGamepadModeChanged() {
-            anyplayHud.show(qsTr("Керування"), Chiaki.session.gamepadMode ? qsTr("Геймпад") : qsTr("Клавіатура й миша"), 2200);
+            if (view.anyplayTips())
+                anyplayHud.show(qsTr("Керування"), Chiaki.session.gamepadMode ? qsTr("Геймпад") : qsTr("Клавіатура й миша"), 2200);
         }
     }
 

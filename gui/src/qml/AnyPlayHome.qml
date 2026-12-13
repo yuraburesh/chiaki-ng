@@ -102,7 +102,7 @@ Rectangle {
     property bool overGame: false
     signal backToGame()
     signal backToMenu()
-    property string view: "home"         // home | book | wallet | support | quality | psn | guide | keys | (адмін) crm | shared | clients
+    property string view: "home"         // home | book | wallet | support | quality | psn | guide | keys | extras | (адмін) crm | shared | clients
     signal openKeys()                    // лишився для сумісності: клавіші тепер окрема вкладка
     color: ap.bg1
     focus: visible
@@ -614,7 +614,7 @@ Rectangle {
                 ? [{ id: "home", text: qsTr("Панель") }, ...(home.overGame ? [] : [{ id: "crm", text: qsTr("CRM") }]),
                    { id: "shared", text: qsTr("Спільний PSN") }, { id: "clients", text: qsTr("Свої PSN") },
                    { id: "quality", text: qsTr("Зображення") }, ...(home.overGame ? [] : [{ id: "map", text: qsTr("Карта") }]),
-                   { id: "guide", text: qsTr("Як керувати") }, { id: "keys", text: qsTr("Клавіші") }]
+                   { id: "guide", text: qsTr("Як керувати") }, { id: "keys", text: qsTr("Клавіші") }, { id: "extras", text: qsTr("Налаштування") }]
                 : clientTabs(home.walletOn, home.cloud.supportUnread, home.friendsOn, homeLive.friendRequests.length + (homeLive.incoming ? 1 : 0))
             // вкладки клієнта; «Баланс» — лише коли сервер його вміє
             function clientTabs(withWallet, unread, withFriends, friendBadge) {
@@ -624,7 +624,8 @@ Rectangle {
                         ...(home.overGame ? [] : [{ id: "map", text: qsTr("Карта") }]),   // 173: карта GTA VI і поза грою
                         { id: "support", text: qsTr("Підтримка"), badge: unread },
                         { id: "quality", text: qsTr("Зображення") }, { id: "psn", text: qsTr("Мій PSN") },
-                        { id: "guide", text: qsTr("Як керувати") }, { id: "keys", text: qsTr("Клавіші") }];
+                        { id: "guide", text: qsTr("Як керувати") }, { id: "keys", text: qsTr("Клавіші") },
+                        { id: "extras", text: qsTr("Налаштування") }];   // 180: усі додаткові можливості з перемикачами
             }
             ColumnLayout {
                 id: barCol
@@ -1226,6 +1227,13 @@ Rectangle {
                             onClicked: home.view = "quality"
                             ApChip { text: home.cloud.autoQuality ? qsTr("Авто") : home.levelName() }
                         }
+                        ApRow {   // 180: занурення, підказки, переклад гри — усе з перемикачами
+                            title: qsTr("Налаштування")
+                            subtitle: qsTr("занурення, підказки під час гри, переклад гри українською")
+                            clickable: true
+                            onClicked: home.view = "extras"
+                            ApChip { text: qsTr("відкрити") }
+                        }
                         ApRow {
                             title: qsTr("Акаунт PSN")
                             subtitle: qsTr("на якому акаунті грати")
@@ -1558,6 +1566,15 @@ Rectangle {
                     width: home.cw
                     maxW: 1600
                     onQualityPicked: (level) => { if (level !== -2) toast.show(qsTr("Якість: %1").arg(home.qualityName())); }
+                }
+            }
+
+            // ═════════ НАЛАШТУВАННЯ (180: додаткові можливості з перемикачами) ═════════
+            TabPage {
+                visible: !home.gated && home.view === "extras"
+                AnyPlayExtras {
+                    width: home.cw
+                    maxW: 1600
                 }
             }
 

@@ -40,7 +40,7 @@
 #include <memory>
 #include <mutex>
 
-static const int kBuild = 184;
+static const int kBuild = 185;
 static const char *const kTrackVideo = "video";
 static const char *const kTrackGame = "game";
 static const int kInputPacketSize = 28;
@@ -150,7 +150,35 @@ private:
 		http(QStringLiteral("/api/webplay/host/state"), b, [this, job](int, const QJsonObject &o) {
 			if(job == job_id_ && o.value("stop").toBool() && !stopping_)
 				finish(QStringLiteral("сервер каже зупинитись: ") + o.value("why").toString(), false);
+			// 185: клієнт змінив якість у меню: перепідключаємо лише приставку, кімната й з'єднання з глядачами лишаються
+			else if(job == job_id_ && o.contains("res") && !stopping_)
+				switchRes(o.value("res").toString() == QStringLiteral("1080p"), o.value("kbps").toInt(kbps_));
 		}, false, false);
+	}
+
+	void switchRes(bool hd, int kbps)
+	{
+		if(hd == hd_ || switching_ || !is_live_ || stopping_ || !session_)
+			return;
+		say(QStringLiteral("міняю якість: %1 → %2").arg(hd_ ? "1080p" : "720p", hd ? "1080p" : "720p"));
+		switching_ = true;
+		switch_at_ = nowMs();
+		hd_ = hd;
+		kbps_ = kbps;
+		fwd_.setPaceKbps(qBound(3000, qMax(kbps_, 12000) * 2, 30000));
+		fwd_.waitKey("res");   // заголовок нової роздільності прийде в потоці, далі з першого ключового
+		releaseInput();
+		{
+			std::lock_guard<std::mutex> lock(input_mutex_);
+			session_running_ = false;
+		}
+		chiaki_session_stop(session_.get());
+		chiaki_session_join(session_.get());
+		chiaki_session_fini(session_.get());
+		session_.reset();
+		session_gen_.fetch_add(1);   // події старої сесії (QUIT уже в черзі) більше не рахуються
+		attempt_ = 0;
+		QTimer::singleShot(1000, this, [this]() { if(!stopping_ && switching_) connectPs5(con_); });
 	}
 
 	// ───────── завдання ─────────
@@ -255,6 +283,7 @@ private:
 		ci.enable_dualsense = false;
 		ci.packet_loss_max = 0.05;
 		ci.enable_idr_on_fec_failure = true;
+		session_gen_.fetch_add(1);
 		session_ = std::make_unique<ChiakiSession>();
 		ChiakiErrorCode err = chiaki_session_init(session_.get(), &ci, &log_);
 		if(err != CHIAKI_ERR_SUCCESS)
@@ -297,17 +326,30 @@ private:
 				why += QStringLiteral(": ") + QString::fromUtf8(e->quit.reason_str);
 			error = chiaki_quit_reason_is_error(e->quit.reason);
 		}
-		QMetaObject::invokeMethod(me, [me, type, why, error]() {
+		const int gen = me->session_gen_.load();
+		QMetaObject::invokeMethod(me, [me, type, why, error, gen]() {
+			if(gen != me->session_gen_.load())
+				return;   // 185: подія сесії, яку вже закрили (зміна якості)
 			if(type == CHIAKI_EVENT_CONNECTED)
 			{
 				say(QStringLiteral("PS5 підключено"));
 				me->ps5_connected_ = true;
+				if(me->switching_)
+				{
+					me->switching_ = false;
+					say(QStringLiteral("якість змінено: %1").arg(me->hd_ ? "1080p" : "720p"));
+					QTimer::singleShot(300, me, [me]() { me->last_key_ = 0; me->requestKey("res"); });
+					me->live("/api/live/state", QJsonObject{{"quality", me->hd_ ? "1080p" : "720p"}}, [](int, const QJsonObject &) {});
+				}
 			}
 			else if(type == CHIAKI_EVENT_QUIT)
 			{
-				me->session_running_ = false;
+				{
+					std::lock_guard<std::mutex> lock(me->input_mutex_);
+					me->session_running_ = false;
+				}
 				// PS5 ще прокидається: прибираємо сесію, будимо ще раз і пробуємо знову (кожні 8 с, до 4 спроб)
-				if(!me->stopping_ && error && !me->live_started_ && me->attempt_ < 4)
+				if(!me->stopping_ && (error || me->switching_) && (!me->live_started_ || me->switching_) && me->attempt_ < 4)
 				{
 					say(QStringLiteral("спроба %1 не вдалась (%2), повторюю").arg(me->attempt_).arg(why));
 					me->tick_timer_.stop();
@@ -318,7 +360,8 @@ private:
 						me->session_.reset();
 					}
 					me->wakePs5(me->con_);
-					QTimer::singleShot(8000, me, [me]() { if(!me->stopping_) me->connectPs5(me->con_); });
+					// 185: після зміни якості приставка щойно відпустила стару сесію: пробуємо частіше
+					QTimer::singleShot(me->switching_ ? 3000 : 8000, me, [me]() { if(!me->stopping_) me->connectPs5(me->con_); });
 					return;
 				}
 				if(!me->stopping_)
@@ -393,6 +436,11 @@ private:
 			live_started_ = true;
 			beginLive();
 		}
+		if(switching_ && t - switch_at_ > 60000)
+		{
+			finish(QStringLiteral("за 60 с приставка не повернулась після зміни якості"), true, QStringLiteral("Не вдалося змінити якість. Відкрий гру ще раз."));
+			return;
+		}
 		if(!live_started_ && t - connected_at_ > 45000)
 		{
 			finish(QStringLiteral("за 45 с від PS5 не прийшло картинки"), true, QStringLiteral("Приставка не відповідає. Можливо, вона вимкнена. Спробуй ще раз за хвилину."));
@@ -410,7 +458,7 @@ private:
 				say(QStringLiteral("керування: прийнято пакетів %1, керує учасник %2 (покоління %3)").arg(inputs_.load()).arg(control_member_).arg(control_gen_.load()));
 			}
 			pollRoom();
-			if(t - last_report_ > 5000)
+			if(t - last_report_ > 2000)   // 185: частіше, щоб зміна якості з меню доходила за 1–2 с
 			{
 				last_report_ = t;
 				report(QStringLiteral("live"));
@@ -504,7 +552,7 @@ private:
 				finish(QStringLiteral("peer: %1").arg(QString::fromStdString(err)), true, QStringLiteral("Не вдалося підготувати з'єднання."));
 				return;
 			}
-			const int pace = qBound(3000, kbps_ * 2, 30000);
+			const int pace = qBound(3000, qMax(kbps_, 12000) * 2, 30000);   // 185: з запасом на 1080p (якість можна змінити посеред гри)
 			peer_->addVideo(kTrackVideo, hdr.codec, anyplaylive::sdpFmtp(hdr.codec, hdr.annexB), pace);
 			peer_->addAudio(kTrackGame, 2);
 			anyplaylive::Peer *peer = peer_.get();
@@ -687,6 +735,8 @@ private:
 		if(gen != control_gen_.load())
 			return;
 		std::lock_guard<std::mutex> lock(input_mutex_);
+		if(!session_running_ || !session_)
+			return;   // 185: сесію щойно закрили (зміна якості)
 		if(seq_valid_ && static_cast<qint16>(seq - seq_) <= 0)
 			return;
 		seq_ = seq;
@@ -769,7 +819,7 @@ private:
 			events_channel_ = -1;
 			control_member_ = 0;
 			control_gen_.store(0);
-			is_live_ = live_started_ = ps5_connected_ = false;
+			is_live_ = live_started_ = ps5_connected_ = switching_ = false;
 			{
 				std::lock_guard<std::mutex> lock(header_mutex_);
 				header_ = anyplaylive::StreamHeader();
@@ -805,6 +855,9 @@ private:
 	QString device_token_, member_token_, room_code_;
 	int kbps_ = 6000;
 	bool hd_ = false;
+	bool switching_ = false;   // 185: міняємо якість: стара сесія PS5 закрита, нова підключається, кімната лишається
+	qint64 switch_at_ = 0;
+	std::atomic<int> session_gen_{0};
 	QByteArray host_bytes_;
 	std::unique_ptr<ChiakiSession> session_;
 	ChiakiAudioSink audio_sink_ = {};

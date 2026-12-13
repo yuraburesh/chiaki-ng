@@ -955,7 +955,7 @@ class StreamActivity : AppCompatActivity()
 				busyRetry && anyplayRetrySelf -> tr("Приставка ще закриває попереднє підключення. Пробую ще раз, це кілька секунд.")
 				busyRetry -> tr("Приставка ще зайнята на іншому пристрої. Вона звільниться за кілька секунд.")
 				s == null || anyplayConnecting -> tr("Отримую доступ до приставки від сервера AnyPlay.")
-				vs.connectInfo.psnToken == null -> tr("Приставка поруч, у твоїй мережі: підключаюсь напряму.")
+				vs.connectInfo.psnToken == null -> tr("Підключаюсь до приставки.")
 				else -> psnStepText(s.psnStep())
 			}
 			val waited = now - loadSince

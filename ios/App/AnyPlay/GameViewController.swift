@@ -345,7 +345,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		{
 			// 136: домашня мережа — без PSN, одразу гра
 			loadingText.text = viaRelay ? tr("Підключаємось до приставки через сервер AnyPlay…")
-				: directFromPsn ? tr("Підключаємось до приставки напряму через інтернет…") : tr("Приставка поруч, підключаємось напряму…")
+				: directFromPsn ? tr("Підключаємось до приставки напряму через інтернет…") : tr("Підключаємось до приставки…")
 			if s.start() != 0 { end(tr("Не вдалося почати гру. Спробуй ще раз.")) }
 			return
 		}
@@ -353,7 +353,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		DispatchQueue.global(qos: .userInitiated).async {
 			let watch = Timer(timeInterval: 0.5, repeats: true) { [weak self, weak s] _ in
 				guard let st = s?.psnStep else { return }
-				let text = [tr("Шукаємо приставку…"), tr("Перевіряємо роутер…"), tr("Зв'язуємося з PSN…"), tr("Готуємо з'єднання…"), tr("Чекаємо приставку…"), tr("З'єднуємося з приставкою…"), tr("Запускаємо гру…")][min(max(st, 0), 6)]
+				let text = [tr("Шукаємо приставку…"), tr("Перевіряємо з'єднання…"), tr("Зв'язуємося з PSN…"), tr("Готуємо з'єднання…"), tr("Чекаємо приставку…"), tr("З'єднуємося з приставкою…"), tr("Запускаємо гру…")][min(max(st, 0), 6)]
 				self?.loadingText.text = text
 			}
 			DispatchQueue.main.async { RunLoop.main.add(watch, forMode: .common) }

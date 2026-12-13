@@ -1421,8 +1421,8 @@ function renderSide(){
   const landPhone = window.innerHeight < 500 && window.innerWidth > window.innerHeight;
   if(up && up.build && H.state !== 'update' && !landPhone)
     h += T('<p class="cap">Оновлення</p><div class="row click" data-act="update"><span><span class="t">Доступна версія ') + esc(up.build) + '</span><span class="s">'
-      + esc(up.busy ? T('завантажується, AnyPlay відкриється сам') : T('встановиться сама за хвилину, вхід і броні збережуться')) + '</span></span>'
-      + '<span class="chip ' + (up.busy ? 'wait' : 'live') + '">' + (up.busy ? T('триває') : T('оновити')) + '</span></div>';
+      + esc(up.ios ? T('ставиться з Mac через Sideloadly') : up.busy ? T('завантажується, AnyPlay відкриється сам') : T('встановиться сама за хвилину, вхід і броні збережуться')) + '</span></span>'
+      + '<span class="chip ' + (up.busy ? 'wait' : 'live') + '">' + (up.ios ? T('як оновити') : up.busy ? T('триває') : T('оновити')) + '</span></div>';   // 183: iPhone не оновлюється сам
   // 128: адмін — без броней, його кнопки серед плиток нижче
   if(!H.admin){
     // телефон горизонтально: усе на одному екрані, тому з рядком «Баланс» броней показуємо на одну менше

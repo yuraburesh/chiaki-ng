@@ -2669,9 +2669,10 @@ window.addEventListener('message', ev => {   // скрипт керування 
 });
 
 // ── меню під час гри (як пауза в GTA): ліворуч розділи, праворуч зміст ──
-const PM = [['back', T('Повернутись у гру')], ['ps', T('Кнопка PS')], ['home', T('На головну')], ['extend', T('Продовжити бронювання')], ['friends', T('Друзі')], ['map', T('Карта GTA VI')], ['quality', T('Зображення')], ['controls', T('Кнопки й стіки')], ['console', T('Кнопки в GTA')], ['exit', T('Вийти з гри')]];
+const PM = [['back', T('Повернутись у гру')], ['ps', T('Кнопка PS')], ['home', T('На головну')], ['extend', T('Продовжити бронювання')], ['friends', T('Друзі й трансляція')], ['map', T('Карта GTA VI')], ['quality', T('Зображення')], ['controls', T('Кнопки й стіки')], ['console', T('Кнопки в GTA')], ['exit', T('Вийти з гри')]];
 // розділ меню прихований: гостю й тому, хто грає в бронь друга, продовжувати нічого
-const pmHidden = p => ((G.guest || G.helperOf) && p === 'extend') || (G.admin && p === 'friends') || ((p === 'home' || p === 'ps') && !APPLE)
+const pmHidden = p => ((G.guest || G.helperOf) && p === 'extend') || (G.admin && p === 'friends' && !(liveInfo() || {}).supported) ||   /* 181: власник теж може транслювати */
+  ((p === 'home' || p === 'ps') && !APPLE)
   || (p === 'map' && (!native || gtaGame !== 'gta6'));   // 172: своя карта GTA VI лише в програмі (не в браузері) і лише для GTA VI
 let pmSel = 'back', pmDetail = false, G = {};
 function pmInit(){
@@ -2679,7 +2680,7 @@ function pmInit(){
   $('pm').classList.add('intro'); setTimeout(() => $('pm').classList.remove('intro'), 900);
   ['loading', 'vExtend', 'vQuality', 'vHelp', 'bar'].forEach(id => $('pmSlot').appendChild($(id)));
   G = nativeJson('info') || G;
-  $('pmNav').innerHTML = PM.filter(p => !pmHidden(p[0])).map(p => '<button type="button" data-p="' + p[0] + '"' + (p[0] === 'exit' ? ' class="exit"' : '') + '>' + (p[0] === 'friends' && G.helperOf ? T('Гра друга') : p[1]) + '</button>').join('');
+  $('pmNav').innerHTML = PM.filter(p => !pmHidden(p[0])).map(p => '<button type="button" data-p="' + p[0] + '"' + (p[0] === 'exit' ? ' class="exit"' : '') + '>' + (p[0] === 'friends' && G.helperOf ? T('Гра друга') : p[0] === 'friends' && G.admin ? T('Трансляція') : p[1]) + '</button>').join('');
   $('pmNav').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
     if(b.dataset.p === 'back'){ closeApp(); return; }
     if(b.dataset.p === 'home'){ act('home'); return; }   // 145: головна, гра лишається
@@ -2805,6 +2806,7 @@ function ahBox(){
 function pmFriends(){
   if(G.helperOf) return T('<p class="cap">Гра друга</p><p class="lead">Цю гру тобі передав ') + esc(G.helperOf) + T(', це час його броні. Він може будь-коли повернути гру собі — тоді вона тут зупиниться. Пройшов складне місце? Поверни гру сам.</p>')
     + T('<div class="actions"><button type="button" class="btn" data-hand="giveback">Повернути гру</button></div>');
+  if(G.admin) return liveBox().replace(' style="margin-top:14px"', '');   // 181: власнику лише трансляція (друзів у нього немає)
   if(!F && !fLoading){ fAt = 0; fLoad(true); }
   let h = T('<p class="cap">Друзі</p>');
   if(F && !fFeat('friends')) return h + T('<p class="lead">Друзі зараз вимкнені.</p>');

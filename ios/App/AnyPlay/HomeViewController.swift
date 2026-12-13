@@ -62,6 +62,53 @@ final class HomeViewController: UIViewController, WebHost
 	@objc private func active()
 	{
 		if loggedIn && state != "pairing" { Task { await refresh() } }
+		checkUpdate()
+	}
+
+	// ── 183: нова збірка для iPhone ──
+	// iOS не дає програмі, поставленій не з App Store, оновити себе саму. Тож програма лише дізнається про нову збірку
+	// (джерело SideStore, яке CI оновлює з кожною збіркою), показує рядок «Доступна версія» на головній і раз на збірку
+	// вікно з тим, як оновити (Sideloadly на Mac або SideStore). Вхід і налаштування при перевстановленні зберігаються.
+	static let updateSource = "https://github.com/yuraburesh/chiaki-ng/releases/download/anyplay-ios-source/anyplay-sidestore.json"
+	private var updateBuild = 0
+	private var updateCheckedAt = Date.distantPast
+
+	private func checkUpdate()
+	{
+		guard Date().timeIntervalSince(updateCheckedAt) > 30 * 60, let url = URL(string: HomeViewController.updateSource) else { return }
+		updateCheckedAt = Date()
+		var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+		req.httpMethod = "GET"
+		Task { @MainActor in
+			guard let res = try? await URLSession.shared.data(for: req), (res.1 as? HTTPURLResponse)?.statusCode == 200,
+				let o = (try? JSONSerialization.jsonObject(with: res.0)) as? [String: Any],
+				let app = (o["apps"] as? [[String: Any]])?.first(where: { $0["bundleIdentifier"] as? String == "com.any.play" }),
+				let v = (app["versions"] as? [[String: Any]])?.first else
+			{
+				updateCheckedAt = Date().addingTimeInterval(-25 * 60)   // не вдалось: ще раз за 5 хв
+				return
+			}
+			let n = Int(v["buildVersion"] as? String ?? "") ?? (v["buildVersion"] as? Int ?? 0)
+			let fresh = n > Cloud.build ? n : 0
+			if fresh != updateBuild { updateBuild = fresh; render() }
+			if fresh > 0 { Log.add(2, tr("Оновлення: доступна збірка {0}, у нас {1}", fresh, Cloud.build)) }
+			let key = "anyplay_update_shown"
+			if fresh > 0, UserDefaults.standard.integer(forKey: key) != fresh, presentedViewController == nil, state != "login", state != "pairing"
+			{
+				UserDefaults.standard.set(fresh, forKey: key)
+				showUpdateHelp()
+			}
+		}
+	}
+
+	private func showUpdateHelp()
+	{
+		let n = updateBuild > 0 ? updateBuild : Cloud.build
+		let a = UIAlertController(title: tr("Вийшла нова версія AnyPlay: {0}", n),
+			message: tr("У тебе збірка {0}. На iPhone програма не може оновитись сама: Apple дозволяє ставити програми не з App Store лише з комп'ютера.\n\nЯк оновити: підключи iPhone до Mac кабелем або будь з ним в одній Wi-Fi, відкрий Sideloadly, перетягни файл AnyPlay-iPhone-{1}.ipa і натисни Start. Вхід і налаштування збережуться.", Cloud.build, n),
+			preferredStyle: .alert)
+		a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .default))
+		present(a, animated: true)
 	}
 
 	// ── стан для сторінки ──
@@ -73,6 +120,7 @@ final class HomeViewController: UIViewController, WebHost
 			"user": loggedIn ? (session["user"] as? String ?? "") : "", "quality": Quality.json,
 			"pairShort": state == "pairing" ? pairShort : "", "pairBot": pairBot, "inGame": GameViewController.parked?.isRunning == true,
 			"accounts": Cloud.accountsPublic, "accountId": Cloud.currentAccountId, "adding": !addingFrom.isEmpty && !loggedIn]
+		if updateBuild > 0 { o["update"] = ["build": updateBuild, "ios": true] as [String: Any] }   // 183: рядок «Доступна версія» на головній
 		var s: [String: Any] = [:]
 		for k in ["next", "booking", "closed", "myPsn", "myPsnReady", "myPsnStatus", "otherDevice", "otherSeen", "canTakeover", "guest", "guestAccess", "guestWait", "guestFreeAt", "guestOther", "handoff", "handoffOffer"]
 		{
@@ -159,7 +207,9 @@ final class HomeViewController: UIViewController, WebHost
 		case "play": play(takeover: false)
 		case "takeover": if !isAdmin { play(takeover: true) }
 		case "retry", "refresh": if loggedIn && state != "pairing" { Task { await refresh() } }
-		case "bot", "update": if let u = URL(string: Cloud.botURL) { UIApplication.shared.open(u) }
+		case "bot": if let u = URL(string: Cloud.botURL) { UIApplication.shared.open(u) }
+		// 183: на iPhone програма не оновлює себе сама: пояснюємо, як поставити нову збірку
+		case "update": showUpdateHelp()
 		// 129: CRM у самій програмі (та сама сторінка, що в боті)
 		case "crm": if isAdmin { present(ServerPageViewController(path: "/app/admin.html"), animated: true) }
 		case "adminState": page.eval("window.__anyplayAdmin && window.__anyplayAdmin(\(jsQuote(jsonText(["kind": "state", "online": ""]))))")

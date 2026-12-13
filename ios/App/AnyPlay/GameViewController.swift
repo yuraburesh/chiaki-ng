@@ -385,6 +385,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	func sessionConnected()
 	{
 		connected = true
+		connectedAt = Date(); heavyLoss = 0
 		relayPsnTarget = nil
 		if switchView != nil { switchFrames = videoView.shownCount; finishSwitch() }
 		askHomeButtonOnce()
@@ -533,10 +534,31 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 
 	private let startedAt = Date()
 
+	// 183: великі втрати (мобільний інтернет через сервер у Варшаві): 6 с поспіль понад 30% — якість на рівень нижче,
+	// і для «Авто», і для вибраної вручну (з «Максимальною» через мобільний доходила третина пакетів: чорний екран)
+	private var connectedAt = Date()
+	private var heavyLoss = 0
+
+	private func lowerQualityIfLossy()
+	{
+		guard !backgrounded, switchView == nil, menu == nil, Date().timeIntervalSince(connectedAt) > 8 else { heavyLoss = 0; return }
+		heavyLoss = lossNow > 0.3 ? heavyLoss + 1 : 0
+		guard heavyLoss >= 6, Quality.level > 0 else { return }
+		heavyLoss = 0
+		let from = Quality.levels[Quality.level].title
+		if Quality.auto { _ = Quality.down() } else { Quality.level -= 1 }
+		let to = Quality.levels[Quality.level].title
+		Log.add(2, tr("Втрати {0}%: якість «{1}» → «{2}»", Int(lossNow * 100), from, to))
+		showHint(tr("Інтернет не тягне якість «{0}»: перейшли на «{1}»", from, to))
+		qualityChanged()
+	}
+
 	private func tick()
 	{
 		guard let s = session, connected else { return }
 		lossNow = s.packetLoss
+		lowerQualityIfLossy()
+		guard session != nil, connected else { return }
 		// статистика (як на комп'ютері): кадри, швидкість, пінг, втрати
 		let (fin, bytes, lost) = s.counters()
 		let now = Date()

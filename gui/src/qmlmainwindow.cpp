@@ -8672,8 +8672,18 @@ void QmlMainWindow::resetPicture()
     savePicture();
 }
 
-void QmlMainWindow::requestPreviewFrame(int maxWidth, int quality)
+void QmlMainWindow::setPreviewPrivate(const QString &key, bool on)
 {
+    if (on)
+        preview_private_keys.insert(key);
+    else
+        preview_private_keys.remove(key);
+    preview_private.storeRelease(preview_private_keys.isEmpty() ? 0 : 1);
+}
+
+void QmlMainWindow::requestPreviewFrame(int maxWidth, int quality, bool screen)
+{
+    preview_screen.storeRelease(screen ? 1 : 0);
     const quint32 id = preview_request_id.fetchAndAddOrdered(1) + 1;
     preview_quality.storeRelaxed(quality > 0 ? qBound(20, quality, 90) : 60);
     preview_cpu_width = qBound(64, maxWidth, 960);
@@ -8705,6 +8715,10 @@ void QmlMainWindow::deliverPreviewFrame(quint32 id, const QByteArray &jpeg, cons
         return;   // на цей запит уже відповіли або є новіший
     preview_delivered_id = id;
     const QString p = QString::fromLatin1(path);
+    // 13.12: що в кадрі — для сервера (адмін бачить, чи це все вікно, чи лише гра)
+    const int kind = p == QLatin1String("gpu") ? preview_render_kind.loadAcquire()
+                                               : (preview_private.loadAcquire() != 0 && preview_screen.loadAcquire() != 0 ? 2 : 0);
+    preview_last_kind = kind == 1 ? QStringLiteral("screen") : kind == 2 ? QStringLiteral("private") : QStringLiteral("game");
     if (p != preview_last_path) {
         qCInfo(chiakiGui).nospace() << "[anyplay-preview] frame ready via " << p << ", bytes=" << jpeg.size();
         preview_last_path = p;
@@ -9042,8 +9056,15 @@ void QmlMainWindow::renderPreviewIfRequested(const struct pl_frame *source)
         src_w = source->planes[0].texture ? source->planes[0].texture->params.w : 16;
         src_h = source->planes[0].texture ? source->planes[0].texture->params.h : 9;
     }
-    const int w = qBound(64, qMin(max_w, static_cast<int>(src_w)), 960) & ~1;
-    const int h = qMax(36, static_cast<int>(w * src_h / qMax(1.0f, src_w))) & ~1;
+    // 13.12: «Екран програми» — кадр з пропорціями вікна, гра там, де її бачить клієнт, і інтерфейс AnyPlay поверх
+    const bool want_screen = preview_screen.loadAcquire() != 0;
+    const bool whole_window = want_screen && preview_private.loadAcquire() == 0 && quick_tex &&
+                              swapchain_size.width() > 0 && swapchain_size.height() > 0;
+    preview_render_kind.storeRelease(whole_window ? 1 : (want_screen ? 2 : 0));
+    const float out_w = whole_window ? static_cast<float>(swapchain_size.width()) : fabsf(src_w);
+    const float out_h = whole_window ? static_cast<float>(swapchain_size.height()) : fabsf(src_h);
+    const int w = qBound(64, qMin(max_w, static_cast<int>(out_w)), 960) & ~1;
+    const int h = qMax(36, static_cast<int>(w * out_h / qMax(1.0f, out_w))) & ~1;
     pl_fmt fmt = pl_find_named_fmt(gpu, "rgba8");
     if (!fmt || !(fmt->caps & PL_FMT_CAP_RENDERABLE) || !(fmt->caps & PL_FMT_CAP_HOST_READABLE)) {
         previewGpuFailed(id, "rgba8 format");
@@ -9087,6 +9108,32 @@ void QmlMainWindow::renderPreviewIfRequested(const struct pl_frame *source)
     target.crop.y0 = 0;
     target.crop.x1 = static_cast<float>(w);
     target.crop.y1 = static_cast<float>(h);
+    struct pl_overlay_part overlay_part = {};
+    struct pl_overlay overlay = {};
+    if (whole_window) {
+        // гра в межах вікна так само, як у клієнта (звичайний режим — з чорними смугами, «Заповнити» — обрізано)
+        pl_rect2df crop = source->crop;
+        if (video_mode == VideoMode::Normal)
+            pl_rect2df_aspect_copy(&target.crop, &crop, 0.0);
+        else if (video_mode == VideoMode::Zoom)
+            pl_rect2df_aspect_copy(&target.crop, &crop, 1.0);
+        // інтерфейс AnyPlay (меню, підказки, панелі) — та сама текстура, що накладається на гру у вікні клієнта
+        overlay_part.src = {0, 0, static_cast<float>(swapchain_size.width()), static_cast<float>(swapchain_size.height())};
+        if (render_backend == RenderBackend::OpenGL) {
+            overlay_part.src.y0 = static_cast<float>(swapchain_size.height());
+            overlay_part.src.y1 = 0.0f;
+        }
+        overlay_part.dst = {0, 0, static_cast<float>(w), static_cast<float>(h)};
+        struct pl_color_repr overlay_repr = pl_color_repr_rgb;
+        overlay_repr.alpha = PL_ALPHA_PREMULTIPLIED;
+        overlay.tex = quick_tex;
+        overlay.repr = overlay_repr;
+        overlay.color = pl_color_space_srgb;
+        overlay.parts = &overlay_part;
+        overlay.num_parts = 1;
+        target.overlays = &overlay;
+        target.num_overlays = 1;
+    }
     struct pl_render_params params = pl_render_fast_params;   // найпростіша обробка: кадр маленький і рідкий
     params.color_adjustment = &anyplay_color_adj;              // адмін бачить ті самі кольори, що й клієнт
     if (!pl_render_image(preview_renderer, source, &target, &params)) {

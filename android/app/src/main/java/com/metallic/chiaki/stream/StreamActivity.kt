@@ -50,6 +50,7 @@ import com.metallic.chiaki.touchcontrols.TouchControlsFragment
 import com.metallic.chiaki.touchcontrols.TouchpadOnlyFragment
 import com.metallic.chiaki.anyplay.AnyPlayCloud
 import com.metallic.chiaki.anyplay.AnyPlayLive
+import com.metallic.chiaki.anyplay.AnyPlayScreenShot
 import com.metallic.chiaki.anyplay.AnyPlayHaptics
 import com.metallic.chiaki.anyplay.AnyPlayStatsHud
 import com.metallic.chiaki.anyplay.AnyPlayQuality
@@ -271,6 +272,9 @@ class StreamActivity : AppCompatActivity()
 	private var anyplayBgLost = false
 	private var anyplayBgJob: Job? = null
 	private var anyplayBeatJob: Job? = null
+	// 13.12: «Екран програми» — знімки всього екрана для власника (див. AnyPlayScreenShot)
+	private var anyplayShotJob: Job? = null
+	@Volatile private var anyplayShotUntil = 0L
 	private var anyplayResumeJob: Job? = null
 	private var anyplayQualityJob: Job? = null
 	private var anyplayRemindJob: Job? = null
@@ -550,6 +554,8 @@ class StreamActivity : AppCompatActivity()
 				// 156: адмін дивиться цю гру — відео прихованою трансляцією (знімків Android не шле)
 				if(r.status == 200)
 					AnyPlayLive.adminWatch(this@StreamActivity, r.json.optJSONObject("preview")?.optBoolean("live") == true)
+				if(r.status == 200 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+					anyplayScreenWanted(r.json.optJSONObject("preview"))
 				if(r.status == 401)
 					anyplayEnd(tr("Доступ скасовано адміністратором."))
 				else if(r.status == 200 && !r.json.optBoolean("continue", true))
@@ -1281,6 +1287,7 @@ class StreamActivity : AppCompatActivity()
 		anyplayRemindJob?.cancel()
 		anyplayHandoffJob?.cancel()
 		anyplayWatchJob?.cancel()
+		anyplayShotJob?.cancel()
 		viewModel.session.pause()
 		anyplayTakeoverJob?.cancel()
 		if(anyplay)
@@ -1442,6 +1449,46 @@ class StreamActivity : AppCompatActivity()
 		}
 		anyplayMenu = d
 		d.show()
+	}
+
+	/** 13.12: адмін перемкнув перегляд на «Екран програми» — раз на секунду шлемо знімок усього екрана */
+	@androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+	private fun anyplayScreenWanted(pv: org.json.JSONObject?)
+	{
+		if(pv == null || !pv.optBoolean("want") || !pv.optBoolean("screen"))
+			return
+		anyplayShotUntil = SystemClock.elapsedRealtime() + 30_000
+		if(anyplayShotJob?.isActive == true)
+			return
+		val width = pv.optInt("width", 960).coerceIn(240, 960)
+		AnyPlayDiag.i("Адмін дивиться екран програми: знімки ${width}px раз на секунду")
+		anyplayShotJob = lifecycleScope.launch(Dispatchers.IO) {
+			var quality = 60
+			var w = width
+			while(isActive && SystemClock.elapsedRealtime() < anyplayShotUntil)
+			{
+				if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+				{
+					delay(1000)   // програма згорнута: екрана клієнт зараз не бачить, не знімаємо
+					continue
+				}
+				val shot = AnyPlayScreenShot.capture(this@StreamActivity, binding.surfaceView, w, quality)
+				if(shot != null)
+				{
+					val (st, j) = AnyPlayScreenShot.upload(this@StreamActivity, shot.first, shot.second)
+					if(st == 200 && j.optBoolean("want") && j.optBoolean("screen"))
+						anyplayShotUntil = SystemClock.elapsedRealtime() + 30_000
+					else if(st == 413)
+					{
+						quality = (quality - 15).coerceAtLeast(25)
+						w = (w * 3 / 4).coerceAtLeast(240)
+					}
+					else if(st == 200 || st == 401 || st == 404 || st == 410)
+						break   // адмін перемкнув на «Гра» або закрив перегляд
+				}
+				delay(1000)
+			}
+		}
 	}
 
 	/** Дані й команди для меню під час гри */

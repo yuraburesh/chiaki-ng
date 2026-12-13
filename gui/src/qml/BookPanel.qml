@@ -55,6 +55,7 @@ ColumnLayout {
     readonly property real colW: Math.floor((width - (cols - 1) * colGap) / cols)
     spacing: 20
     AnyPlayStyle { id: ap }
+    property ApPrivateScreen apPrivate: ApPrivateScreen { active: panel.visible }   // 13.12: екран оплати адміну не показуємо
 
     function reload() { status = ""; cloud.loadBook(); }
     function loadStarts() {

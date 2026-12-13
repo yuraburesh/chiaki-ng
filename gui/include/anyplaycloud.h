@@ -432,7 +432,8 @@ private:
 	int preview_width_ = 480;
 	bool preview_busy_ = false;                              // кадр уже готується або летить на сервер
 	QTimer preview_timer;
-	int preview_quality_ = 60;                               // якість JPEG; сервер відповів 413 — знижуємо разом із шириною
+	int preview_quality_ = 60;
+	bool preview_screen_ = false;                            // 13.12: адмін хоче все вікно програми (з меню), а не лише гру                               // якість JPEG; сервер відповів 413 — знижуємо разом із шириною
 	qint64 preview_busy_since_ms_ = 0;                       // запобіжник: вікно не відповіло — через 8 с питаємо знову
 	int preview_errors_ = 0;                                 // помилок надсилання поспіль (для журналу)
 	quint32 idr_sent_ = 0, decode_errors_sent_ = 0;          // К14: лічильники трансляції на момент минулого heartbeat

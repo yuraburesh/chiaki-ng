@@ -9,6 +9,7 @@
     <file>ApKey.qml</file>
     <file>ApSwitch.qml</file>
     <file>ApChip.qml</file>
+    <file>ApPrivateScreen.qml</file>
     <file>ApField.qml</file>
     <file>ApMethod.qml</file>
     <file>ApOpt.qml</file>

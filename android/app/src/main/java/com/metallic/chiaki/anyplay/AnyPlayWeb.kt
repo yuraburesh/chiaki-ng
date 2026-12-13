@@ -329,6 +329,13 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 		return hud()
 	}
 
+	/** 13.12: сторінка відкрила (true) чи закрила оплату, баланс, бронювання чи PSN — адміну тоді не знімаємо меню */
+	@JavascriptInterface
+	fun privateScreen(on: Boolean)
+	{
+		AnyPlayScreenShot.privateScreen = on
+	}
+
 	/** choice: -1 — «Авто», 0..2 — сталий рівень. Повертає нову якість. */
 	@JavascriptInterface
 	fun setQuality(choice: Int): String
@@ -381,7 +388,11 @@ class AnyPlayWebDialog(private val activity: Activity, private val page: String,
 			}
 		}
 		web.loadUrl("$ANYPLAY_PAGE#$page")
+		if(overGame)
+			AnyPlayScreenShot.setMenu(this)   // 13.12: меню поверх гри теж видно в «Екрані програми» для адміна
 		setOnDismissListener {
+			if(overGame)
+				AnyPlayScreenShot.setMenu(null)
 			web.removeJavascriptInterface("AnyPlay")
 			web.destroy()
 			onClosed()

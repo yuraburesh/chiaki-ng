@@ -16,6 +16,7 @@ GridLayout {
     columns: twoCol ? 2 : 1
     rowSpacing: 28
     AnyPlayStyle { id: ap }
+    property ApPrivateScreen apPrivate: ApPrivateScreen { active: panel.visible }   // 13.12: екран оплати адміну не показуємо
     AnyPlayWallet { id: wallet }
 
     // ── поповнення: спосіб (від нього залежить валюта) і сума ──

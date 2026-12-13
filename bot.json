@@ -1,11 +1,11 @@
 {
  "format": 1,
- "version": 56,
- "size": 3894936,
- "sha256": "95108169b04555e1cec015f48fc1b3a5c170f293d86f20898dedacfdeebbea45",
+ "version": 57,
+ "size": 3896418,
+ "sha256": "5aebfe1d30c7ebe62e07fd168bc209cfb20403c068c729eae96f2c8eabd6d825",
  "file": "bot.bin",
- "created": 1797128568,
+ "created": 1797170461,
  "recipient": "97f9d33d1acb7db3",
- "notes": "oyd4BWY8tVwhHMxUcbY7MOn1HOXT4HNvxQRUY36cVim/HEq7xROZkHTClLwdcHgFVHy2FPVO63/Y1eYdc/+rYo6eof4Y3TXgXKoKy788bLZ5JnSVmxRkP+BxBXkf1U5wEqyKtmHde/H5QWnDR3mFvhG92MmWcwBh99HqZNnqAEUj217nsFudEN5lONP+bkx0mMR5sL3ScGFIPcRCphvwN6y8LRo1hw5sB8zZsVQc29DxrOqril41dvvz9KMcsgZvlN+abOr3SUAmBPaM9L1cs4Sv0R7MDc3uNOEdA7fA7ZMPh6HxJ/3WlL5qLf3eAElKFn9aoUoAVjvWeTOwah+dbWzuMbSLuG5XRWck5SB8yhHi4Dpo752FXdJyCF4MnCmFdIQeMgSiXbVdzx5phMwpBX1YKimunidH0PcsRNhHvwjXcIQAI+a9d2zezzmlQL/p9KjCB7fB0mRh3hNN7EWyT9W2qvogJv3Ajmx/SKq+mE+eBq70IRdv1w==",
- "sig": "F4Iq+4+oaaJm2xeA+Pxvpw7z32UmPqv8Mall4Tla6REyHnYf9sbEea0iQ8jOuXiWe2jN6UScZKSYr0dL5B+rAw=="
+ "notes": "ucvUAnBbIs2yqeUstB486OT0EIECmLepe4f0PcWIoRlekk1w/bBzfXb1bpbSB2ebFr+8koB5j0DnjVaMaShZ1yrxcgBWnR3HCNNti+OXaavQzgyGzcwi+Z13a1ZeovsdfIlOJPT0TUWRHgnmwHRRKSB8EOEDWwu2lw3RxPUmZjzEGFG6JoT6z1Nny0wrK6HXtwD9GiueCmVQqWvL3DtGAbFyUZn87fF0Y4IGEXOzqCw58Lo58nnZGIY5rzpVJgc9xgh6Ni9f2a7JebGlhirrcEkBmDEGIgI27mzhN0lnd348HFUoH9OJ3HyHX64yaVa+ZdbVAcIwqasD9qcVwJI=",
+ "sig": "zux9nO+w/wXrKnliHuuSotrpuKYAG73XUU/7nSauKQ41X3SnXCBVmFNgJYb+kGix4IeIR+7KSTB+mBy3L7CeCA=="
 }

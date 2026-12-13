@@ -293,7 +293,12 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 
 	private suspend fun refresh()
 	{
+		// 184: без входу (додають ще один акаунт) 401 означає лише «немає токена», а не «доступ скасовано»;
+		// і відповідь, що прийшла вже після зміни акаунта, стосується старого акаунта
+		val tok = AnyPlayCloud.token(this)
+		if(tok.isEmpty()) return
 		val r = withContext(Dispatchers.IO) { AnyPlayCloud.session(this@AnyPlayActivity) }
+		if(AnyPlayCloud.token(this) != tok) return
 		if(r.status == 401)
 		{
 			logout()

@@ -139,7 +139,12 @@ final class HomeViewController: UIViewController, WebHost
 
 	private func refresh() async
 	{
+		// 184: без входу (поки додають ще один акаунт чи входять уперше) сервер відповідає 401, а це не «доступ скасовано».
+		// Таймер раз на 20 с кликав refresh і без токена: вікно «Ще один акаунт» закривалось, і програма поверталась на попередній акаунт
+		let tok = Cloud.token
+		guard !tok.isEmpty else { return }
 		let r = await Cloud.session()
+		guard Cloud.token == tok else { return }   // поки чекали відповідь, акаунт змінили: відповідь уже не про нього
 		if r.status == 401
 		{
 			logout()

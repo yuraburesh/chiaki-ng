@@ -763,7 +763,12 @@ void AnyPlayCloud::refresh()
 {
 	if(!loggedIn())
 		return;
-	request("GET", "/api/app/session", {}, [this](int status, const QJsonObject &o) {
+	const QString tok = token_;
+	request("GET", "/api/app/session", {}, [this, tok](int status, const QJsonObject &o) {
+		// 184: поки чекали відповідь, акаунт змінили («Додати акаунт» чи перемикання): відповідь про старий акаунт
+		// не повинна ні виходити з нового, ні повертати з вікна входу
+		if(token_ != tok)
+			return;
 		if(status == 401)
 		{
 			// доступ пристрою закрив адмін або вхід застарів

@@ -9,6 +9,7 @@
 #include <QUrl>
 #include <QVariantMap>
 #include <QHash>
+#include <QPointer>
 #include <functional>
 
 class Settings;
@@ -270,6 +271,9 @@ public:
 	Q_INVOKABLE bool isOwnUrl(const QUrl &url) const;        // сторінка нашого сервера (інше відкриваємо зовні)
 	Q_INVOKABLE void openExternal(const QUrl &url);
 	Q_INVOKABLE void uploadLog(const QString &reason);       // журнал програми для підтримки (К13)
+	// 182: вхід на карту gta6map.io переноситься між пристроями клієнта (профіль вбудованого браузера карти:
+	// забрати cookie входу з сервера, якщо тут ще не увійшли, і надсилати на сервер, коли вхід змінився)
+	Q_INVOKABLE void mapSessionAttach(QObject *profile);
 	QVariantList bookStarts() const { return book_starts_; }
 	bool bookStartsLoading() const { return book_starts_loading_; }
 
@@ -304,6 +308,7 @@ signals:
 	void takeoverChanged();
 	void takeoverFailed(const QString &text);   // «Грати тут» не вийшло (текст для людини)
 	void playMoved(const QString &text);        // гру зупинено, бо клієнт продовжив на іншому пристрої (текст для людини)
+	void mapSessionRestored();                  // 182: поставили вхід на карту з іншого пристрою — карту перезавантажити
 
 private slots:
 	void onPreviewFrame(const QByteArray &jpeg);             // кадр від QmlMainWindow::previewFrameReady (К12)
@@ -336,6 +341,12 @@ private:
 	void saveClientLink(const QJsonObject &body, int attempt);
 	void heartbeat();
 	void setState(const QString &s);
+	void mapSessionUpload();
+	QPointer<QObject> map_store_;               // 182: QWebEngineCookieStore профілю карти
+	QHash<QByteArray, QPair<QByteArray, qint64>> map_cookies_;   // cookie входу на карту: назва → (значення, до коли)
+	QString map_last_;                         // що вже є на сервері (щоб не надсилати те саме)
+	bool map_ready_ = false;
+	QTimer map_timer_;
 	void stopPlay(const QString &reason, bool sleep = true);   // sleep=false: приставку не присипляти (на ній уже грають з іншого пристрою)
 
 	Settings *settings;

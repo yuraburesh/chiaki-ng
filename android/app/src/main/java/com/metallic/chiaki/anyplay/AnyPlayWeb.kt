@@ -41,6 +41,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.metallic.chiaki.R
 import com.metallic.chiaki.touchcontrols.ButtonHaptics
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -56,6 +57,8 @@ fun hasGamepad(): Boolean = android.view.InputDevice.getDeviceIds().any { id ->
 }
 
 /** Що сторінка програми може питати в сервера через міст (з токеном пристрою) */
+private const val MAP_ORIGIN = "https://gta6map.io"
+private val MAP_AUTH = Regex("auth|session", RegexOption.IGNORE_CASE)
 private val ANYPLAY_REQ_PATHS = arrayOf("/api/app/", "/api/miniapp/friends", "/api/live/handoff")
 
 private fun openExternal(context: Context, url: String)
@@ -198,6 +201,51 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 	{
 		if(url.startsWith("https://"))
 			activity.runOnUiThread { openExternal(activity, url) }
+	}
+
+	/**
+	 * 182: вхід на карту gta6map.io спільний для всіх пристроїв клієнта. Сайт тримає вхід у cookie HttpOnly,
+	 * сторінка їх не бачить, тож читає й ставить їх програма; сторінка (app.html) обмінюється ними з сервером.
+	 * Лише cookie входу (назва з auth/session) і лише для gta6map.io.
+	 */
+	@JavascriptInterface
+	fun mapCookies(id: Int): String
+	{
+		val arr = JSONArray()
+		val raw = try { CookieManager.getInstance().getCookie(MAP_ORIGIN) } catch(e: Exception) { null } ?: ""
+		for(part in raw.split(";"))
+		{
+			val p = part.trim()
+			val i = p.indexOf('=')
+			if(i <= 0)
+				continue
+			val name = p.substring(0, i)
+			if(MAP_AUTH.containsMatchIn(name))
+				arr.put(JSONObject().put("name", name).put("value", p.substring(i + 1)))
+		}
+		return arr.toString()
+	}
+
+	@JavascriptInterface
+	fun setMapCookies(id: Int, json: String): String
+	{
+		val cm = CookieManager.getInstance()
+		val now = System.currentTimeMillis() / 1000
+		val arr = try { JSONArray(json) } catch(e: Exception) { JSONArray() }
+		for(i in 0 until minOf(arr.length(), 8))
+		{
+			val c = arr.optJSONObject(i) ?: continue
+			val name = c.optString("name")
+			val value = c.optString("value")
+			if(!MAP_AUTH.containsMatchIn(name) || !Regex("[A-Za-z0-9_.\\-]+").matches(name) || value.isEmpty() || value.contains(';'))
+				continue
+			val exp = c.optLong("expires", 0)
+			val age = if(exp > now) exp - now else 7 * 86400L
+			// карта в рамці сторінки програми: SameSite=None, щоб вхід доходив до сайту і там
+			cm.setCookie(MAP_ORIGIN, "$name=$value; Path=/; Max-Age=$age; Secure; HttpOnly; SameSite=None")
+		}
+		cm.flush()
+		return "ok"
 	}
 
 	@JavascriptInterface

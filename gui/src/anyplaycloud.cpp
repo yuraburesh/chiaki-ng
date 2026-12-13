@@ -29,6 +29,12 @@
 #include <QNetworkReply>
 #include <QSettings>
 #include <QSysInfo>
+#include <QNetworkCookie>
+#include <QRegularExpression>
+#ifdef CHIAKI_HAVE_WEBENGINE
+#include <QQuickWebEngineProfile>
+#include <QWebEngineCookieStore>
+#endif
 #include <QUrl>
 #include <QUrlQuery>
 #include <QUuid>
@@ -3680,6 +3686,124 @@ void AnyPlayCloud::uploadLog(const QString &reason)
 	rawRequest("POST", "/api/app/log", "text/plain; charset=utf-8", head + tail, [](int status, const QByteArray &, const QByteArray &) {
 		if(status != 200)
 			qWarning() << "AnyPlay: log upload failed with HTTP" << status;
+	});
+}
+
+// ── 182: вхід на карту gta6map.io на всіх пристроях клієнта ──
+// Сайт карти тримає вхід у cookie (HttpOnly), тож переносить його програма: тут читаємо й ставимо cookie
+// профілю вбудованого браузера карти, сервер (/api/app/mapsess) зберігає їх зашифровано для акаунта AnyPlay.
+
+static bool MapAuthCookie(const QNetworkCookie &c)
+{
+	QString d = c.domain();
+	if(d.startsWith('.'))
+		d = d.mid(1);
+	static const QRegularExpression re(QStringLiteral("auth|session"), QRegularExpression::CaseInsensitiveOption);
+	return (d == QLatin1String("gta6map.io") || d.endsWith(QLatin1String(".gta6map.io")))
+		&& re.match(QString::fromLatin1(c.name())).hasMatch();
+}
+
+void AnyPlayCloud::mapSessionAttach(QObject *profile)
+{
+#ifdef CHIAKI_HAVE_WEBENGINE
+	auto *p = qobject_cast<QQuickWebEngineProfile *>(profile);
+	QWebEngineCookieStore *store = p ? p->cookieStore() : nullptr;
+	if(!store || store == map_store_.data())
+		return;
+	map_store_ = store;
+	map_cookies_.clear();
+	map_ready_ = false;
+	map_timer_.setSingleShot(true);
+	map_timer_.setInterval(2000);   // cookie міняються пачкою (вхід, оновлення): надсилаємо, коли все стихло
+	connect(&map_timer_, &QTimer::timeout, this, &AnyPlayCloud::mapSessionUpload, Qt::UniqueConnection);
+	connect(store, &QWebEngineCookieStore::cookieAdded, this, [this](const QNetworkCookie &c) {
+		if(!MapAuthCookie(c))
+			return;
+		map_cookies_[c.name()] = qMakePair(c.value(), c.isSessionCookie() ? qint64(0) : c.expirationDate().toSecsSinceEpoch());
+		if(map_ready_)
+			map_timer_.start();
+	});
+	connect(store, &QWebEngineCookieStore::cookieRemoved, this, [this](const QNetworkCookie &c) {
+		if(!MapAuthCookie(c))
+			return;
+		auto it = map_cookies_.find(c.name());
+		if(it != map_cookies_.end() && it->first == c.value())
+			map_cookies_.erase(it);
+		if(map_ready_)
+			map_timer_.start();
+	});
+	store->loadAllCookies();
+	// збережені cookie приходять за мить: тоді вирішуємо — тут уже увійшли (надіслати) чи ні (забрати з сервера)
+	QTimer::singleShot(1500, this, [this]() {
+		map_ready_ = true;
+		if(token_.isEmpty())
+			return;
+		if(!map_cookies_.isEmpty())
+		{
+			mapSessionUpload();
+			return;
+		}
+		request("GET", "/api/app/mapsess", {}, [this](int status, const QJsonObject &o) {
+			auto *st = qobject_cast<QWebEngineCookieStore *>(map_store_.data());
+			const QJsonArray arr = o.value("cookies").toArray();
+			if(status != 200 || !st || arr.isEmpty() || !map_cookies_.isEmpty())
+				return;
+			QStringList key;
+			for(const QJsonValue &v : arr)
+			{
+				const QJsonObject c = v.toObject();
+				const QByteArray name = c.value("name").toString().toLatin1(), value = c.value("value").toString().toUtf8();
+				if(name.isEmpty() || value.isEmpty())
+					continue;
+				QNetworkCookie ck(name, value);
+				ck.setPath("/");
+				ck.setSecure(true);
+				ck.setHttpOnly(c.value("httpOnly").toBool(true));
+				const qint64 exp = c.value("expires").toVariant().toLongLong();
+				ck.setExpirationDate(QDateTime::fromSecsSinceEpoch(exp > 0 ? exp : QDateTime::currentSecsSinceEpoch() + 7 * 86400));
+				const QString same = c.value("sameSite").toString();
+				ck.setSameSitePolicy(same == "None" ? QNetworkCookie::SameSite::None : same == "Strict" ? QNetworkCookie::SameSite::Strict : QNetworkCookie::SameSite::Lax);
+				st->setCookie(ck, QUrl(QStringLiteral("https://gta6map.io/")));
+				key << QString::fromLatin1(name) + '=' + QString::fromUtf8(value);
+			}
+			if(key.isEmpty())
+				return;
+			key.sort();
+			map_last_ = key.join(';');   // це вже є на сервері: назад не надсилаємо
+			qInfo() << "AnyPlay: map sign-in restored from another device";
+			QTimer::singleShot(400, this, [this]() { emit mapSessionRestored(); });
+		});
+	});
+#else
+	Q_UNUSED(profile);
+#endif
+}
+
+void AnyPlayCloud::mapSessionUpload()
+{
+	if(token_.isEmpty() || !map_ready_)
+		return;
+	QStringList key;
+	QJsonArray arr;
+	const qint64 now = QDateTime::currentSecsSinceEpoch();
+	for(auto it = map_cookies_.cbegin(); it != map_cookies_.cend(); ++it)
+	{
+		if(it->second && it->second < now)
+			continue;
+		key << QString::fromLatin1(it.key()) + '=' + QString::fromUtf8(it->first);
+		arr.append(QJsonObject{{"name", QString::fromLatin1(it.key())}, {"value", QString::fromUtf8(it->first)},
+			{"expires", it->second}, {"httpOnly", true}, {"sameSite", "Lax"}});
+	}
+	key.sort();
+	const QString k = key.join(';');
+	// без входу тут сервер не чіпаємо: інакше пристрій, де на карту не входили, стер би вхід з телефона
+	// (вихід на карті сайт і так скасовує на своєму боці, а новий вхід замінить копію на сервері)
+	if(k.isEmpty() || k == map_last_)
+		return;
+	map_last_ = k;
+	request("POST", "/api/app/mapsess", QJsonObject{{"cookies", arr}}, [](int status, const QJsonObject &) {
+		if(status != 200)
+			qWarning() << "AnyPlay: map sign-in sync failed with HTTP" << status;
 	});
 }
 

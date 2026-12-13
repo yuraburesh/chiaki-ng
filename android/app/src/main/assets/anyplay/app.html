@@ -2659,17 +2659,56 @@ function mapShow(){
     ov = document.createElement('div'); ov.id = 'mapOv';
     ov.innerHTML = '<div class="mapbar"><button type="button" class="mapback" id="mapBack">' + T('← Меню') + '</button><span>' + T('Карта GTA VI') + '</span>' + (MODE === 'menu' ? '<button type="button" class="mapback" id="mapGame">' + T('У гру') + '</button>' : '<span></span>') + '</div>'
       + '<div class="mapnote' + (mapNoteOff() ? ' hidden' : '') + '" id="mapNote"><p>' + T('Google не пускає входити у вбудованих вікнах. Увійдіть на карті поштою й паролем або відкрийте карту в браузері, там вхід через Google працює.') + '</p><div class="mrow"><button type="button" id="mapExt">' + T('Відкрити в браузері') + '</button><button type="button" id="mapOk">' + T('Зрозуміло') + '</button></div></div>'
-      + '<iframe id="mapFrame" allow="gamepad; clipboard-write" title="' + esc(T('Карта GTA VI')) + '" name="' + esc('anyplay|' + lang + '|' + base) + '" src="' + esc('https://gta6map.io/' + site) + '"></iframe>';
+      + '<iframe id="mapFrame" allow="gamepad; clipboard-write" title="' + esc(T('Карта GTA VI')) + '" name="' + esc('anyplay|' + lang + '|' + base) + '"></iframe>';
     document.body.appendChild(ov);
     $('mapBack').onclick = () => { haptic(); mapHide(); };
     if($('mapGame')) $('mapGame').onclick = () => { haptic(); closeApp(); };
     $('mapExt').onclick = () => { haptic(); openUrl('https://gta6map.io/' + site); };   // 182: Google входить лише в браузері (Safari, Chrome)
     $('mapOk').onclick = () => { haptic(); try { localStorage.setItem('anyplay-map-note', '1'); } catch(e) {} $('mapNote').classList.add('hidden'); };
+    // 182: спершу вхід на карту з інших пристроїв клієнта (не довше 4 с), потім сама карта
+    const src = 'https://gta6map.io/' + site;
+    let go = false; const load = () => { if(!go){ go = true; $('mapFrame').src = src; } };
+    mapSessIn().then(load, load); setTimeout(load, 4000);
   }
   ov.classList.remove('hidden');
+  clearInterval(mapSessT); mapSessT = setInterval(mapSessOut, 15000);
+}
+// ── 182: вхід на карту gta6map.io спільний для всіх пристроїв клієнта ──
+// Сайт тримає вхід у cookie HttpOnly (сторінці їх не видно): читає й ставить їх програма (AnyPlay.mapCookies),
+// сервер зберігає зашифровано для акаунта AnyPlay. Увійшли на телефоні — на ноутбуці теж увійдено, і навпаки.
+let mapSessT = 0, mapCkId = 0, mapLast = null;
+const mapCkWait = {};
+window.__apMapCk = (id, txt) => { const f = mapCkWait[id]; if(f){ delete mapCkWait[id]; f(txt); } };
+function mapCkCall(fn, arg){
+  return new Promise(res => {
+    if(!native || typeof native[fn] !== 'function') return res(null);
+    const id = ++mapCkId; mapCkWait[id] = res; setTimeout(() => window.__apMapCk(id, null), 3000);
+    try { const r = arg === undefined ? native[fn](id) : native[fn](id, arg); if(typeof r === 'string') window.__apMapCk(id, r); }   // Android відповідає одразу, iPhone — пізніше
+    catch(e) { window.__apMapCk(id, null); }
+  });
+}
+const mapCkKey = list => (list || []).map(c => c.name + '=' + c.value).sort().join(';');
+async function mapCkLocal(){ const t = await mapCkCall('mapCookies'); try { return t == null ? null : JSON.parse(t); } catch(e) { return null; } }
+async function mapSessIn(){
+  const local = await mapCkLocal();
+  if(!local) return;   // програма не вміє (браузер, Telegram)
+  if(local.length) return mapSessOut();
+  const r = await api('GET', '/api/app/mapsess');
+  const list = r.status === 200 && r.json && r.json.ok ? (r.json.cookies || []) : [];
+  if(!list.length) return;
+  await mapCkCall('setMapCookies', JSON.stringify(list));
+  mapLast = mapCkKey(list);
+}
+async function mapSessOut(){
+  const ov = $('mapOv'); if(!ov || ov.classList.contains('hidden')) clearInterval(mapSessT);
+  const local = await mapCkLocal();
+  const k = mapCkKey(local);
+  if(!local || !local.length || k === mapLast) return;   // без входу тут сервер не чіпаємо: не стерти вхід з іншого пристрою
+  mapLast = k;
+  api('POST', '/api/app/mapsess', {cookies: local});
 }
 function mapNoteOff(){ try { return localStorage.getItem('anyplay-map-note') === '1'; } catch(e) { return false; } }
-function mapHide(){ const ov = $('mapOv'); if(ov) ov.classList.add('hidden'); }
+function mapHide(){ const ov = $('mapOv'); if(ov) ov.classList.add('hidden'); mapSessOut(); }
 window.addEventListener('message', ev => {   // скрипт керування в рамці: «назад у меню» або «у гру»
   const f = $('mapFrame'), d = ev.data;
   if(!f || ev.source !== f.contentWindow || !d || typeof d.anyplayMap !== 'string') return;

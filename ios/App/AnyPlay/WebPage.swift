@@ -77,6 +77,13 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 		}
 	}
 
+	/** 182: cookie входу на карту gta6map.io (назва з auth/session) */
+	static func isMapAuth(_ c: HTTPCookie) -> Bool
+	{
+		let d = c.domain.hasPrefix(".") ? String(c.domain.dropFirst()) : c.domain
+		return (d == "gta6map.io" || d.hasSuffix(".gta6map.io")) && c.name.range(of: "auth|session", options: [.regularExpression, .caseInsensitive]) != nil
+	}
+
 	/** Поточні значення для синхронних читань сторінки */
 	private static func state(_ host: WebHost?) -> [String: String]
 	{
@@ -131,6 +138,8 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 		  haptic: function(){ post({t: 'haptic'}); },
 		  copy: function(x){ post({t: 'copy', x: String(x)}); },
 		  open: function(u){ post({t: 'open', u: String(u)}); },
+		  mapCookies: function(id){ post({t: 'mapCookies', id: id}); },
+		  setMapCookies: function(id, j){ post({t: 'setMapCookies', id: id, j: String(j)}); },
 		  close: function(){ post({t: 'close'}); },
 		  share: function(x){ post({t: 'share', x: String(x)}); },
 		  sendLog: function(){ post({t: 'sendLog'}); },
@@ -180,6 +189,37 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 			UIPasteboard.general.string = m["x"] as? String
 		case "open":
 			if let s = m["u"] as? String, s.hasPrefix("https://") || s.hasPrefix("tg:"), let u = URL(string: s) { UIApplication.shared.open(u) }
+		case "mapCookies":
+			// 182: вхід на карту gta6map.io спільний для всіх пристроїв клієнта: cookie входу (HttpOnly) читає програма
+			let id = m["id"] as? Int ?? 0
+			web.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] all in
+				let list: [[String: Any]] = all.filter { WebPage.isMapAuth($0) }.map {
+					["name": $0.name, "value": $0.value, "expires": Int($0.expiresDate?.timeIntervalSince1970 ?? 0)]
+				}
+				self?.eval("window.__apMapCk&&window.__apMapCk(\(id), \(jsQuote(jsonText(list))))")
+			}
+		case "setMapCookies":
+			let id = m["id"] as? Int ?? 0
+			let arr = (try? JSONSerialization.jsonObject(with: Data((m["j"] as? String ?? "[]").utf8))) as? [[String: Any]] ?? []
+			let store = web.configuration.websiteDataStore.httpCookieStore
+			let group = DispatchGroup()
+			for c in arr.prefix(8)
+			{
+				let name = c["name"] as? String ?? "", value = c["value"] as? String ?? ""
+				guard !value.isEmpty, !value.contains(";"), name.range(of: "^[A-Za-z0-9_.\\-]+$", options: .regularExpression) != nil,
+				      name.range(of: "auth|session", options: [.regularExpression, .caseInsensitive]) != nil else { continue }
+				let exp = (c["expires"] as? NSNumber)?.doubleValue ?? 0
+				let props: [HTTPCookiePropertyKey: Any] = [
+					.domain: "gta6map.io", .path: "/", .name: name, .value: value, .secure: "TRUE",
+					.expires: Date(timeIntervalSince1970: exp > Date().timeIntervalSince1970 ? exp : Date().timeIntervalSince1970 + 7 * 86400),
+					HTTPCookiePropertyKey("HttpOnly"): "TRUE"
+				]
+				// без SameSite (тобто None): карта в рамці сторінки програми, вхід має доходити до сайту і там
+				guard let ck = HTTPCookie(properties: props) else { continue }
+				group.enter()
+				store.setCookie(ck) { group.leave() }
+			}
+			group.notify(queue: .main) { [weak self] in self?.eval("window.__apMapCk&&window.__apMapCk(\(id), 'ok')") }
 		case "close":
 			onClose?()
 		case "sendLog":

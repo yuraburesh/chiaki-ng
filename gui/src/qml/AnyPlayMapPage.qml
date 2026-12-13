@@ -41,6 +41,12 @@ Item {
         return "https://gta6map.io/" + code;
     }
     function reload() { failure = ""; if (web) { if (web.loadedAt) web.reload(); else web.url = web.homeUrl || siteUrl(); } }
+    // 182: клієнт увійшов на карті на іншому пристрої (телефон) — вхід поставлено сюди, перезавантажуємо карту
+    Connections {
+        target: mp.cloud
+        ignoreUnknownSignals: true
+        function onMapSessionRestored() { if (mp.web && String(mp.web.url) !== "") mp.web.reload(); }
+    }
     readonly property string server: (cloud && cloud.server) ? String(cloud.server).replace(/\/+$/, "") : "https://34-123-25-16.sslip.io"
     property string control: ""   // текст скрипта керування (з сервера або запасний)
     function loadControl(done) {
@@ -277,6 +283,8 @@ Item {
                 // під час переходу на іншу сторінку валить програму (177 падала при вході через Google)
                 const ff = Qt.platform.os === "osx" ? "Macintosh; Intel Mac OS X 10.15" : Qt.platform.os === "linux" ? "X11; Linux x86_64" : "Windows NT 10.0; Win64; x64";
                 try { mp.web.profile.httpUserAgent = "Mozilla/5.0 (" + ff + "; rv:146.0) Gecko/20100101 Firefox/146.0"; } catch (e) {}
+                // 182: вхід на карту спільний для всіх пристроїв клієнта (забрати з сервера або надіслати туди)
+                try { if (mp.cloud.mapSessionAttach) mp.cloud.mapSessionAttach(mp.web.profile); } catch (e) {}
                 mp.loadControl(() => { mp.web.controlCode = mp.control; mp.web.start(mp.siteUrl()); });
             }
             // 174: щипок двома пальцями на тачпаді — зум карти біля пальців (вбудований браузер сам щипок карті не передає)

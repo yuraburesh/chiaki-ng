@@ -1479,7 +1479,9 @@ function fitRow(row){
   if(!bs.length) return;
   bs.forEach(b => { b.style.fontSize = ''; b.style.letterSpacing = ''; });
   let fs = parseFloat(getComputedStyle(bs[0]).fontSize) || 16, ls = parseFloat(getComputedStyle(bs[0]).letterSpacing) || 2, k = 0;
-  const over = () => bs.some(b => b.scrollWidth > b.clientWidth + 1);
+  // ширину напису міряємо діапазоном (при центруванні переповнення йде в обидва боки, scrollWidth бачить лише половину)
+  const rng = document.createRange(), cs = getComputedStyle(bs[0]), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const over = () => bs.some(b => { rng.selectNodeContents(b); return rng.getBoundingClientRect().width > b.getBoundingClientRect().width - pad - 2; });
   while(over() && k++ < 30){ if(ls > 1) ls -= .25; else fs -= .5; if(fs < 11) break; bs.forEach(b => { b.style.fontSize = fs + 'px'; b.style.letterSpacing = ls + 'px'; }); }
 }
 function fitHome(){ document.querySelectorAll('#hero .actions').forEach(fitRow); }

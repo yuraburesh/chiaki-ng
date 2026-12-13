@@ -110,6 +110,9 @@ const QList<QPair<QString, QVariant>> &OptionDefaults()
 		{QStringLiteral("aim_slow"), false},       // повільніша миша в прицілі
 		{QStringLiteral("menu_create"), true},     // утримання Create 1 с відкриває меню AnyPlay
 		{QStringLiteral("menu_sticks"), false},    // L3 + R3 разом 1 с теж відкриває меню
+		// 180: розділ «Налаштування» (AnyPlayExtras.qml)
+		{QStringLiteral("hud_tips"), true},        // спливні написи під час гри: режим, геймпад/клавіатура, порада про меню
+		{QStringLiteral("key_hints"), true},       // підказки клавіш клавіатури біля значків кнопок PS у грі
 	};
 	return defaults;
 }

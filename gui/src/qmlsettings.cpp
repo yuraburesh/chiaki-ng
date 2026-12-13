@@ -12,6 +12,10 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QProcess>
+#include <QFile>
+#ifdef Q_OS_MACOS
+#include <signal.h>
+#endif
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -2315,6 +2319,60 @@ void QmlSettings::setAnyplayOption(const QString &name, const QVariant &value)
 QVariantMap QmlSettings::anyplayOptions() const
 {
     return AnyPlayInput::Options();
+}
+
+// ── 180: «Переклад гри українською» ──
+// Перекладач поки окрема програма на Mac (Python у теці «~/Downloads/AnyPlay переклад»): читає титри з вікна AnyPlay,
+// перекладає й озвучує. Програма лише вмикає й вимикає його скриптами з тієї теки і дивиться, чи він працює
+// (pid у «перекладач.pid»). Якщо теки немає (інші комп'ютери, Windows), перемикач лише пояснює, що перекладу тут немає.
+static QString AnyPlayTranslatorDir()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + QStringLiteral("/AnyPlay переклад");
+}
+
+static bool AnyPlayTranslatorRunning(const QString &dir)
+{
+#ifdef Q_OS_MACOS
+    QFile f(dir + QStringLiteral("/перекладач.pid"));
+    if (!f.open(QIODevice::ReadOnly))
+        return false;
+    bool ok = false;
+    const qint64 pid = QString::fromUtf8(f.readAll()).trimmed().toLongLong(&ok);
+    return ok && pid > 1 && ::kill(static_cast<pid_t>(pid), 0) == 0;
+#else
+    Q_UNUSED(dir);
+    return false;
+#endif
+}
+
+QVariantMap QmlSettings::anyplayTranslator() const
+{
+    QVariantMap map;
+    const QString dir = AnyPlayTranslatorDir();
+#ifdef Q_OS_MACOS
+    const bool available = QFile::exists(dir + QStringLiteral("/start.sh"));
+#else
+    const bool available = false;
+#endif
+    map.insert(QStringLiteral("available"), available);
+    map.insert(QStringLiteral("running"), available && AnyPlayTranslatorRunning(dir));
+    map.insert(QStringLiteral("folder"), dir);
+    return map;
+}
+
+bool QmlSettings::setAnyplayTranslator(bool on)
+{
+#ifdef Q_OS_MACOS
+    const QString dir = AnyPlayTranslatorDir();
+    const QString script = dir + (on ? QStringLiteral("/start.sh") : QStringLiteral("/stop.sh"));
+    if (!QFile::exists(script))
+        return false;
+    // скрипт виходить одразу, перекладач лишається працювати у фоні; стан перевіряє anyplayTranslator() за pid
+    return QProcess::startDetached(QStringLiteral("/bin/bash"), { script }, dir);
+#else
+    Q_UNUSED(on);
+    return false;
+#endif
 }
 
 // ── AnyPlay: екран клавіш з геймпадом ──

@@ -644,6 +644,10 @@ public:
     Q_INVOKABLE QVariant anyplayOption(const QString &name) const;
     Q_INVOKABLE void setAnyplayOption(const QString &name, const QVariant &value);
     Q_INVOKABLE QVariantMap anyplayOptions() const;
+    // 180: «Переклад гри українською» — перекладач на Mac (тека «AnyPlay переклад» у Завантаженнях):
+    // { available, running, folder }; запуск і зупинка — його start.sh і stop.sh
+    Q_INVOKABLE QVariantMap anyplayTranslator() const;
+    Q_INVOKABLE bool setAnyplayTranslator(bool on);
     // AnyPlay: екран клавіш з геймпадом
     Q_INVOKABLE QVariantMap anyplayControls() const;
     Q_INVOKABLE QVariantMap anyplayRebind(const QString &profile, const QString &id, const QString &key);

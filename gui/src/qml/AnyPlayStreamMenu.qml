@@ -30,7 +30,7 @@ import org.streetpea.chiaking
 
 Item {
     id: panel
-    property string page: "back"     // back | extend | live | map | keys | image | console | home | wallet | support | exit
+    property string page: "back"     // back | extend | live | map | keys | image | extras | console | home | wallet | support | exit
     property bool gta6: demo          // 171: грають у GTA VI (розкладка «GTA VI») — є пункт «Карта GTA VI»
     property bool demo: false        // перегляд у панелі адміна, без гри
     property bool demoAdmin: false   // у перегляді: меню адміна замість меню клієнта
@@ -63,7 +63,7 @@ Item {
         function onFriendControlsChanged() { if (liveApi.friendControls) liveLoader.wanted = true; }
     }
 
-    readonly property var items: [resumeBtn, extendBtn, liveBtn, mapBtn, keysBtn, imageBtn, consoleBtn, homeBtn, walletBtn, supportBtn, exitBtn]
+    readonly property var items: [resumeBtn, extendBtn, liveBtn, mapBtn, keysBtn, imageBtn, extrasBtn, consoleBtn, homeBtn, walletBtn, supportBtn, exitBtn]
     function itemFor(p) {
         for (let i = 0; i < items.length; i++)
             if (items[i].pageId === p)
@@ -103,7 +103,7 @@ Item {
     function enterContent() {
         if (page === "map" && !panel.demo && mapOver.item && mapOver.item.web) { mapOver.item.web.forceActiveFocus(); return; }   // 179: карта тут же
         if (isOverlayPage(page)) { openOverlay(page); return; }
-        const target = page === "exit" ? exitConfirm : (page === "image" ? imagePanel.firstControl : (page === "extend" ? extendPanel.firstOption
+        const target = page === "exit" ? exitConfirm : (page === "image" ? imagePanel.firstControl : page === "extras" ? extrasPanel.firstControl : (page === "extend" ? extendPanel.firstOption
                      : (page === "keys" && keysLoader.item ? keysLoader.item.firstControl : (page === "live" && liveLoader.item ? liveLoader.item.firstControl : null))));
         if (target && target.visible && target.enabled)
             target.forceActiveFocus(Qt.TabFocusReason);
@@ -129,7 +129,7 @@ Item {
     onFocusNowChanged: {
         const f = focusNow;
         if (!f || !panel.visible) return;
-        const pages = [backPage, extendPage, livePage, imagePage, consolePage, overPage, exitPage];
+        const pages = [backPage, extendPage, livePage, imagePage, extrasPage, consolePage, overPage, exitPage];
         for (let i = 0; i < pages.length; i++) {
             const pf = pages[i];
             if (!pf.visible || !pf.interactive) continue;
@@ -430,8 +430,10 @@ Item {
                     }
                     PauseItem { id: mapBtn; pageId: "map"; visible: panel.gta6; text: qsTr("Карта GTA VI"); KeyNavigation.up: liveBtn; KeyNavigation.down: keysBtn }
                     PauseItem { id: keysBtn; pageId: "keys"; text: qsTr("Клавіші"); KeyNavigation.up: mapBtn; KeyNavigation.down: imageBtn }
-                    PauseItem { id: imageBtn; pageId: "image"; text: qsTr("Зображення"); KeyNavigation.up: keysBtn; KeyNavigation.down: consoleBtn }
-                    PauseItem { id: consoleBtn; pageId: "console"; text: qsTr("Керування приставкою"); KeyNavigation.up: imageBtn; KeyNavigation.down: homeBtn }
+                    PauseItem { id: imageBtn; pageId: "image"; text: qsTr("Зображення"); KeyNavigation.up: keysBtn; KeyNavigation.down: extrasBtn }
+                    // 180: занурення, підказки, переклад гри — перемикачі (AnyPlayExtras, те саме, що вкладка «Налаштування»)
+                    PauseItem { id: extrasBtn; pageId: "extras"; text: qsTr("Налаштування"); KeyNavigation.up: imageBtn; KeyNavigation.down: consoleBtn }
+                    PauseItem { id: consoleBtn; pageId: "console"; text: qsTr("Керування приставкою"); KeyNavigation.up: extrasBtn; KeyNavigation.down: homeBtn }
                     PauseItem { id: homeBtn; pageId: "home"; text: panel.admin ? qsTr("Панель адміна") : qsTr("Головне вікно AnyPlay"); KeyNavigation.up: consoleBtn; KeyNavigation.down: walletBtn }
                     // AnyPlay 110: баланс і підтримка, не виходячи з гри (відкривається головне вікно на потрібній вкладці)
                     PauseItem { id: walletBtn; pageId: "wallet"; visible: !panel.admin && panel.cloud.hasWallet === true; text: qsTr("Баланс"); KeyNavigation.up: homeBtn; KeyNavigation.down: supportBtn }
@@ -628,6 +630,19 @@ Item {
                             sess: panel.sess
                             navLeft: imageBtn
                             onQualityPicked: (level, from) => panel.qualityPicked(level, from)
+                        }
+                    }
+
+                    // 180: налаштування — додаткові можливості з перемикачами
+                    PageFlick {
+                        id: extrasPage
+                        visible: panel.page === "extras"
+                        AnyPlayExtras {
+                            id: extrasPanel
+                            width: content.width - 14   // перемикачі не під смугою прокрутки
+                            inGame: true
+                            demo: panel.demo
+                            navLeft: extrasBtn
                         }
                     }
 

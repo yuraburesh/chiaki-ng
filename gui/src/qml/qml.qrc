@@ -49,6 +49,7 @@
     <file>AnyPlayHud.qml</file>
     <file>AnyPlayRumbleEdge.qml</file>
     <file>AnyPlayImage.qml</file>
+    <file>AnyPlayExtras.qml</file>
     <file>AnyPlayQualityHint.qml</file>
     <file>StreamMenuWindow.qml</file>
     <file>ConfirmDialog.qml</file>

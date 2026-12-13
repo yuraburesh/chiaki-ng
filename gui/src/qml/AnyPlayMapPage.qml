@@ -210,25 +210,8 @@ Item {
                         v.homeUrl = address;
                         v.url = address;
                     }
-                    // 176: Google не пускає увійти у вбудованому браузері («браузер небезпечний»). На сторінках входу Google
-                    // назва браузера Firefox (так робить і qutebrowser на тому ж рушії), на карті звичайний Chrome
-                    property string chromeUA: ''
-                    readonly property string firefoxUA: Qt.platform.os === 'osx'
-                        ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0'
-                        : Qt.platform.os === 'linux' ? 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'
-                        : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0'
-                    function isGoogleLogin(u) {
-                        const h = String(u).replace(/^https?:\\/\\//, '').split(/[\\/?#:]/)[0].toLowerCase();
-                        return /^accounts\\.google\\.[a-z.]+$/.test(h) || h === 'accounts.youtube.com';
-                    }
-                    function pickUA(u) {
-                        if (!v.chromeUA) v.chromeUA = String(v.profile.httpUserAgent);
-                        const want = v.isGoogleLogin(u) ? v.firefoxUA : (v.isMapUrl(u) ? v.chromeUA : '');
-                        if (want && String(v.profile.httpUserAgent) !== want) v.profile.httpUserAgent = want;
-                    }
                     onContextMenuRequested: (request) => request.accepted = true
                     onNavigationRequested: (request) => {
-                        if (request.isMainFrame) v.pickUA(request.url);
                         // вбудовані частини сторінки (реклама, вхід) — як є; сама сторінка — лише сайт карти
                         // 174: переадресації й форми (вхід Google іде через кілька доменів Google) — завжди; у браузер лише клац на чуже посилання
                         if (!request.isMainFrame || v.isMapUrl(request.url) || v.isLoginUrl(request.url)
@@ -241,11 +224,9 @@ Item {
                     onNewWindowRequested: (request) => {
                         if (v.isLoginUrl(request.requestedUrl)) {
                             if (!v.loginWin) {
-                                v.loginWin = Qt.createQmlObject('import QtQuick; import QtQuick.Window; import QtWebEngine; Window { id: lw; width: 520; height: 680; title: \\'Вхід\\'; color: \\'#120b22\\'; property alias view: w; signal nav(url u); WebEngineView { id: w; anchors.fill: parent; onWindowCloseRequested: lw.close(); onNavigationRequested: (r) => { if (r.isMainFrame) lw.nav(r.url); r.accept(); } } }', v, 'anyplayMapLogin');
-                                v.loginWin.nav.connect((u) => v.pickUA(u));
+                                v.loginWin = Qt.createQmlObject('import QtQuick; import QtQuick.Window; import QtWebEngine; Window { id: lw; width: 520; height: 680; title: \\'Вхід\\'; color: \\'#120b22\\'; property alias view: w; WebEngineView { id: w; anchors.fill: parent; onWindowCloseRequested: lw.close() } }', v, 'anyplayMapLogin');
                                 v.loginWin.view.profile = v.profile;
                             }
-                            v.pickUA(request.requestedUrl);
                             request.openIn(v.loginWin.view);
                             v.loginWin.show(); v.loginWin.raise(); v.loginWin.requestActivate();
                             return;
@@ -284,7 +265,11 @@ Item {
                 try { mp.web.profile.httpAcceptLanguage = lang === "uk" ? "uk,ru;q=0.9" : lang + ",en;q=0.8"; } catch (e) {}
                 mp.web.pageSaid.connect((w) => { if (w === 'back') mp.backToMenu(); else if (w === 'game') mp.backToGame(); });
                 // звичайний Chrome замість «QtWebEngine» у назві браузера: інакше Google не пускає увійти у вбудованому вікні
-                try { mp.web.profile.httpUserAgent = String(mp.web.profile.httpUserAgent).replace(/\s*QtWebEngine\/[\d.]+/, ''); } catch (e) {}
+                // 178: Google не пускає увійти у вбудованому браузері («браузер небезпечний»), тож профіль карти назвається
+                // Firefox (так робить qutebrowser на тому ж рушії). Лише один раз, до першої сторінки: зміна назви браузера
+                // під час переходу на іншу сторінку валить програму (177 падала при вході через Google)
+                const ff = Qt.platform.os === "osx" ? "Macintosh; Intel Mac OS X 10.15" : Qt.platform.os === "linux" ? "X11; Linux x86_64" : "Windows NT 10.0; Win64; x64";
+                try { mp.web.profile.httpUserAgent = "Mozilla/5.0 (" + ff + "; rv:146.0) Gecko/20100101 Firefox/146.0"; } catch (e) {}
                 mp.loadControl(() => { mp.web.controlCode = mp.control; mp.web.start(mp.siteUrl()); });
             }
             // 174: щипок двома пальцями на тачпаді — зум карти біля пальців (вбудований браузер сам щипок карті не передає)

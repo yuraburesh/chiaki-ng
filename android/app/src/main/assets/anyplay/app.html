@@ -601,6 +601,36 @@ main{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 #pmText .actions .btn{flex:1 1 auto}
 #pmText .actions .btn:only-child{flex:0 0 auto}
 #pmText .sysline{font-style:italic;opacity:.75}
+/* 185: трансляція в меню гри компактно */
+#pmText .lvst{display:flex;align-items:center;gap:10px;margin-top:2px}
+#pmText .lvst .lead{flex:1 1 auto;min-width:0;margin:0;max-width:none}
+#pmText .lvst .btn{flex:0 0 auto}
+#pmText .lvurl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;opacity:.8}
+#pmText .lvrow{flex-wrap:nowrap;margin-top:8px}
+#pmText .lvrow .btn{flex:1 1 0;min-width:0;white-space:nowrap}
+#pmText .lvtabs{margin:0 0 10px}
+#pmText .lvtabs button{white-space:nowrap}
+#pmText .lvctl{border:1px solid #7fe6ff66;background:#7fe6ff14;padding:6px 6px 6px 10px;margin:0 0 8px}
+#pmText .lvcap{margin:12px 0 2px!important}
+#pmText .lvp{display:flex;align-items:center;gap:8px;min-height:38px;border-bottom:1px solid var(--hair);padding:3px 0}
+#pmText .lvp .t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+#pmText .lvp .t small{margin-left:8px;color:var(--faint);font-size:12.5px}
+#pmText .lvp .t .chip{margin-left:8px}
+#pmText .lvp .btn{flex:0 0 auto}
+#pmText .lvp .sw{margin-left:0}
+#pmText .lvp .lvx{min-width:0;padding-left:10px;padding-right:10px}
+#pmText .lvsw{border-bottom:0;margin-top:4px}
+#pmText .lvvol{display:flex;gap:16px;margin-top:6px}
+#pmText .lvvol label{flex:1 1 0;display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mute);min-width:0}
+#pmText .lvvol input{flex:1 1 auto;min-width:0}
+#pmText .lvin{flex-wrap:nowrap;margin-top:8px}
+#pmText .lvin .field{flex:1 1 auto;min-width:0;height:40px;padding:0 10px}
+#pmText .lvin .btn{flex:0 0 auto!important}
+#pmText .lvfr{max-height:none}
+#pmText .lvp .btn,#pmText .lvst .btn,#pmText .lvin .btn,#pmText .lvrow .btn{width:auto}
+#pmText .lvrow,#pmText .lvin{flex-direction:row}
+#pmText .lvchat p{margin:0;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pmText .lvchat p+p{margin-top:3px}
 
 /* 153: телефон вертикально */
 @media (max-width:700px) and (orientation:portrait),(max-width:520px){
@@ -2503,7 +2533,9 @@ function renderFit(){
   const box = $('fitBox'); if(!box) return;
   const f = nativeJson('fit');
   if(!f || !f.mode){ box.innerHTML = ''; return; }
-  const opt = [['fill', T('Розтягнути')], ['cover', T('Заповнити')], ['contain', T('Як є')]];
+  // 185: лише «Як є» (типово) і «Заповнити»; старе «Розтягнути» показуємо як «Як є»
+  const opt = [['contain', T('Як є')], ['cover', T('Заповнити')]];
+  if(f.mode !== 'cover') f.mode = 'contain';
   const hint = {fill: T('Картинка на весь екран, трохи розтягнута вшир.'), cover: T('На весь екран без розтягування, краї зверху й знизу обрізано.'), contain: T('Уся картинка без змін, по боках чорні смуги.')};
   box.innerHTML = T('<p class="cap mt">Розмір картинки</p>') + '<div class="seg fitseg">' + opt.map(o => '<button type="button" class="' + (o[0] === f.mode ? 'on' : '') + '" data-fit="' + o[0] + '">' + o[1] + '</button>').join('')
     + '</div><p class="small" style="margin-top:6px">' + (hint[f.mode] || '') + '</p>';
@@ -2597,7 +2629,7 @@ function fSet(on){ document.body.classList.toggle('friends', !!on); }
 const fFeat = k => !F || !F.features || F.features[k] !== false;
 /** Список друзів з сервера; старий сервер (без друзів) — вкладки «Друзі» немає */
 async function fLoad(force){
-  if(MODE === 'single' || fLoading || (MODE === 'menu' ? G.admin || G.helperOf : H.admin || !H.loggedIn)) return;
+  if(MODE === 'single' || fLoading || (MODE === 'menu' ? (G.admin && !webLive()) || G.helperOf : H.admin || !H.loggedIn)) return;
   const handing = H.state === 'other_device' || (H.session && (H.session.handoff || H.session.handoffOffer));
   if(!force && Date.now() - fAt < (view === 'friends' || handing ? 15000 : 120000)) return;
   fLoading = true; fAt = Date.now();
@@ -2935,6 +2967,7 @@ function ahBox(){
 }
 /** Меню гри → «Друзі»: передати гру другу (власник броні) або повернути її (друг) */
 function pmFriends(){
+  const wl = liveInfo(); if(wl && wl.web) return liveBoxWeb(wl);   // 185: гра в браузері: трансляція, голос і чат, друзі як на ПК
   if(G.helperOf) return T('<p class="cap">Гра друга</p><p class="lead">Цю гру тобі передав ') + esc(G.helperOf) + T(', це час його броні. Він може будь-коли повернути гру собі — тоді вона тут зупиниться. Пройшов складне місце? Поверни гру сам.</p>')
     + T('<div class="actions"><button type="button" class="btn" data-hand="giveback">Повернути гру</button></div>');
   if(G.admin) return liveBox().replace(' style="margin-top:14px"', '');   // 181: власнику лише трансляція (друзів у нього немає)
@@ -2958,6 +2991,58 @@ function pmFriends(){
 // ── 124: трансляція з телефона (AnyPlayLive.kt): друзі дивляться гру за посиланням у будь-якому браузері чи Telegram ──
 let LV = null, liveT = 0;
 function liveInfo(){ return nativeJson('live'); }
+function webLive(){ const l = liveInfo(); return !!(l && l.web); }
+// ── 185: гра в браузері: «Друзі й трансляція» як у програмі на ПК, три вкладки, щоб усе вміщалось без прокрутки ──
+let lvTab = 'live', lvRm = 0;
+function liveBoxWeb(l){
+  LV = l;
+  const on = l.state === 'on', v = l.viewers || [];
+  const tabs = [['live', T('Трансляція')], ['voice', T('Голос і чат')], ['friends', T('Друзі')]];
+  let h = '<div class="seg fitseg lvtabs">' + tabs.map(t => '<button type="button" data-lvtab="' + t[0] + '" class="' + (lvTab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
+  if(l.ctl) h += '<div class="lvst lvctl"><p class="lead">' + T('Керує {0}. Твої кнопки зараз не діють.', esc(l.ctl.name)) + '</p><button type="button" class="btn sm" data-live="take">' + T('Забрати керування') + '</button></div>';
+  if(lvTab === 'live'){
+    if(!on) return h + T('<p class="small">Друзі дивляться за посиланням у браузері чи Telegram, без програми. Твоя гра не гальмуватиме, але потрібна швидкість віддачі 10–15 Мбіт/с, краще через Wi-Fi.</p>')
+      + '<div class="actions"><button type="button" class="btn" data-live="start" data-arg="1">' + T('Почати трансляцію') + '</button></div>';
+    h += '<div class="lvst"><p class="lead">' + T('В ефірі. Глядачів: ') + v.length + T(' з ') + l.maxViewers + '.</p><button type="button" class="btn ghost sm" data-live="stop">' + T('Зупинити') + '</button></div>';
+    if(l.webLink) h += '<p class="small lvurl">' + esc(l.webLink.replace(/^https?:\/\//, '')) + '</p>'
+      + '<div class="actions lvrow"><button type="button" class="btn" data-live="share">' + T('Надіслати посилання') + '</button><button type="button" class="btn ghost" data-live="copy">' + T('Копіювати') + '</button></div>';
+    h += '<p class="cap lvcap">' + T('Глядачі') + '</p>';
+    h += v.length ? v.map(x => '<div class="lvp"><span class="t">' + esc(x.name) + (x.friend ? '<small>' + T('друг') + '</small>' : '') + (x.control ? '<span class="chip ok">' + T('керує') + '</span>' : '') + '</span>'
+        + (x.friend && l.canHelp && !x.control ? '<button type="button" class="btn ghost sm" data-live="give" data-arg="' + x.id + '">' + T('Дати керування') + '</button>' : '')
+        + '<button type="button" class="btn ghost bad sm" data-live="kick" data-arg="' + x.id + '">' + T('Прибрати') + '</button></div>').join('')
+      : '<p class="small">' + T('Поки нікого. Надішли посилання друзям.') + '</p>';
+    h += '<div class="lvp lvsw"><span class="t">' + T('Звук гри для глядачів') + '</span>' + '<button type="button" class="sw' + (l.gameAudio ? ' on' : '') + '" data-live="gameAudio" data-arg="' + (l.gameAudio ? '0' : '1') + '" aria-pressed="' + !!l.gameAudio + '"><i></i></button></div>';
+    return h;
+  }
+  if(lvTab === 'voice'){
+    h += '<div class="lvp lvsw"><span class="t">' + T('Мікрофон для глядачів') + '<small>' + (l.mic ? T('глядачі тебе чують') : T('вимкнено')) + '</small></span>'
+      + '<button type="button" class="sw' + (l.mic ? ' on' : '') + '" data-live="mic" data-arg="' + (l.mic ? '0' : '1') + '" aria-pressed="' + !!l.mic + '"' + (l.micOk && on ? '' : ' disabled') + '><i></i></button></div>';
+    h += '<div class="lvvol"><label>' + T('Гра') + '<input type="range" min="0" max="100" value="' + (+l.volGame || 0) + '" data-vol="g"></label><label>' + T('Голоси') + '<input type="range" min="0" max="100" value="' + (+l.volVoice || 0) + '" data-vol="v"></label></div>';
+    if(!on) return h + '<p class="small">' + T('Чат і голос з\'являться, коли почнеш трансляцію.') + '</p>';
+    const chat = (l.chat || []).slice(matchMedia('(max-height:560px)').matches ? -3 : -7);
+    h += '<p class="cap lvcap">' + T('Чат') + '</p>' + (chat.length ? '<div class="lvchat">' + chat.map(c => c.name ? '<p class="small"><b>' + esc(c.name) + ':</b> ' + esc(c.text) + '</p>' : '<p class="small sysline">' + esc(c.text) + '</p>').join('') + '</div>' : '<p class="small">' + T('Повідомлень ще немає.') + '</p>')
+      + '<div class="actions lvin"><input id="liveMsg" class="field" type="text" maxlength="300" placeholder="' + esc(T('Написати глядачам')) + '"><button type="button" class="btn ghost" data-live="chat">' + T('Надіслати') + '</button></div>';
+    return h;
+  }
+  // друзі: запросити дивитись, дати керування тим, хто дивиться, додати й прибрати
+  if(!F && !fLoading){ fAt = 0; fLoad(true); }
+  const watching = new Map(v.filter(x => x.userId).map(x => [x.userId, x]));
+  const fr = F ? (F.friends || []) : null;
+  if(!fr) h += '<p class="small">' + T('Завантажуємо…') + '</p>';
+  else if(!fr.length) h += '<p class="small">' + T('Друзів поки немає. Додай друга за кодом чи ніком нижче.') + '</p>';
+  else h += '<div class="lvfr">' + fr.map(f => {
+      const w = watching.get(f.id), nm = esc(f.name);
+      if(lvRm === f.id) return '<div class="lvp"><span class="t">' + T('Прибрати {0} з друзів?', nm) + '</span><button type="button" class="btn bad sm" data-lvfr="rm" data-id="' + f.id + '">' + T('Прибрати') + '</button><button type="button" class="btn ghost sm" data-lvfr="no">' + T('Ні') + '</button></div>';
+      return '<div class="lvp"><span class="t">' + nm + '<small>' + (w ? (w.control ? T('керує') : T('дивиться')) : f.playing ? T('грає') : '') + '</small></span>'
+        + (w ? (l.canHelp && !w.control ? '<button type="button" class="btn ghost sm" data-live="give" data-arg="' + w.id + '">' + T('Дати керування') + '</button>' : '')
+             : (on ? '<button type="button" class="btn ghost sm" data-live="invite" data-arg="' + f.id + '">' + T('Запросити') + '</button>' : ''))
+        + '<button type="button" class="btn ghost bad sm lvx" data-lvfr="ask" data-id="' + f.id + '" aria-label="' + esc(T('Прибрати з друзів')) + '">✕</button></div>';
+    }).join('') + '</div>';
+  if(F && F.incoming && F.incoming.length) h += F.incoming.map(q => '<div class="lvp"><span class="t">' + esc(q.from.name) + '<small>' + T('хоче дружити') + '</small></span><button type="button" class="btn sm" data-fdo="accept" data-id="' + q.id + '">' + T('Прийняти') + '</button><button type="button" class="btn ghost sm" data-fdo="decline" data-id="' + q.id + '">' + T('Ні') + '</button></div>').join('');
+  h += '<div class="actions lvin"><input id="lvAdd" class="field" type="text" maxlength="64" placeholder="' + esc(T('Код чи нік друга')) + '"><button type="button" class="btn ghost" data-lvfr="add">' + T('Додати') + '</button></div>';
+  if(F && F.me && F.me.code) h += '<p class="small lvurl">' + T('Мій код друга: ') + '<b>' + esc(F.me.code) + '</b> <button type="button" class="lnk" data-lvfr="code">' + T('Копіювати') + '</button></p>';
+  return h;
+}
 function liveBox(){
   LV = liveInfo();
   if(!LV) return '';
@@ -2973,26 +3058,44 @@ function liveBox(){
   }
   if(st === 'starting') return h + '<p class="lead">' + esc(LV.text || T('Запускаю трансляцію…')) + '</p><div class="spin"></div>';
   const v = LV.viewers || [];
-  h += '<p class="lead">' + (st === 'reconnecting' ? esc(LV.text) : T('В ефірі. Глядачів: ') + v.length + T(' з ') + LV.maxViewers + '.') + '</p>';
+  // 185: усе вміщається в меню гри без прокрутки (iPhone горизонтально): стан і «Зупинити» в одному рядку,
+  // посилання одним рядком без https://, «Надіслати» й «Копіювати» поруч, у чаті останні рядки
+  const stop = '<button type="button" class="btn ghost sm" data-live="stop">' + T('Зупинити') + '</button>';
+  h += '<div class="lvst"><p class="lead">' + (st === 'reconnecting' ? esc(LV.text) : T('В ефірі. Глядачів: ') + v.length + T(' з ') + LV.maxViewers + '.') + '</p>' + stop + '</div>';
   if(LV.webLink){
-    h += T('<div class="row"><span><span class="t">Посилання для всіх</span><span class="s">') + esc(LV.webLink) + '</span></span></div>'
+    h += '<p class="small lvurl">' + esc(LV.webLink.replace(/^https?:\/\//, '')) + '</p>'
       + T('<div class="actions"><button type="button" class="btn" data-live="share">Надіслати посилання</button>')
       + T('<button type="button" class="btn ghost" data-live="copy">Копіювати</button></div>');
   }
   if(v.length) h += T('<p class="small" style="margin-top:6px">Дивляться: ') + v.map(x => esc(x.name)).join(', ') + '</p>';
-  const chat = (LV.chat || []).slice(-8);
+  const chat = (LV.chat || []).slice(matchMedia('(max-height:560px)').matches ? -3 : -8);
   h += T('<p class="cap" style="margin-top:10px">Чат</p>')
     // 153: рядки без імені (службові: «X дивиться») — без «:» спереду, приглушено курсивом
-    + (chat.length ? chat.map(c => c.name ? '<p class="small"><b>' + esc(c.name) + ':</b> ' + esc(c.text) + '</p>' : '<p class="small sysline">' + esc(c.text) + '</p>').join('') : T('<p class="small">Повідомлень ще немає.</p>'))
+    + (chat.length ? '<div class="lvchat">' + chat.map(c => c.name ? '<p class="small"><b>' + esc(c.name) + ':</b> ' + esc(c.text) + '</p>' : '<p class="small sysline">' + esc(c.text) + '</p>').join('') + '</div>' : T('<p class="small">Повідомлень ще немає.</p>'))
     + T('<div class="actions"><input id="liveMsg" class="field" type="text" maxlength="300" placeholder="Написати глядачам" style="flex:1 1 160px;min-width:0">')
     + T('<button type="button" class="btn ghost" data-live="chat">Надіслати</button></div>');
-  h += '<div class="actions">' + (LV.web ? '' : '<button type="button" class="btn ghost" data-live="audio" data-arg="' + (LV.gameAudio ? '0' : '1') + '">' + (LV.gameAudio ? T('Вимкнути звук гри для глядачів') : T('Увімкнути звук гри для глядачів')) + '</button>')
-    + T('<button type="button" class="btn ghost" data-live="stop">Зупинити трансляцію</button></div>');
+  if(!LV.web) h += '<div class="actions"><button type="button" class="btn ghost" data-live="audio" data-arg="' + (LV.gameAudio ? '0' : '1') + '">' + (LV.gameAudio ? T('Вимкнути звук гри для глядачів') : T('Увімкнути звук гри для глядачів')) + '</button></div>';
   if(LV.sentKbps) h += T('<p class="small">Відправляю глядачам ') + (LV.sentKbps / 1000).toFixed(1) + T(' Мбіт/с.</p>');
   return h;
 }
 function liveWire(){
   const box = $('pmText'); if(!box) return;
+  const sr = box.querySelector('[data-live="share"]');
+  if(sr){ const row = sr.parentNode; row.classList.add('lvrow'); fitRow(row); }
+  box.querySelectorAll('.lvtabs').forEach(fitRow);
+  box.querySelectorAll('[data-lvtab]').forEach(b => b.onclick = () => { haptic(); lvTab = b.dataset.lvtab; lvRm = 0; pmRender(); });
+  box.querySelectorAll('[data-vol]').forEach(r => r.oninput = () => { try { native.liveDo('vol', r.dataset.vol + ':' + r.value); } catch(e) {} });
+  box.querySelectorAll('[data-lvfr]').forEach(b => b.onclick = async () => {
+    haptic(); const d = b.dataset.lvfr, id = +b.dataset.id || 0;
+    if(d === 'ask'){ lvRm = id; pmRender(); return; }
+    if(d === 'no'){ lvRm = 0; pmRender(); return; }
+    if(d === 'rm'){ lvRm = 0; await fPost('/api/miniapp/friends/remove', {friendId: id}, T('Прибрано з друзів')); return; }
+    if(d === 'code'){ if(F && F.me && F.me.code) copy(F.me.code); return; }
+    if(d === 'add'){ const i = $('lvAdd'); let v = i ? i.value.trim() : ''; if(!v) return;
+      const m = v.match(/fr_([A-Za-z0-9]+)/), code = m ? m[1] : (/^[A-HJ-NP-Za-hj-np-z2-9]{6}$/.test(v) ? v : '');
+      const r = await fPost('/api/miniapp/friends/add', code ? {code: code.toUpperCase()} : {username: v.replace(/^@/, '')});
+      if(r) toast(r.json.already ? T('Ви вже друзі.') : r.json.requested ? T('Запит надіслано: друг підтвердить його в боті.') : T('Друга додано ✓')); }
+  });
   box.querySelectorAll('[data-live]').forEach(b => b.onclick = () => {
     haptic();
     const a = b.dataset.live;
@@ -3001,12 +3104,13 @@ function liveWire(){
     if(a === 'chat'){ const i = $('liveMsg'); const t = i ? i.value.trim() : ''; if(!t) return; try { native.liveDo('chat', t); } catch(e) {} i.value = ''; return; }
     try { native.liveDo(a, b.dataset.arg || ''); } catch(e) {}
     setTimeout(() => { if(pmSel === 'friends') pmRender(); }, 400);
+    setTimeout(() => { if(pmSel === 'friends') pmRender(); }, 1500);   // 185: прибрати, дати керування, мікрофон — відповідь сервера довша
   });
   // поки відкрито «Друзі», стан трансляції оновлюється (не перебиваючи введення повідомлення)
   clearInterval(liveT);
   liveT = setInterval(() => {
     if(pmSel !== 'friends' || !$('pmText')){ clearInterval(liveT); return; }
-    const a = document.activeElement; if(a && a.id === 'liveMsg') return;
+    const a = document.activeElement; if(a && (a.id === 'liveMsg' || a.id === 'lvAdd' || a.dataset.vol)) return;
     const n = liveInfo(); if(n && JSON.stringify(n) !== JSON.stringify(LV)) pmRender();
   }, 2000);
 }

@@ -2,6 +2,7 @@
 // Усі iPhone та iPad з iOS 15 мають апаратний H.265, тож відео завжди H.265 (менше трафіку при тій самій якості).
 import Foundation
 import UIKit
+import Network
 
 struct VideoProfile
 {
@@ -13,7 +14,7 @@ enum Quality
 	static let levels: [(title: String, hint: String, w: UInt32, h: UInt32, fps: UInt32, kbps: UInt32)] = [
 		(tr("Економна"), tr("540p, 30 кадрів: для слабкого або мобільного інтернету"), 960, 540, 30, 6000),
 		(tr("Оптимальна"), tr("720p, 60 кадрів: підходить більшості"), 1280, 720, 60, 10000),
-		(tr("Максимальна"), tr("1080p, 60 кадрів: потрібен швидкий Wi-Fi"), 1920, 1080, 60, 15000)]
+		(tr("Максимальна"), tr("1080p, 60 кадрів: лише через Wi-Fi, на мобільному інтернеті буде 720p"), 1920, 1080, 60, 15000)]
 
 	private static let d = UserDefaults.standard
 
@@ -31,9 +32,28 @@ enum Quality
 
 	static var name: String { (auto ? tr("Авто: ") : "") + levels[level].title }
 
+	// 183: через мобільний інтернет 1080p не проходить (сервер у Варшаві, оператор ріже швидкість): там щонайбільше 720p.
+	// Вибір людини не змінюється: удома через Wi-Fi знову буде «Максимальна»
+	private static let monitor: NWPathMonitor = {
+		let m = NWPathMonitor()
+		m.pathUpdateHandler = { p in
+			let c = p.usesInterfaceType(.cellular) && !p.usesInterfaceType(.wifi) && !p.usesInterfaceType(.wiredEthernet)
+			Quality.lock.lock(); Quality.cell = c; Quality.lock.unlock()
+		}
+		m.start(queue: DispatchQueue(label: "anyplay.net"))
+		return m
+	}()
+	private static let lock = NSLock()
+	private static var cell = false
+	static var cellular: Bool { _ = monitor; lock.lock(); defer { lock.unlock() }; return cell }
+	/** Рівень, з яким підключаємось зараз (через мобільний інтернет не вище «Оптимальної») */
+	static var effectiveLevel: Int { cellular ? min(level, 1) : level }
+
+	static func startWatching() { _ = monitor }
+
 	static var profile: VideoProfile
 	{
-		let l = levels[level]
+		let l = levels[effectiveLevel]
 		return VideoProfile(width: l.w, height: l.h, fps: l.fps, bitrate: l.kbps)
 	}
 

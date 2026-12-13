@@ -26,6 +26,12 @@ data class StreamStatePsnFailed(val error: ErrorCode, val step: Int = 0, val dia
 
 class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, val logVerbose: Boolean, val input: StreamInput)
 {
+	companion object
+	{
+		/** 183: коли PSN востаннє не пробив з'єднання (мобільний оператор не пускає) */
+		@Volatile var psnFailedAt = 0L
+	}
+
 	var session: Session? = null
 		private set
 
@@ -114,7 +120,12 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 				psnFallback = null   // нова спроба через PSN — і запасний шлях напряму знову можливий
 				everConnected = false
 				val relay = connectInfo.relay
-				if(!relayTried && !relay.isNullOrEmpty() && haveKeys(connectInfo))
+				// 183: спершу напряму через PSN, як PlayStation Portal і програма для комп'ютера (без тунелю у Варшаву: менше
+				// втрат і затримки). Сервер — запасний шлях, коли PSN не пробив; після такої невдачі 30 хв одразу через сервер
+				val psnFailedRecently = System.currentTimeMillis() - psnFailedAt < 30 * 60 * 1000L
+				if(!psnFailedRecently)
+					AnyPlayDiag.i(tr("Підключення напряму через PSN (сервер AnyPlay — запасний шлях)"))
+				if(!relayTried && psnFailedRecently && !relay.isNullOrEmpty() && haveKeys(connectInfo))
 				{
 					relayTried = true
 					relayPsn = connectInfo
@@ -147,6 +158,8 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 						else
 						{
 							val step = session.psnStep()
+							if(step >= 5)
+								psnFailedAt = System.currentTimeMillis()
 							val diag = ChiakiPsn.diag()
 							AnyPlayDiag.e("PSN connect failed: step $step, error ${err.value} ($err), HTTP ${diag.http}, curl ${diag.curl}: ${diag.line}")
 							val failed = StreamStatePsnFailed(err, step, diag)

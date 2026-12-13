@@ -101,6 +101,7 @@ Item {
     }
     // перейти з лівого стовпця у вміст праворуч (Enter або →)
     function enterContent() {
+        if (page === "map" && !panel.demo && mapOver.item && mapOver.item.web) { mapOver.item.web.forceActiveFocus(); return; }   // 179: карта тут же
         if (isOverlayPage(page)) { openOverlay(page); return; }
         const target = page === "exit" ? exitConfirm : (page === "image" ? imagePanel.firstControl : (page === "extend" ? extendPanel.firstOption
                      : (page === "keys" && keysLoader.item ? keysLoader.item.firstControl : (page === "live" && liveLoader.item ? liveLoader.item.firstControl : null))));
@@ -650,7 +651,7 @@ Item {
                     // головне вікно, баланс, підтримка: що відкриється (самим фокусом не відкриваємо)
                     PageFlick {
                         id: overPage
-                        visible: panel.isOverlayPage(panel.page)
+                        visible: panel.isOverlayPage(panel.page) && (panel.page !== "map" || panel.demo)   // 179: карта сама в цій частині меню
                         ColumnLayout {
                             width: content.width
                             spacing: 12
@@ -831,18 +832,47 @@ Item {
     }
 
     // 171: карта GTA VI поверх гри (сайт gta6map.io; 172: керування клавіатурою й джойстиком). Створюється, коли її вперше відкрили, далі лише ховається.
+    // 179: та сама карта й прямо в правій частині меню паузи (пункт «Карта GTA VI»): одна сторінка сайту, без перезавантаження
+    // при переході між частиною меню й повним екраном
     Loader {
         id: mapOver
         property bool wanted: false
-        anchors.fill: parent
-        z: 50
-        active: wanted && !panel.demo
-        visible: panel.overlay === "map" && panel.visible && status === Loader.Ready
-        sourceComponent: AnyPlayMapPage {
-            onBackToGame: { panel.closeOverlay(true); panel.resume(); }
-            onBackToMenu: panel.closeOverlay(false)
+        readonly property bool full: panel.overlay === "map"
+        readonly property bool inPanel: panel.page === "map" && panel.overlay === "" && content.visible
+        property rect box: Qt.rect(0, 0, 0, 0)
+        function syncBox() {
+            const p = content.mapToItem(mapOver.parent, 12, 12);
+            box = Qt.rect(p.x, p.y, Math.max(0, content.width - 24), Math.max(0, content.height - 24));
         }
-        onLoaded: if (panel.overlay === "map") item.forceActiveFocus()
+        x: full ? 0 : box.x
+        y: full ? 0 : box.y
+        width: full ? parent.width : box.width
+        height: full ? parent.height : box.height
+        z: full ? 50 : 40
+        active: wanted && !panel.demo
+        visible: (full || inPanel) && panel.visible && status === Loader.Ready
+        onInPanelChanged: if (inPanel) { wanted = true; syncBox(); }
+        Timer { interval: 250; repeat: true; running: mapOver.inPanel; onTriggered: mapOver.syncBox() }   // меню з'являється з анімацією
+        Connections {
+            target: content
+            function onWidthChanged() { mapOver.syncBox(); }
+            function onHeightChanged() { mapOver.syncBox(); }
+            function onXChanged() { mapOver.syncBox(); }
+            function onYChanged() { mapOver.syncBox(); }
+        }
+        Connections {
+            target: panel
+            function onWidthChanged() { Qt.callLater(mapOver.syncBox); }
+            function onHeightChanged() { Qt.callLater(mapOver.syncBox); }
+        }
+        sourceComponent: AnyPlayMapPage {
+            compact: !mapOver.full
+            onBackToGame: { panel.closeOverlay(true); panel.resume(); }
+            // з повного екрана — назад до меню (карта лишається в його правій частині); з частини меню — фокус на список
+            onBackToMenu: { if (mapOver.full) panel.closeOverlay(false); else panel.itemFor(panel.page).forceActiveFocus(Qt.TabFocusReason); }
+            onWantFull: panel.openOverlay("map")
+        }
+        onLoaded: { syncBox(); if (full) item.forceActiveFocus(); }
     }
 
     // сторінка праворуч: прокручується, якщо вікно низьке; з'являється згасанням і коротким зсувом

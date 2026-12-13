@@ -26,6 +26,10 @@ Item {
     readonly property bool available: !!cloud && cloud.webEngine === true && web !== null
     signal backToMenu()
     property bool inGame: true   // 173: false — карту відкрито з головного меню програми, гри немає
+    // 179: карта прямо в правій частині меню паузи (не на весь екран): своя шапка без «← Меню» і «Повернутись у гру»,
+    // замість них «На весь екран»; Esc з карти повертає до списку меню
+    property bool compact: false
+    signal wantFull()
     signal backToGame()
     AnyPlayStyle { id: ap }
 
@@ -64,7 +68,7 @@ Item {
 
     Shortcut {
         sequences: [StandardKey.Cancel]
-        enabled: mp.visible
+        enabled: mp.visible && (!mp.compact || (!!mp.web && mp.web.activeFocus))
         context: Qt.WindowShortcut
         onActivated: mp.backToMenu()
     }
@@ -83,9 +87,11 @@ Item {
                 id: leftBtn
                 anchors.left: parent.left; anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
+                // 179: у частині меню паузи ліворуч «Оновити», праворуч «На весь екран», обидві однакової ширини
+                width: mp.compact ? Math.max(naturalWidth, fullBtn.naturalWidth) : implicitWidth
                 small: true; ghost: true
-                text: qsTr("← Меню")
-                onClicked: mp.backToMenu()
+                text: mp.compact ? qsTr("Оновити") : qsTr("← Меню")
+                onClicked: mp.compact ? mp.reload() : mp.backToMenu()
             }
             Column {
                 anchors.centerIn: parent
@@ -103,7 +109,7 @@ Item {
                     color: ap.faint
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
-                    text: mp.web && mp.web.loading ? qsTr("завантажую…") : mp.inGame ? qsTr("Гра на приставці йде далі. Esc: назад у меню.") : qsTr("Esc: назад у меню.")
+                    text: mp.web && mp.web.loading ? qsTr("завантажую…") : mp.compact ? qsTr("Клацніть по карті, щоб керувати нею. Esc: назад до списку.") : mp.inGame ? qsTr("Гра на приставці йде далі. Esc: назад у меню.") : qsTr("Esc: назад у меню.")
                 }
             }
             Row {
@@ -111,8 +117,9 @@ Item {
                 anchors.right: parent.right; anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
-                ApButton { visible: mp.available; small: true; ghost: true; text: qsTr("Оновити"); onClicked: mp.reload() }
-                ApButton { visible: mp.inGame; small: true; text: qsTr("Повернутись у гру"); onClicked: mp.backToGame() }
+                ApButton { visible: mp.available && !mp.compact; small: true; ghost: true; text: qsTr("Оновити"); onClicked: mp.reload() }
+                ApButton { visible: mp.inGame && !mp.compact; small: true; text: qsTr("Повернутись у гру"); onClicked: mp.backToGame() }
+                ApButton { id: fullBtn; visible: mp.compact; width: Math.max(naturalWidth, leftBtn.naturalWidth); small: true; text: qsTr("На весь екран"); onClicked: mp.wantFull() }
             }
             Rectangle {   // тонка смужка завантаження
                 anchors.left: parent.left; anchors.bottom: parent.bottom

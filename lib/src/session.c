@@ -641,15 +641,11 @@ ctrl_failed:
 	if(err == CHIAKI_ERR_SUCCESS)
 	{
 		CHIAKI_LOGI(session->log, "Senkusha completed successfully");
-		// AnyPlay 159: через тунель (relay у Варшаві) тест вхідного MTU губить відповіді приставки з DF і дає ~1015,
-		// хоча саме відео з приставки проходить і з 1454 (Android із запасними значеннями грає чисто). З таким малим
-		// MTU приставка ріже відео на дрібні пакети, звітує втрати й опускає бітрейт: на Windows сипались артефакти.
-		if(session->mtu_in < 1200)
-		{
-			CHIAKI_LOGI(session->log, "AnyPlay: inbound MTU %u looks wrong (tunnel), using 1454 like the fallback", (unsigned int)session->mtu_in);
-			session->mtu_in = 1454;
-			session->dontfrag = false;
-		}
+		// AnyPlay 182: виміряний вхідний MTU не підміняємо. У 159 замалий MTU (<1200, через тунель у Варшаву) замінювали
+		// на 1454, але тоді великі пакети відео не влазять у тунель і ріжуться на шматки, а мобільні оператори такі
+		// шматки викидають: на iPhone через мобільний інтернет доходив лише останній короткий пакет кожного кадру
+		// (втрати 80+%, чорний екран, звук є). Пакети, менші за виміряний MTU, доходять цілими.
+		CHIAKI_LOGI(session->log, "AnyPlay: MTU in %u out %u", (unsigned int)session->mtu_in, (unsigned int)session->mtu_out);
 	}
 	else if(err == CHIAKI_ERR_CANCELED)
 		QUIT(quit_ctrl);

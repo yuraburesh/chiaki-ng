@@ -1,7 +1,7 @@
 // AnyPlay «Підказки клавіш»: гра показує кнопку геймпада («ПОДНЯТЬ (L2)(R2)», «△ ПРИСЕДАНИЯ»), а поруч,
 // ліворуч від підказки, з'являється клавіша з поточної розкладки AnyPlay («ПКМ», «ЛКМ», «E»).
 // Значки розпізнає програма в кадрі гри (Chiaki.window.keyHints, див. anyplaykeyhints.h); тут лише малювання.
-// Працює, коли граєш на клавіатурі й миші, перемикач «Підказки клавіш у грі» увімкнено і меню закрите.
+// Працює в GTA VI, коли граєш на клавіатурі й миші, перемикач «Підказки клавіш у грі» увімкнено і меню закрите.
 import QtQuick
 
 import org.streetpea.chiaking
@@ -18,12 +18,18 @@ Item {
     Connections { target: Chiaki.settings; function onAnyplayOptionsChanged() { root.opts = Chiaki.settings.anyplayOptions(); } }
     // типово увімкнено (поки налаштування ще не записане — теж)
     readonly property bool enabledByUser: root.opts["key_hints"] !== false
-    readonly property bool wanted: enabledByUser && !hidden && !!Chiaki.session && !Chiaki.session.gamepadMode && Chiaki.window.hasVideo
-    onWantedChanged: Chiaki.window.setKeyHintsActive(wanted)
-    Component.onCompleted: Chiaki.window.setKeyHintsActive(wanted)
+    // розпізнавання потрібне й автоматиці транспорту (180: підказка «ПОДНЯТЬ (L2)(R2)» — міні-гра, не машина),
+    // тож кадр переглядається, навіть коли самі клавіші вимкнено, якщо увімкнено «Автоматично визначати транспорт»
+    // значки знає лише для GTA VI: в інших іграх кадр не переглядаємо (розкладку міняють у меню, тож перевіряємо після нього)
+    property bool gta6: Chiaki.settings.anyplayLayout() === "gta6"
+    onHiddenChanged: gta6 = Chiaki.settings.anyplayLayout() === "gta6"
+    readonly property bool scan: gta6 && (enabledByUser || root.opts["auto_vehicle"] !== false)
+        && !hidden && !!Chiaki.session && !Chiaki.session.gamepadMode && Chiaki.window.hasVideo
+    onScanChanged: Chiaki.window.setKeyHintsActive(scan)
+    Component.onCompleted: Chiaki.window.setKeyHintsActive(scan)
     Component.onDestruction: Chiaki.window.setKeyHintsActive(false)
 
-    visible: wanted && Chiaki.window.keyHints.length > 0
+    visible: scan && enabledByUser && Chiaki.window.keyHints.length > 0
 
     Repeater {
         model: root.visible ? Chiaki.window.keyHints : []

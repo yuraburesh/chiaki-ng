@@ -815,6 +815,62 @@ static void test_input4()
 	}
 }
 
+// 180: спортзал GTA VI. △ біля штанги («ПРИСЕДАНИЯ»), гра ставить опір на L2/R2 і просить «ПОДНЯТЬ (L2)(R2)»
+static void test_gym()
+{
+	const AnyPlayVehicleRules gta6 = AnyPlayVehicleRulesGta6();
+	{
+		// підказку видно раніше, ніж спрацювала б автоматика: транспорт не вмикається взагалі
+		AnyPlayVehicleDetector d;
+		d.Reset(gta6, false, 0);
+		d.Interact(1000);
+		d.TakeLog();
+		d.TriggerPrompt(1500);
+		Feed(d, RES, RES, 1600);
+		CHECK(d.Tick(1700) == 0 && !d.in_vehicle);
+		CHECK(LogHas(d, "міні-гра"));
+		for(int64_t t = 1800; t <= 20000; t += 100)
+		{
+			if(t % 300 == 0)
+				d.TriggerPrompt(t);   // підказка на екрані весь час присідань (знімок ~3 рази на секунду)
+			CHECK(d.Tick(t) == 0);
+		}
+		// присідання скінчились: підказки нема, а опір ще лишився — без нового △ не вмикаємо
+		CHECK(d.Tick(25000) == 0 && !d.in_vehicle);
+		Feed(d, OFF, OFF, 26000);
+		CHECK(d.Tick(26100) == 0 && !d.in_vehicle);
+		// потім звичайна машина: △ і опір на газі — транспорт, як і раніше
+		d.Interact(40000);
+		Feed(d, RES, RES, 41500);
+		CHECK(d.Tick(41600) == +1);
+	}
+	{
+		// автоматика встигла перемкнути (ефект прийшов раніше, ніж програма побачила підказку): за мить назад «пішки»
+		AnyPlayVehicleDetector d;
+		d.Reset(gta6, false, 0);
+		d.Interact(1000);
+		Feed(d, RES, RES, 1500);
+		CHECK(d.Tick(1600) == +1);
+		d.TakeLog();
+		d.TriggerPrompt(2300);
+		CHECK(d.Tick(2300) == -1 && !d.in_vehicle);
+		CHECK(LogHas(d, "назад «пішки»"));
+		// поки опір той самий — не повертаємо транспорт, навіть коли підказка зникла
+		CHECK(d.Tick(6000) == 0 && !d.in_vehicle);
+		CHECK(d.Tick(30000) == 0 && !d.in_vehicle);
+	}
+	{
+		// у машині вже давно (більше 8 с), гра показала підказку з L2/R2: режим не чіпаємо
+		AnyPlayVehicleDetector d;
+		d.Reset(gta6, false, 0);
+		d.Interact(1000);
+		Feed(d, RES, RES, 1500);
+		CHECK(d.Tick(1600) == +1);
+		d.TriggerPrompt(20000);
+		CHECK(d.Tick(20000) == 0 && d.in_vehicle);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	verbose = argc > 1 && std::string(argv[1]) == "-v";
@@ -825,6 +881,7 @@ int main(int argc, char **argv)
 	test_vehicle();
 	test_journal119();
 	test_input4();
+	test_gym();
 	if(failures)
 	{
 		std::printf("%d з %d перевірок не пройшли\n", failures, checks);

@@ -450,6 +450,8 @@ class StreamSession : public QObject
 		// AnyPlay: розкладку змінили під час гри — перечитати її без перепідключення
 		Q_INVOKABLE void reloadControls() { if(anyplay) { anyplay->Load(); SendFeedbackState(); emit ControlProfileChanged(); } }
 		bool GetGamepadMode() const { return gamepad_mode; }
+		// 180: на екрані підказка гри з L2/R2 (міні-гра) — автоматика транспорту не вмикає «Транспорт»
+		void NoteTriggerPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteTriggerPrompt(); }
 		// «Підказки клавіш»: назва клавіші для кнопки геймпада в поточному режимі («ПКМ», «E»), "" — нема
 		QString KeyHintFor(const QString &button) const
 		{

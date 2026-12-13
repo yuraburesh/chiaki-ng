@@ -9382,6 +9382,16 @@ void QmlMainWindow::pollKeyHintDownload()
 // одного невдалого знімка і без випадкових підказок. Клавіші беруться з розкладки щоразу (режим міг змінитись).
 void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
 {
+    // 180: гра просить L2/R2 («ПОДНЯТЬ (L2)(R2)» біля штанги) — міні-гра, автоматика транспорту не має вмикати «Транспорт»
+    if (session) {
+        bool triggers = false;
+        for (const QVariant &v : rows) {
+            const QStringList b = v.toMap().value(QStringLiteral("buttons")).toStringList();
+            triggers |= b.contains(QStringLiteral("L2")) || b.contains(QStringLiteral("R2"));
+        }
+        if (triggers)
+            session->NoteTriggerPrompt();
+    }
     QList<bool> matched(key_hint_tracks.size(), false);
     for (const QVariant &v : rows) {
         const QVariantMap row = v.toMap();

@@ -115,6 +115,9 @@ class AnyPlayInput : public QObject
 		void NoteRumble(uint8_t left, uint8_t right);
 		// empty_*: усі 10 байтів параметрів ефекту нульові (гра прибрала ефект, не змінивши тип)
 		void NoteTriggers(uint8_t type_left, uint8_t type_right, bool empty_left = false, bool empty_right = false);
+		// 180: гра зараз показує підказку з кнопками L2/R2 (міні-гра, як штанга в спортзалі) — це не машина.
+		// Кличе «Підказки клавіш» (розпізнавання кадру), кілька разів на секунду, поки підказку видно.
+		void NoteTriggerPrompt();
 
 		// «Автоматично визначати транспорт»: режим перемикається сам за ефектами курків, △ і вібрацією
 		// (anyplayvehicle.h, правила окремо для GTA V і GTA VI). 115: F (△) режим не перемикає, лише «можлива подія»;

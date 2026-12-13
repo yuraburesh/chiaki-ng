@@ -41,6 +41,10 @@
 // і гальмі (L2), поки сидиш; пішки зі зброєю L2 (приціл) може мати легкий опір, а R2 — ефект «зброя»; без зброї обидва
 // без ефекту. Тому «сів» для GTA V = опір (саме Feedback). Для GTA VI — опір або вібрація, а від помилки зі зброєю
 // захищає «тримаєш приціл/постріл — не рахуємо» і «ефект, що вже був у мить △, — не новий».
+// 180 (Юрій, 13.12: «у спортзалі хотів поприсідати — перемкнуло на транспорт»): у GTA VI міні-ігри (штанга, присідання)
+// після △ ставлять опір на L2/R2, як машина, і просять «ПОДНЯТЬ (L2)(R2)». Тепер програма бачить такі підказки в кадрі
+// («Підказки клавіш», anyplaykeyhints.h) і каже детектору TriggerPrompt: поки гра показує L2/R2 (і ще 1,5 с), «Транспорт»
+// сам не вмикається, а якщо щойно (до 8 с) перемкнуло автоматично — повертає «Пішки» і чекає, поки ефект зникне.
 // Усі рішення пишуться в журнал [anyplay-mode] з причиною і типами курків — пороги підлаштовуємо за журналами (К13).
 #ifndef ANYPLAY_VEHICLE_H
 #define ANYPLAY_VEHICLE_H
@@ -133,6 +137,8 @@ struct AnyPlayVehicleRules
 	int64_t manual_grace_ms = 5000;      // після ручного перемикання (U, F1–F3, вкладка) автоматика мовчить
 	int64_t rumble_recent_ms = 1500;     // вібрація вважається «щойно» стільки
 	int64_t no_effects_warn_ms = 60000;  // стільки гри без жодного ефекту курків — підказати, що автоматика не працюватиме
+	int64_t prompt_hold_ms = 1500;       // 180: гра показала підказку з L2/R2 (міні-гра) — стільки після неї транспорт не вмикаємо
+	int64_t prompt_revert_ms = 8000;     // ... а якщо автоматика ввімкнула транспорт не раніше стількох — повертаємо «пішки»
 };
 
 // GTA V на PS5: «сів» = опір на обох педалях; зброя пішки (R2 «зброя») ніколи не вмикає транспорт
@@ -188,6 +194,9 @@ struct AnyPlayVehicleDetector
 	int64_t last_weapon = -1;      // коли міняли зброю (колесо, кобура, цифри) (-1: ніколи)
 	int64_t last_move = -1;        // коли востаннє тримали W A S D у транспорті (-1: ніколи)
 	int64_t exit_at = -1;          // коли автоматика востаннє вивела «пішки» (-1: ні)
+	int64_t prompt_until = -1;     // 180: до цієї миті гра показує підказку з L2/R2 (міні-гра), -1: нема
+	bool prompt_noted = false;     // у журналі вже сказано про цю підказку
+	int64_t auto_enter_at = -1;    // коли автоматика востаннє ввімкнула «Транспорт» (-1: ні або вже вийшли)
 	uint8_t rumble_l = 0, rumble_r = 0;
 	std::string log;               // причина останнього рішення чи події для журналу; викликач забирає і чистить
 
@@ -277,10 +286,23 @@ struct AnyPlayVehicleDetector
 		keep_lost_since = now;
 	}
 
+	// 180: гра зараз показує підказку з кнопками L2/R2 («ПОДНЯТЬ (L2)(R2)» біля штанги): це міні-гра, не кермо
+	void TriggerPrompt(int64_t now)
+	{
+		if(prompt_until < 0 || now >= prompt_until)
+			prompt_noted = false;
+		prompt_until = now + rules.prompt_hold_ms;
+	}
+	bool PromptNow(int64_t now) const
+	{
+		return prompt_until >= 0 && now < prompt_until;
+	}
+
 	// Гравець перемкнув сам (U, F1–F3, вкладка): приймаємо і кілька секунд не сперечаємось
 	void Manual(bool vehicle, int64_t now)
 	{
 		in_vehicle = vehicle;
+		auto_enter_at = -1;
 		manual_until = now + rules.manual_grace_ms;
 		f_at = -1;
 		act_at = -1;
@@ -498,6 +520,33 @@ struct AnyPlayVehicleDetector
 			f_at = -1;
 			return 0;
 		}
+		if(PromptNow(now))
+		{
+			// 180: гра просить натиснути L2/R2 (міні-гра): ефекти на курках від неї, не від машини
+			if(in_vehicle && auto_enter_at >= 0 && now - auto_enter_at <= rules.prompt_revert_ms)
+			{
+				Note("гра просить L2/R2 (міні-гра, наприклад штанга): це не транспорт, назад «пішки» (" + TrigText() + ")");
+				prompt_noted = true;
+				const int r = Switch(false, now);
+				exit_at = -1;
+				block_enter = KeepSig() || EnterSig();   // ефект міні-гри ще є: нове «сів» лише після того, як зникне
+				return r;
+			}
+			if(!in_vehicle)
+			{
+				if(!prompt_noted)
+				{
+					prompt_noted = true;
+					Note("гра просить L2/R2 (міні-гра): транспорт не вмикаю (" + TrigText() + ")");
+				}
+				f_at = -1;   // △ був для міні-гри
+				act_at = -1;
+				one_since = -1;
+				if(KeepSig() || EnterSig())
+					block_enter = true;
+				return 0;
+			}
+		}
 		if(!in_vehicle)
 		{
 			if(aiming)
@@ -623,9 +672,11 @@ private:
 			confirmed = true;
 			keep_lost_since = -1;   // «сів»-ефект завжди й ефект транспорту
 			exit_at = -1;
+			auto_enter_at = now;
 		}
 		else
 		{
+			auto_enter_at = -1;
 			block_enter = false;
 			gas_since = -1;     // опір, що лишився з машини, не «новий»: чекаємо, поки зникне і з'явиться знову
 			enter_since = -1;

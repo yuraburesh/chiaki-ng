@@ -1307,6 +1307,14 @@ void AnyPlayInput::FlushVehicleLog()
 }
 
 // Кілька разів на секунду: чи час перемкнути режим за курками
+void AnyPlayInput::NoteTriggerPrompt()
+{
+	if(!auto_vehicle || preview)
+		return;
+	vehicle.TriggerPrompt(clock.elapsed());
+	TickVehicle();
+}
+
 void AnyPlayInput::TickVehicle()
 {
 	if(!auto_vehicle || preview)

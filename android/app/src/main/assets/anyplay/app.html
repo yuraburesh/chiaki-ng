@@ -94,6 +94,14 @@ h2{font:600 22px/1.15 var(--display);letter-spacing:2px;text-transform:uppercase
 .home>.side{grid-area:side}
 .home>.foot2{grid-area:foot;align-self:end}
 .hero{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* 186: «В ефірі»: тонка плашка, не заважає */
+.onair{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:7px 12px;margin:0 0 10px;border:1px solid #ff4f8b55;border-radius:12px;background:#ff4f8b14;color:var(--ink);text-align:left;font:500 13.5px/1.25 var(--body)}
+.onair .dot{flex:0 0 8px;height:8px;border-radius:50%;background:#ff4f8b;box-shadow:0 0 0 0 #ff4f8b88;animation:onair 2s infinite}
+@keyframes onair{0%{box-shadow:0 0 0 0 #ff4f8b88}70%{box-shadow:0 0 0 8px #ff4f8b00}100%{box-shadow:0 0 0 0 #ff4f8b00}}
+.onair .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.onair .s{font-size:12px;color:var(--mute);white-space:nowrap}
+.onair .go{font:600 12px/1 var(--display);letter-spacing:1.4px;text-transform:uppercase;color:#ff8fb2;white-space:nowrap}
+@media (max-width:380px){ .onair .s{display:none} }
 .eyebrow{font:500 13.5px/1.3 var(--display);letter-spacing:2.6px;text-transform:uppercase;color:var(--cyan)}
 .eyebrow.bad{color:var(--bad)}
 .timer{font:500 clamp(48px,min(15vw,16vh),92px)/0.95 var(--display);letter-spacing:2px;font-variant-numeric:tabular-nums}
@@ -623,6 +631,8 @@ main{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 #pmText .lvp .sw{margin-left:0}
 #pmText .lvp .lvx{min-width:0;padding-left:10px;padding-right:10px}
 #pmText .lvsw{border-bottom:0;margin-top:4px}
+/* 186: перемикачі трансляції горизонтально — у дві колонки, щоб усе вмістилось без прокрутки */
+@media (orientation:landscape){ .lvsws{display:grid;grid-template-columns:1fr 1fr;column-gap:24px} .lvsws .lvsw small{display:none} .lvsws .lvsw .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0} }
 #pmText .lvvol{display:flex;gap:16px;margin-top:6px}
 #pmText .lvvol label{flex:1 1 0;display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mute);min-width:0}
 #pmText .lvvol input{flex:1 1 auto;min-width:0}
@@ -1471,9 +1481,26 @@ const ICON = {
   map: SVG('<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>'),
   help: SVG('<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7.5 10.5h9M7.5 13.5h6"/>'),
 };
+// 186: хтось транслює гру для всіх у AnyPlay — маленька плашка вгорі бокової колонки, без сповіщень
+let ONAIR = [], onairKey = '';
+async function loadOnAir(){
+  if(MODE !== 'home' || document.hidden || view !== 'home') return;
+  const r = await api('GET', '/api/live/public'); const j = r.json || {};
+  const list = j.ok && Array.isArray(j.rooms) ? j.rooms.filter(x => x && x.code && !x.full) : [];
+  const k = JSON.stringify(list.map(x => [x.code, x.owner, x.viewers]));
+  if(k !== onairKey){ onairKey = k; ONAIR = list; renderSide(); }
+}
+setInterval(loadOnAir, 30000); setTimeout(loadOnAir, 2500);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) loadOnAir(); });
+function onAirRow(){
+  if(!ONAIR.length || MODE !== 'home') return '';
+  const r = ONAIR[0], more = ONAIR.length - 1;
+  return '<button type="button" class="onair" data-watch="' + esc(r.code) + '"><i class="dot"></i><span class="t">' + T('В ефірі: ') + '<b>' + esc(r.owner) + '</b>'
+    + (more ? T(' і ще {0}', more) : '') + '</span><span class="s">' + (r.viewers ? T('дивляться: {0}', r.viewers) : T('можна подивитись')) + '</span><span class="go">' + T('Дивитись') + '</span></button>';
+}
 function renderSide(){
   const s = H.session || {}, q = H.quality || {}, a = H.adminView || H.adminTiles, up = H.update;
-  let h = '';
+  let h = onAirRow();
   // 118: знайдена нова версія програми видна тут завжди (вікно з пропозицією могли закрити «Пізніше»);
   // горизонтально на телефоні місця немає — там лише кнопка в рядку з номером збірки
   const landPhone = window.innerHeight < 500 && window.innerWidth > window.innerHeight;
@@ -3005,7 +3032,8 @@ function liveBoxWeb(l){
   if(l.ctl) h += '<div class="lvst lvctl"><p class="lead">' + T('Керує {0}. Твої кнопки зараз не діють.', esc(l.ctl.name)) + '</p><button type="button" class="btn sm" data-live="take">' + T('Забрати керування') + '</button></div>';
   if(lvTab === 'live'){
     if(!on) return h + '<p class="small">' + T('Друзі дивляться за посиланням у браузері чи Telegram, без програми. Трансляцію веде сервер AnyPlay, тож на твою гру вона не впливає.') + '</p>'
-      + '<div class="actions"><button type="button" class="btn" data-live="start" data-arg="1">' + T('Почати трансляцію') + '</button></div>';
+      + '<div class="actions lvrow"><button type="button" class="btn" data-live="start" data-arg="1">' + T('Почати трансляцію') + '</button>'
+      + '<button type="button" class="btn ghost" data-live="start" data-arg="pub">' + T('Для всіх у AnyPlay') + '</button></div>';
     h += '<div class="lvst"><p class="lead">' + T('В ефірі. Глядачів: ') + v.length + T(' з ') + l.maxViewers + '.</p><button type="button" class="btn ghost sm" data-live="stop">' + T('Зупинити') + '</button></div>';
     if(l.webLink) h += '<p class="small lvurl">' + esc(l.webLink.replace(/^https?:\/\//, '')) + '</p>'
       + '<div class="actions lvrow"><button type="button" class="btn" data-live="share">' + T('Надіслати посилання') + '</button><button type="button" class="btn ghost" data-live="copy">' + T('Копіювати') + '</button></div>';
@@ -3014,8 +3042,11 @@ function liveBoxWeb(l){
         + (x.friend && l.canHelp && !x.control ? '<button type="button" class="btn ghost sm" data-live="give" data-arg="' + x.id + '">' + T('Дати керування') + '</button>' : '')
         + '<button type="button" class="btn ghost bad sm" data-live="kick" data-arg="' + x.id + '">' + T('Прибрати') + '</button></div>').join('')
       : '<p class="small">' + T('Поки нікого. Надішли посилання друзям.') + '</p>';
-    h += '<div class="lvp lvsw"><span class="t">' + T('Звук гри для глядачів') + '</span>' + '<button type="button" class="sw' + (l.gameAudio ? ' on' : '') + '" data-live="gameAudio" data-arg="' + (l.gameAudio ? '0' : '1') + '" aria-pressed="' + !!l.gameAudio + '"><i></i></button></div>';
-    return h;
+    h += '<div class="lvsws"><div class="lvp lvsw"><span class="t">' + T('Звук гри для глядачів') + '</span>' + '<button type="button" class="sw' + (l.gameAudio ? ' on' : '') + '" data-live="gameAudio" data-arg="' + (l.gameAudio ? '0' : '1') + '" aria-pressed="' + !!l.gameAudio + '"><i></i></button></div>';
+    // 186: трансляція для всіх у AnyPlay і що можна глядачам
+    if('public' in l) [['public', T('Для всіх у AnyPlay'), T('видно на головній у кожного')], ['allowMic', T('Глядачі можуть говорити'), ''], ['allowChat', T('Глядачі можуть писати в чат'), '']].forEach(([k, t, sub]) => {
+      h += '<div class="lvp lvsw"><span class="t">' + t + (sub ? '<small>' + sub + '</small>' : '') + '</span><button type="button" class="sw' + (l[k] ? ' on' : '') + '" data-live="rule" data-arg="' + k + ':' + (l[k] ? '0' : '1') + '" aria-pressed="' + !!l[k] + '"><i></i></button></div>'; });
+    return h + '</div>';
   }
   if(lvTab === 'voice'){
     h += '<div class="lvp lvsw"><span class="t">' + T('Мікрофон для глядачів') + '<small>' + (l.mic ? T('глядачі тебе чують') : T('вимкнено')) + '</small></span>'

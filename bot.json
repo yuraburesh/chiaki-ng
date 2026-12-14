@@ -1,11 +1,11 @@
 {
  "format": 1,
- "version": 69,
- "size": 3982884,
- "sha256": "b2e055aee2e1c0251a34e08a73f0b2fe5e299df0af321c65b8962faf858d37e7",
+ "version": 70,
+ "size": 3982910,
+ "sha256": "8b3bb412981c85cf665f8845bed45451ea0757f496ddd2b5191e1d116f2b6a5f",
  "file": "bot.bin",
- "created": 1797209830,
+ "created": 1797210097,
  "recipient": "97f9d33d1acb7db3",
- "notes": "0LElUrpiKKDgWa7pklvWZ0bj5eKxMHWNMUWt5X2m4manQwCGMv3XvwzJiulFU+0ojwWpeWQTkHE/f+JaDctNa96lQbEbk0i/mHazCL/07N3H7ZAsnsLSL8eqwSbavl+HFmvmDoDkHtoetwz+MuXFvv3zM+JMMOUpjlCkPjPRjTLjLDFuFvGFN7liSZeJtD9+Bobdm5ehY9p3LLH0IdIFL3ksvB8llqvgKsNTP31ZLnXrQuwv9nYabjHfjRvqhu+F1yxkRwnrJPTmEV4r02cpxvBAFJ9IT3sAXOViWG+vTEk7l1lxX8Ve1aXJNzXvTBLXjOtafowEGw==",
- "sig": "rln8I3fBR8L5GS718hMSI7/aLgJfbSPvyEK++8ehMS4MaJkfL/fn+qEymKdVLn+WA1xA4rT8f4gBy9Bb8otvBQ=="
+ "notes": "0BF6H6y9XaQfeiOGkn2guYArtSaL7W+RicdG2QEs1lWw9XwRjYBLc0CzK2YonMRm0mJ4jY+SRKFlL5Qzugsfjf9nPNyOWjCBkpAUTOq/YlglwfGSG/ZtoSdZrqWfAEerup0XA2OpYdSlcxiJMc4aGsMRyADRX2I=",
+ "sig": "JXQ5Um5eziO1M513v1MZLHCO83z6RBBrCWCgyWNzCTJMW6rO1ZXl+1KuI6NSJ9W29jfXlwg4JzwCewl/usfxBw=="
 }

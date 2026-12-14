@@ -142,12 +142,14 @@ Item {
             readonly property string permNew: "
                     onPermissionRequested: (p) => {
                         const mic = p.permissionType === WebEnginePermission.PermissionType.MediaAudioCapture;
-                        if (mic && v.allowMic && v.cloud.isOwnUrl(p.origin)) p.grant(); else p.deny();
+                        // 14.12: захоплення мишки — щоб глядач, якому передали керування, грав мишкою й клавіатурою
+                        const lock = p.permissionType === WebEnginePermission.PermissionType.MouseLock;
+                        if (((mic && v.allowMic) || lock) && v.cloud.isOwnUrl(p.origin)) p.grant(); else p.deny();
                     }
                 }"
             readonly property string permOld: "
                     onFeaturePermissionRequested: (origin, feature) => {
-                        const ok = feature === WebEngineView.MediaAudioCapture && v.allowMic && v.cloud.isOwnUrl(origin);
+                        const ok = ((feature === WebEngineView.MediaAudioCapture && v.allowMic) || feature === WebEngineView.MouseLock) && v.cloud.isOwnUrl(origin);
                         v.grantFeaturePermission(origin, feature, ok);
                     }
                 }"

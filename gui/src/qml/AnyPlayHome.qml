@@ -92,6 +92,17 @@ Rectangle {
         home.view = "friends";
         if (friendsLoader.item) { friendsLoader.item.watch(f); home.wantWatch = false; }
     }
+    // 186: ефіри «для всіх у AnyPlay» (без тих друзів, що вже показані вище) — тиха плашка на головній
+    readonly property var publicLive: homeLive.publicRooms.filter(r => !home.liveFriends.some(f => f.live && f.live.code === r.code))
+    function watchPublic(r) {
+        if (home.friendsOn) home.watchLive({ id: 0, name: r.owner, live: { code: r.code, webLink: r.webLink || "" } });
+        else if (r.webLink) cloud.openExternal(r.webLink);
+    }
+    Timer {
+        interval: 30000; repeat: true; triggeredOnStart: true
+        running: homeLive.available && home.visible && !home.overGame && home.view === "home"
+        onTriggered: homeLive.loadPublic()
+    }
     Timer {   // список друзів (хто в ефірі) оновлюється і на головній, не лише у вкладці «Друзі»
         interval: 30000; repeat: true; triggeredOnStart: true
         running: home.friendsOn && home.visible && !home.overGame && home.view === "home"
@@ -1104,6 +1115,40 @@ Rectangle {
                                     required property var modelData
                                     text: home.liveFriends.length === 1 ? qsTr("Дивитись") : modelData.name
                                     onClicked: home.watchLive(modelData)
+                                }
+                            }
+                        }
+                    }
+                    // 186: хтось увімкнув ефір «для всіх у AnyPlay» — тихий рядок без звуку й анімації: подивитись за бажанням
+                    ApCard {
+                        visible: home.publicLive.length > 0 && !home.overGame && !homeLive.incoming && !home.lentAway
+                        Layout.columnSpan: home.twoCol ? 2 : 1
+                        Layout.topMargin: 8
+                        Layout.bottomMargin: -14
+                        padding: 12
+                        Repeater {
+                            model: home.publicLive.slice(0, 2)
+                            RowLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 14
+                                Rectangle { width: 8; height: 8; radius: 4; color: modelData.paused ? ap.faint : "#ff4d5e"; Layout.alignment: Qt.AlignVCenter }
+                                ApText {
+                                    Layout.fillWidth: true
+                                    role: "body"
+                                    elide: Text.ElideRight
+                                    wrapMode: Text.NoWrap
+                                    text: (modelData.paused ? qsTr("Ефір на паузі: %1") : qsTr("В ефірі: %1")).arg(modelData.owner)
+                                          + (Number(modelData.viewers) > 0 ? qsTr(", дивляться: %1").arg(modelData.viewers) : "")
+                                }
+                                ApButton {
+                                    small: true
+                                    ghost: true
+                                    solo: true
+                                    Layout.preferredWidth: 150   // рядки один під одним: кнопки однакові
+                                    enabled: !modelData.full
+                                    text: modelData.full ? qsTr("Немає місць") : qsTr("Дивитись")
+                                    onClicked: home.watchPublic(modelData)
                                 }
                             }
                         }

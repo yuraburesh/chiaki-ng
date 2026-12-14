@@ -1084,16 +1084,16 @@ void Peer::sendVideo(const std::vector<uint8_t> &au, int64_t captureUs)
 	}
 }
 
-void Peer::sendAudio(const std::string &mid, const uint8_t *data, size_t size, int samples)
+bool Peer::sendAudio(const std::string &mid, const uint8_t *data, size_t size, int samples)
 {
 	auto it = out_.find(mid);
 	if(it == out_.end() || !it->second.track || !it->second.track->isOpen())
-		return;
+		return false;
 	Out &o = it->second;
 	const double sec = static_cast<double>(o.ts) / 48000.0;
 	o.ts += static_cast<uint32_t>(samples);
 	if(!data || !size)
-		return;   // PS5 загубила пакет: час іде далі, браузер сам заповнить тишею
+		return false;   // PS5 загубила пакет: час іде далі, браузер сам заповнить тишею
 	try
 	{
 		o.track->sendFrame(reinterpret_cast<const rtc::byte *>(data), size, rtc::FrameInfo(std::chrono::duration<double>(sec)));
@@ -1101,7 +1101,9 @@ void Peer::sendAudio(const std::string &mid, const uint8_t *data, size_t size, i
 	catch(const std::exception &e)
 	{
 		logf("audio send %s: %s", mid.c_str(), e.what());
+		return false;
 	}
+	return true;
 }
 
 } // namespace anyplaylive

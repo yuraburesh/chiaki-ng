@@ -1219,17 +1219,64 @@ void StreamSession::HandleKeyboardEvent(QKeyEvent *event)
 		// Cmd alone is a game key (PS button by default), but Cmd+O opens the stream menu.
 		// So Cmd is sent to the game only when it turns out not to be the start of that shortcut:
 		// on release (a short tap) or when another key is pressed while it is held.
+		// 14.12: Cmd+Shift+3/4/5 (знімок екрана macOS) — системна команда, у гру з неї не йде нічого (раніше гра отримувала
+		// кнопку PS, Shift і цифру, і в грі «самі натискались кнопки»). Поки Cmd тримають, усе інше теж не йде в гру.
+		if(sys_combo)
+		{
+			if(!press && event->key() == Qt::Key_Control)
+			{
+				sys_combo = false;
+				cmd_pending = false;
+				cmd_forwarded = false;
+				shift_pending = false;
+			}
+			return;
+		}
+		if(cmd_pending && event->key() == Qt::Key_Shift)
+		{
+			shift_pending = press;   // Shift разом з Cmd: чекаємо, що буде далі (відпустили Shift — нічого не надсилали)
+			if(press)
+				shift_with_cmd = true;   // macOS сам забирає цифру знімка: відпускання Cmd після цього — не кнопка PS
+			return;
+		}
+		if(press && cmd_pending && shift_pending && event->key() != Qt::Key_Control)
+		{
+			const Qt::Key physical = Settings::PhysicalKey(event);
+			if(physical == Qt::Key_3 || physical == Qt::Key_4 || physical == Qt::Key_5 || physical == Qt::Key_6)
+			{
+				sys_combo = true;
+				cmd_pending = false;
+				shift_pending = false;
+				return;
+			}
+			// не знімок: Cmd і Shift таки йдуть у гру, далі як завжди
+			cmd_pending = false;
+			cmd_forwarded = true;
+			shift_pending = false;
+			anyplay->HandleInput(QStringLiteral("Cmd"), true);
+			anyplay->HandleInput(QStringLiteral("Shift"), true);
+		}
 		if(event->key() == Qt::Key_Control)
 		{
 			if(press)
 			{
 				cmd_pending = true;
 				cmd_forwarded = false;
+				shift_pending = false;
+				shift_with_cmd = false;
+				return;
+			}
+			if(cmd_pending && shift_with_cmd)
+			{
+				cmd_pending = false;   // Cmd+Shift без інших клавіш (знімок екрана): у гру нічого
+				shift_pending = false;
+				shift_with_cmd = false;
 				return;
 			}
 			if(cmd_pending)
 			{
 				cmd_pending = false;
+				shift_pending = false;
 				anyplay->HandleInput(name, true);
 				QTimer::singleShot(90, this, [this, name]() {
 					if(anyplay)

@@ -42,6 +42,10 @@ class AnyPlayLive : public QObject
 	Q_PROPERTY(bool gameAudio READ gameAudio NOTIFY changed)
 	Q_PROPERTY(QString access READ access NOTIFY changed)             // 159: хто бачить: friends (друзі) | link (усі з посиланням)
 	Q_PROPERTY(QVariantList allowedFriends READ allowedFriends NOTIFY changed)      // 159: для friends — id вибраних друзів; порожньо — усі друзі
+	Q_PROPERTY(bool publicLive READ publicLive NOTIFY changed)        // 186: ефір видно всім у AnyPlay (плашка «В ефірі» на головній)
+	Q_PROPERTY(bool allowMic READ allowMic NOTIFY changed)            // 186: глядачі можуть говорити
+	Q_PROPERTY(bool allowChat READ allowChat NOTIFY changed)          // 186: глядачі можуть писати в чат
+	Q_PROPERTY(QVariantList publicRooms READ publicRooms NOTIFY publicChanged)   // 186: чужі ефіри для всіх: [{code, owner, viewers, full, paused, allowMic, allowChat, webLink, link}]
 	Q_PROPERTY(bool micOn READ micOn NOTIFY changed)
 	Q_PROPERTY(bool adminTalk READ adminTalk NOTIFY changed)          // 14.12: адмін заговорив у прихованому перегляді
 	Q_PROPERTY(int micVolume READ micVolume NOTIFY changed)           // 0…200, 100 — як є
@@ -114,6 +118,10 @@ public:
 	bool gameAudio() const { return game_audio_; }
 	QString access() const { return access_; }
 	QVariantList allowedFriends() const { return allowed_; }
+	bool publicLive() const { return public_; }
+	bool allowMic() const { return allow_mic_; }
+	bool allowChat() const { return allow_chat_; }
+	QVariantList publicRooms() const { return public_rooms_; }
 	bool micOn() const { return mic_on_; }
 	int micVolume() const { return mic_volume_; }
 	bool voicesOn() const { return voices_on_; }
@@ -162,6 +170,10 @@ public:
 	Q_INVOKABLE void setQuality(const QString &quality);
 	Q_INVOKABLE void setGameAudio(bool on);
 	Q_INVOKABLE void setAudience(const QString &access, const QVariantList &allowed);   // 159: до старту й під час ефіру
+	Q_INVOKABLE void setPublicLive(bool on);                      // 186: до старту й під час ефіру
+	Q_INVOKABLE void setAllowMic(bool on);
+	Q_INVOKABLE void setAllowChat(bool on);
+	Q_INVOKABLE void loadPublic();                                // 186: GET /api/live/public → publicRooms
 	Q_INVOKABLE void setMicOn(bool on);
 	Q_INVOKABLE void setMicVolume(int volume);
 	Q_INVOKABLE void setVoicesOn(bool on);
@@ -188,6 +200,7 @@ signals:
 	void viewersChanged();
 	void chatChanged();
 	void controlChanged();
+	void publicChanged();
 	void message(const QString &text);
 	void chatMessage(const QVariantMap &m);
 
@@ -201,7 +214,8 @@ private:
 	void say(const QString &text) { if(!hidden_) emit message(text); }
 	void prepareStart();
 	bool hidden_ = false;
-	bool admin_talk_ = false;   // 14.12: адмін у прихованому перегляді написав чи ввімкнув мікрофон
+	bool admin_talk_ = false;
+	bool mic_retried_ = false;   // 14.12: мікрофон уже відкривали вдруге, бо перший раз не дав звуку   // 14.12: адмін у прихованому перегляді написав чи ввімкнув мікрофон
 	static QVariantList asSupport(const QVariantList &list, bool chat);   // 156: прихована трансляція для перегляду адміном (гравець її не бачить)
 	void fail(const QString &text);
 	void teardown(bool tellServer);
@@ -264,6 +278,11 @@ private:
 	bool game_audio_ = true;
 	QString access_ = QStringLiteral("friends");
 	QVariantList allowed_;
+	bool public_ = false;
+	bool allow_mic_ = true;
+	bool allow_chat_ = true;
+	QVariantList public_rooms_;
+	void setRule(const char *key, const char *setting, bool &field, bool on);
 	bool mic_on_ = false;
 	int mic_volume_ = 100;
 	bool voices_on_ = true;

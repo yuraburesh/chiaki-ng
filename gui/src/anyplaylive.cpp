@@ -20,6 +20,7 @@
 #include <QtGlobal>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstring>
 #include <thread>
@@ -42,6 +43,7 @@ const char *const kApiConfig = "/api/live/config";
 const char *const kApiStart = "/api/live/start";
 const char *const kApiPoll = "/api/live/poll";
 const char *const kApiState = "/api/live/state";
+const char *const kApiPublic = "/api/live/public";
 const char *const kApiChat = "/api/live/chat";
 const char *const kApiControl = "/api/live/control";
 const char *const kApiInvite = "/api/live/invite";
@@ -102,12 +104,16 @@ struct AnyPlayLiveMedia
 	SDL_AudioDeviceID mic_dev = 0;
 	anyplaylive::OpusPacker mic_opus;
 	SDL_AudioDeviceID voice_dev = 0;
+	// 14.12: що робить мікрофон (для журналу й CRM): скільки зразків дав, скільки пакетів пішло, найгучніше значення
+	std::atomic<int64_t> mic_samples{ 0 };
+	std::atomic<int> mic_sent{ 0 };
+	std::atomic<int> mic_dropped{ 0 };
+	std::atomic<int> mic_peak{ 0 };
 
-	void sendAudio(const char *mid, const uint8_t *data, size_t size, int samples)
+	bool sendAudio(const char *mid, const uint8_t *data, size_t size, int samples)
 	{
 		std::lock_guard<std::mutex> lock(peer_mutex);
-		if(peer)
-			peer->sendAudio(mid, data, size, samples);
+		return peer && peer->sendAudio(mid, data, size, samples);
 	}
 };
 
@@ -126,8 +132,20 @@ static std::atomic<quint32> g_header_gen{ 0 };
 static void SDLCALL liveMicCb(void *user, Uint8 *stream, int len)
 {
 	auto *m = static_cast<AnyPlayLiveMedia *>(user);
-	m->mic_opus.push(reinterpret_cast<const int16_t *>(stream), static_cast<size_t>(len) / 2,
-		[m](const uint8_t *d, size_t n, int samples) { m->sendAudio(kTrackMic, d, n, samples); });
+	const auto *pcm = reinterpret_cast<const int16_t *>(stream);
+	const size_t count = static_cast<size_t>(len) / 2;
+	int peak = 0;
+	for(size_t i = 0; i < count; i++)
+		peak = std::max(peak, std::abs(static_cast<int>(pcm[i])));
+	m->mic_samples.fetch_add(static_cast<int64_t>(count), std::memory_order_relaxed);
+	if(peak > m->mic_peak.load(std::memory_order_relaxed))
+		m->mic_peak.store(peak, std::memory_order_relaxed);
+	m->mic_opus.push(pcm, count, [m](const uint8_t *d, size_t n, int samples) {
+		if(m->sendAudio(kTrackMic, d, n, samples))
+			m->mic_sent.fetch_add(1, std::memory_order_relaxed);
+		else
+			m->mic_dropped.fetch_add(1, std::memory_order_relaxed);
+	});
 }
 
 static void SDLCALL liveVoiceCb(void *user, Uint8 *stream, int len)
@@ -164,6 +182,9 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 	access_ = st.value(QStringLiteral("anyplay/live_access"), QStringLiteral("friends")).toString() == QLatin1String("link")
 		? QStringLiteral("link") : QStringLiteral("friends");
 	allowed_ = st.value(QStringLiteral("anyplay/live_allowed")).toList();
+	public_ = st.value(QStringLiteral("anyplay/live_public"), false).toBool();
+	allow_mic_ = st.value(QStringLiteral("anyplay/live_allow_mic"), true).toBool();
+	allow_chat_ = st.value(QStringLiteral("anyplay/live_allow_chat"), true).toBool();
 	mic_on_ = st.value(QStringLiteral("anyplay/live_mic"), false).toBool();
 	voices_on_ = st.value(QStringLiteral("anyplay/live_voices"), true).toBool();
 	voice_volume_ = qBound(0, st.value(QStringLiteral("anyplay/live_voice_volume"), 80).toInt(), 100);
@@ -793,6 +814,12 @@ void AnyPlayLive::beginServer()
 	if(!hidden_ && access_ == QLatin1String("friends"))
 		body["allowed"] = QJsonArray::fromVariantList(allowed_);
 	body["hidden"] = hidden_;
+	if(!hidden_)
+	{
+		body["public"] = public_;
+		body["allowMic"] = allow_mic_;
+		body["allowChat"] = allow_chat_;
+	}
 	const quint32 gen = generation_;
 	api(kApiStart, body, [this, gen](bool ok, int status, const QJsonObject &o) {
 		if(gen != generation_)
@@ -1506,6 +1533,21 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 			any = true;
 		}
 	}
+	// 186: «для всіх у AnyPlay», голос і чат глядачів — як каже сервер (старий сервер цих полів не дає)
+	if(!hidden_)
+	{
+		const auto rule = [&](const char *key, bool &field) {
+			const QJsonValue v = room.value(QLatin1String(key));
+			if(v.isBool() && v.toBool() != field)
+			{
+				field = v.toBool();
+				any = true;
+			}
+		};
+		rule("public", public_);
+		rule("allowMic", allow_mic_);
+		rule("allowChat", allow_chat_);
+	}
 	const int limit = room.value(QStringLiteral("maxViewers")).toInt(viewer_limit_);
 	if(limit != viewer_limit_)
 	{
@@ -1940,6 +1982,13 @@ void AnyPlayLive::addChat(const QJsonObject &c)
 	m["text"] = c.value(QStringLiteral("text")).toString();
 	m["ts"] = c.value(QStringLiteral("at")).toVariant().toLongLong() * 1000;
 	m["role"] = c.value(QStringLiteral("role")).toString();
+	// 14.12: картинка з чату (знімок екрана від глядача: наводка на місце) — повна адреса на сервері й підпис
+	const QString img = c.value(QStringLiteral("image")).toString();
+	if(img.startsWith(QLatin1Char('/')) && cloud_)
+	{
+		m["image"] = cloud_->server() + img;
+		m["text"] = c.value(QStringLiteral("caption")).toString();
+	}
 	const bool mine = my_member_ && m["uid"].toLongLong() == my_member_;
 	const bool system = c.value(QStringLiteral("kind")).toString() == QLatin1String("system");
 	m["mine"] = mine;
@@ -2299,6 +2348,46 @@ void AnyPlayLive::setGameAudio(bool on)
 	emit changed();
 }
 
+void AnyPlayLive::setRule(const char *key, const char *setting, bool &field, bool on)
+{
+	if(on == field)
+		return;
+	field = on;
+	QSettings().setValue(QLatin1String(setting), on);
+	if(!hidden_)
+	{
+		QJsonObject o;
+		o[QLatin1String(key)] = on;
+		pushState(o);
+	}
+	emit changed();
+}
+
+void AnyPlayLive::setPublicLive(bool on) { setRule("public", "anyplay/live_public", public_, on); }
+void AnyPlayLive::setAllowMic(bool on) { setRule("allowMic", "anyplay/live_allow_mic", allow_mic_, on); }
+void AnyPlayLive::setAllowChat(bool on) { setRule("allowChat", "anyplay/live_allow_chat", allow_chat_, on); }
+
+void AnyPlayLive::loadPublic()
+{
+	apiGet(kApiPublic, [this](bool ok, int, const QJsonObject &o) {
+		if(!ok)
+			return;   // старий сервер (404) чи немає інтернету — плашки просто немає
+		QVariantList rooms;
+		for(const QJsonValue &v : o.value(QStringLiteral("rooms")).toArray())
+		{
+			const QJsonObject r = v.toObject();
+			if(r.value(QStringLiteral("code")).toString().isEmpty() || r.value(QStringLiteral("webplay")).toBool())
+				continue;
+			rooms << r.toVariantMap();
+		}
+		if(rooms != public_rooms_)
+		{
+			public_rooms_ = rooms;
+			emit publicChanged();
+		}
+	});
+}
+
 void AnyPlayLive::setAudience(const QString &access, const QVariantList &allowed)
 {
 	const QString a = access == QLatin1String("link") ? QStringLiteral("link") : QStringLiteral("friends");
@@ -2440,7 +2529,33 @@ void AnyPlayLive::openMic()
 		return;
 	}
 	SDL_PauseAudioDevice(media_->mic_dev, 0);
-	qInfo() << "[anyplay-live] microphone on";
+	qInfo().nospace() << "[anyplay-live] microphone on: " << (SDL_GetAudioDeviceName(0, 1) ? SDL_GetAudioDeviceName(0, 1) : "?")
+	                  << ", " << have.freq << " Hz, " << int(have.channels) << " ch, driver " << (SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?");
+	// 14.12: з Mac голос гравця не доходив (трек є, пакетів немає). Через 4 с перевіряємо, чи мікрофон справді дає звук:
+	// ні — відкриваємо ще раз (система могла віддати пристрій без даних), вдруге ні — кажемо гравцю, що робити.
+	media_->mic_samples.store(0);
+	media_->mic_sent.store(0);
+	media_->mic_dropped.store(0);
+	const quint32 gen = generation_;
+	QPointer<AnyPlayLive> self(this);
+	QTimer::singleShot(4000, this, [self, gen]() {
+		if(!self || gen != self->generation_ || !self->media_ || !self->media_->mic_dev || !self->mic_on_)
+			return;
+		AnyPlayLiveMedia *m = self->media_.get();
+		qInfo().nospace() << "[anyplay-live] microphone check: samples " << m->mic_samples.load() << ", sent " << m->mic_sent.load()
+		                  << ", dropped " << m->mic_dropped.load() << ", peak " << m->mic_peak.load();
+		if(m->mic_samples.load() > 0)
+			return;
+		if(!self->mic_retried_)
+		{
+			self->mic_retried_ = true;
+			qWarning() << "[anyplay-live] microphone gives no sound, reopening";
+			self->closeMic();
+			self->openMic();
+			return;
+		}
+		self->say(tr("Мікрофон не дає звуку. На Mac відкрий Системні параметри → Приватність і безпека → Мікрофон і ввімкни AnyPlay, потім перезапусти програму."));
+	});
 #endif
 }
 
@@ -2563,6 +2678,13 @@ void AnyPlayLive::statsTick()
 		stats["rttMs"] = rtt;
 		stats["loss"] = loss;
 		stats["helper"] = remote_active_;
+		if(media_ && media_->mic_dev)
+		{
+			stats["micSamples"] = static_cast<double>(media_->mic_samples.load());
+			stats["micSent"] = media_->mic_sent.load();
+			stats["micDropped"] = media_->mic_dropped.load();
+			stats["micPeak"] = media_->mic_peak.exchange(0);
+		}
 		if(!live)
 			stats["reason"] = QStringLiteral("reconnecting");
 		QJsonObject st;

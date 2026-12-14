@@ -319,15 +319,43 @@ Rectangle {
     // 167: одна сторінка «Відео наживо» на всю панель. Картки приставок перестворюються з кожним оновленням,
     // а сторінка лише переїжджає в нове місце (без перезавантаження й нового підключення) — екран не мерехтить.
     Item { id: liveParking; visible: false; width: 1; height: 1 }
+    // 14.12: «На весь екран» у відео — сторінка переїжджає на все вікно програми (вікно теж на весь екран), Esc чи «✕» — назад
+    Rectangle {
+        id: liveFull
+        anchors.fill: parent
+        z: 1000
+        visible: liveHost.full
+        color: "#000000"
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: (w) => w.accepted = true }   // не пускаємо кліки під себе
+        Item { id: liveFullSlot; anchors.fill: parent }
+        ApButton {
+            anchors { top: parent.top; right: parent.right; topMargin: 12; rightMargin: 12 }
+            z: 2
+            small: true; ghost: true; solo: true
+            text: qsTr("✕ Вийти з повного екрана")
+            onClicked: liveHost.leaveFull()
+        }
+        Shortcut { sequence: "Esc"; enabled: liveHost.full; onActivated: liveHost.leaveFull() }
+    }
     Loader {
         id: liveHost
-        parent: previewStore.slot || liveParking
+        readonly property bool full: !!item && item.fullScreen === true
+        property int prevVisibility: -1
+        function leaveFull() { if (item) item.exitFullScreen(); }
+        onFullChanged: {
+            const w = Chiaki.window;
+            if (!w) return;
+            if (full) { prevVisibility = w.visibility; w.showFullScreen(); }
+            else if (prevVisibility >= 0) { if (prevVisibility === Window.FullScreen) w.showFullScreen(); else if (prevVisibility === Window.Maximized) w.showMaximized(); else w.showNormal(); prevVisibility = -1; }
+        }
+        parent: full ? liveFullSlot : (previewStore.slot || liveParking)
         anchors.fill: parent
         active: previewStore.liveCode !== "" && previewStore.booking !== 0 && Chiaki.cloud.webEngine === true
         sourceComponent: AnyPlayWebPage {
             url: Chiaki.cloud.webAppUrl("watch.html?r=" + encodeURIComponent(previewStore.liveCode) + "&lang=" + (Chiaki.i18n ? Chiaki.i18n.language : "uk"))
             title: qsTr("Відео наживо")
             showBack: false
+            allowMic: true   // 14.12: адмін може говорити з клієнтом (клієнт почує його як «Підтримка AnyPlay»)
         }
     }
     property bool menuDemo: false        // «Меню гри: перегляд» (Інструменти): меню паузи як у клієнта, без гри
@@ -1333,33 +1361,40 @@ Rectangle {
                                     live: unitCard.l
                                     store: previewStore
                                 }
-                                Flow {
+                                GridLayout {   // 14.12: кнопки однакові й в один рядок; у вузькому вікні — стовпчиком
+                                    id: adminActs
                                     Layout.fillWidth: true
                                     Layout.topMargin: 10
-                                    spacing: 10
+                                    columnSpacing: 10
+                                    rowSpacing: 10
+                                    readonly property int shown: 1 + (unitCard.c ? 1 : 0) + (home.multiUnit ? 0 : 1)
+                                    columns: width >= shown * adminPrimary.naturalWidth + (shown - 1) * columnSpacing ? shown : 1
                                     ApButton {   // адмін може зайти на приставку будь-коли
                                         id: adminPrimary
-                                        minWidth: home.multiUnit ? 220 : 260
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
                                         text: home.overGame ? qsTr("▶ Повернутись у гру")
                                             : (home.multiUnit ? unitCard.hostIdx >= 0 : home.consoleIndex() >= 0)
-                                                ? (home.multiUnit ? qsTr("Підключитись до %1").arg(unitCard.modelData.name || "PS5") : qsTr("Підключитись до приставки"))
+                                                ? (home.multiUnit ? qsTr("Підключитись до %1").arg(unitCard.modelData.name || "PS5") : qsTr("Підключитись"))
                                             : home.multiUnit && home.consoleIndex() >= 0 ? qsTr("Підключитись (PS5 тут не прив'язана)")
                                             : qsTr("Шукаю PS5…")
                                         onClicked: home.adminConnect(unitCard.modelData)
                                     }
                                     ApButton {
                                         visible: !!unitCard.c
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
                                         ghost: true
-                                        height: adminPrimary.height
-                                        text: qsTr("Завершити гру клієнта")
+                                        text: qsTr("Завершити гру")
                                         onClicked: home.askKick(unitCard.c)
                                     }
                                     ApButton {   // з однією приставкою кнопка доступу тут, як у 112; з кількома — у «Інструментах», бо дія на всі
                                         visible: !home.multiUnit
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
                                         ghost: true
                                         danger: !home.adm.closed
-                                        height: adminPrimary.height
-                                        text: home.adm.closed ? qsTr("Відкрити доступ") : qsTr("Закрити доступ усім")
+                                        text: home.adm.closed ? qsTr("Відкрити доступ") : qsTr("Закрити доступ")
                                         onClicked: home.toggleClosed()
                                     }
                                 }

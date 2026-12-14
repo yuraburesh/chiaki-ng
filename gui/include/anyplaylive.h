@@ -43,6 +43,7 @@ class AnyPlayLive : public QObject
 	Q_PROPERTY(QString access READ access NOTIFY changed)             // 159: хто бачить: friends (друзі) | link (усі з посиланням)
 	Q_PROPERTY(QVariantList allowedFriends READ allowedFriends NOTIFY changed)      // 159: для friends — id вибраних друзів; порожньо — усі друзі
 	Q_PROPERTY(bool micOn READ micOn NOTIFY changed)
+	Q_PROPERTY(bool adminTalk READ adminTalk NOTIFY changed)          // 14.12: адмін заговорив у прихованому перегляді
 	Q_PROPERTY(int micVolume READ micVolume NOTIFY changed)           // 0…200, 100 — як є
 	Q_PROPERTY(bool voicesOn READ voicesOn NOTIFY changed)
 	Q_PROPERTY(int voiceVolume READ voiceVolume NOTIFY changed)       // 0…100
@@ -137,10 +138,13 @@ public:
 	QString botLink() const { return bot_link_; }
 	QString qr() const { return qr_; }
 	int viewerLimit() const { return viewer_limit_; }
-	QVariantList viewers() const { return hidden_ ? QVariantList() : viewers_; }
+	// 14.12: у прихованому перегляді гравець нічого не бачить, поки адмін сам не напише чи не заговорить (adminTalk):
+	// тоді видно його повідомлення й голос від імені «Підтримка AnyPlay»
+	QVariantList viewers() const { return hidden_ ? (admin_talk_ ? asSupport(viewers_, false) : QVariantList()) : viewers_; }
 	int viewerCount() const { return hidden_ ? 0 : viewers_.size(); }
-	QVariantList chat() const { return hidden_ ? QVariantList() : chat_; }
-	int chatUnread() const { return hidden_ ? 0 : chat_unread_; }
+	QVariantList chat() const { return hidden_ ? (admin_talk_ ? asSupport(chat_, true) : QVariantList()) : chat_; }
+	int chatUnread() const { return hidden_ && !admin_talk_ ? 0 : chat_unread_; }
+	bool adminTalk() const { return hidden_ && admin_talk_; }
 	qint64 controlUid() const { return control_member_; }
 	QString controlName() const { return control_name_; }
 	bool controlActive() const { return remote_active_; }
@@ -196,7 +200,9 @@ private:
 	void setState(const QString &state, const QString &text = QString());
 	void say(const QString &text) { if(!hidden_) emit message(text); }
 	void prepareStart();
-	bool hidden_ = false;   // 156: прихована трансляція для перегляду адміном (гравець її не бачить)
+	bool hidden_ = false;
+	bool admin_talk_ = false;   // 14.12: адмін у прихованому перегляді написав чи ввімкнув мікрофон
+	static QVariantList asSupport(const QVariantList &list, bool chat);   // 156: прихована трансляція для перегляду адміном (гравець її не бачить)
 	void fail(const QString &text);
 	void teardown(bool tellServer);
 	void checkUplink();

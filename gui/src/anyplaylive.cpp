@@ -672,6 +672,7 @@ void AnyPlayLive::adminWatch(bool on)
 		if(!backend_->qmlSession() || !currentHeader().valid() || currentHeader().codec != anyplaylive::Codec::H264)
 			return;   // H.265 браузер адміна може не показати: лишаються знімки
 		hidden_ = true;
+		admin_talk_ = false;
 		game_audio_ = true;
 		prepareStart();
 		const int base = qMax(needKbps(), 4000);
@@ -1584,6 +1585,11 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 		for(const QJsonValue &t : mo.value(QStringLiteral("tracks")).toArray())
 			if(t.toObject().value(QStringLiteral("trackName")).toString() == QLatin1String(kTrackViewerVoice))
 				p.hasVoice = true;
+		if(hidden_ && p.hasVoice && !admin_talk_)
+		{
+			admin_talk_ = true;   // 14.12: адмін увімкнув мікрофон у прихованому перегляді — гравець чує й бачить чат
+			emit changed();
+		}
 	}
 	for(const qint64 id : people_.keys())
 		if(!seen.contains(id))
@@ -1659,6 +1665,21 @@ bool AnyPlayLive::rebuildViewers()
 	viewers_ = list;
 	emit viewersChanged();
 	return count_changed;
+}
+
+QVariantList AnyPlayLive::asSupport(const QVariantList &list, bool chat)
+{
+	QVariantList out;
+	for(const QVariant &v : list)
+	{
+		QVariantMap m = v.toMap();
+		if(chat && m.value(QStringLiteral("system")).toBool())
+			continue;   // «… вийшов», «… дивиться» — гравцю ні до чого
+		if(!m.value(QStringLiteral("mine")).toBool())
+			m[QStringLiteral("name")] = tr("Підтримка AnyPlay");
+		out.append(m);
+	}
+	return out;
 }
 
 void AnyPlayLive::reconcileVoices()
@@ -1923,6 +1944,12 @@ void AnyPlayLive::addChat(const QJsonObject &c)
 	const bool system = c.value(QStringLiteral("kind")).toString() == QLatin1String("system");
 	m["mine"] = mine;
 	m["system"] = system;
+	if(hidden_ && !mine && !system && !admin_talk_)
+	{
+		admin_talk_ = true;   // 14.12: адмін написав у прихованому перегляді — гравець тепер бачить чат
+		emit changed();
+		emit viewersChanged();
+	}
 	chat_.append(m);
 	while(chat_.size() > kChatMax)
 		chat_.removeFirst();

@@ -22,6 +22,8 @@ QtObject {
     readonly property var fsrc: demo ? demoLive : (src && src.friends !== undefined ? src : (cloud && cloud.friends !== undefined ? cloud : null))
 
     readonly property bool available: !!src && src.allowed !== false
+    // 14.12: адмін, що тихо дивиться гру, сам написав чи заговорив — гравцю видно чат і «Підтримка AnyPlay»
+    readonly property bool adminTalk: !!src && src.adminTalk === true
     // що власник увімкнув у CRM (/api/live/config): live helper handoff friends gifts; немає даних — усе можна
     readonly property var features: src && src.features ? src.features : ({})
     readonly property bool featLive: features.live !== false

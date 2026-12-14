@@ -18,7 +18,9 @@ Item {
     signal notice(string label, string text, int ms)
     AnyPlayStyle { id: ap }
 
-    readonly property bool active: !!api && api.available && (api.on || api.friendControls)
+    readonly property bool active: !!api && api.available && (api.on || api.friendControls || talk)
+    // 14.12: підтримка AnyPlay пише чи говорить під час гри (адмін дивиться гру): плашка «Підтримка» і чат
+    readonly property bool talk: !!api && api.adminTalk === true && !api.on && !api.friendControls
 
     // ── налаштування «Чат під час гри» (те саме, що в AnyPlayLivePanel; перечитуємо, коли закрилось меню) ──
     Settings { id: prefs; category: "anyplay" }
@@ -104,13 +106,15 @@ Item {
         toneGradient: !lh.api || (!lh.api.friendControls && lh.api.state !== "reconnecting")
         tone: lh.api && lh.api.friendControls ? ap.cyan : ap.gold
         textColor: lh.api && lh.api.friendControls ? ap.cyan : lh.api && lh.api.state === "reconnecting" ? ap.gold : ap.ink
-        label: lh.api && lh.api.friendControls ? qsTr("Керує друг") : qsTr("Ефір")
+        label: lh.api && lh.api.friendControls ? qsTr("Керує друг") : lh.talk ? qsTr("Підтримка") : qsTr("Ефір")
         text: !lh.api ? "" : lh.api.friendControls ? lh.api.controlBy
+            : lh.talk ? qsTr("AnyPlay на зв'язку")
             : lh.api.state === "reconnecting" ? qsTr("чекаю на зв'язок")
             : lh.api.state === "starting" || lh.api.state === "checking" ? qsTr("підключаю…")
             : qsTr("%1 %2").arg(lh.api.viewers.length).arg(lh.api.viewers.length === 1 ? qsTr("глядач") : lh.api.viewers.length >= 2 && lh.api.viewers.length <= 4 ? qsTr("глядачі") : qsTr("глядачів"))
         detail: !lh.api ? "" : lh.api.friendControls
             ? (lh.api.takeBackKey ? qsTr("Забрати: %1").arg(lh.api.takeBackKey) : qsTr("Забрати: ` і Enter"))
+            : lh.talk ? (speakers.length ? qsTr("говорить") : "")
             : speakers.length ? qsTr("говорить %1").arg(speakers.map(v => v.name).join(", "))
             : lh.api.speaking && lh.api.mic ? qsTr("тебе чути") : ""
     }

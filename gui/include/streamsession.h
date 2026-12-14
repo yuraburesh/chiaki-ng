@@ -275,6 +275,9 @@ class StreamSession : public QObject
 		void UpdateMenuButton(uint32_t buttons);
 		bool cmd_pending = false;   // Cmd is down and not sent yet: it may be the start of Cmd+O
 		bool cmd_forwarded = false; // Cmd press was sent to the game, so its release must be sent too
+		bool shift_pending = false; // 14.12: Shift pressed while Cmd is pending: may be Cmd+Shift+3/4/5 (macOS screenshot)
+		bool shift_with_cmd = false; // 14.12: Shift was pressed during this Cmd hold: releasing Cmd is not a PS tap
+		bool sys_combo = false;     // 14.12: a macOS screenshot shortcut is held: nothing goes to the game until Cmd is up
 		ChiakiControllerState touch_state;
 		QMap<int, uint8_t> touch_tracker;
 		int8_t mouse_touch_id;

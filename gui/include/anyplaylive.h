@@ -201,7 +201,8 @@ private:
 	void say(const QString &text) { if(!hidden_) emit message(text); }
 	void prepareStart();
 	bool hidden_ = false;
-	bool admin_talk_ = false;   // 14.12: адмін у прихованому перегляді написав чи ввімкнув мікрофон
+	bool admin_talk_ = false;
+	bool mic_retried_ = false;   // 14.12: мікрофон уже відкривали вдруге, бо перший раз не дав звуку   // 14.12: адмін у прихованому перегляді написав чи ввімкнув мікрофон
 	static QVariantList asSupport(const QVariantList &list, bool chat);   // 156: прихована трансляція для перегляду адміном (гравець її не бачить)
 	void fail(const QString &text);
 	void teardown(bool tellServer);

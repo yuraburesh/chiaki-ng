@@ -56,8 +56,8 @@ Item {
                 if (lh.seen[m.id]) continue;
                 lh.seen[m.id] = true;
                 if (m.mine) continue;
-                lines.append({ mid: String(m.id), name: m.name || "", text: m.text || "", system: !!m.system,
-                               until: now + (m.system ? 5000 : 9000) + Math.min(6000, (m.text || "").length * 60) });
+                lines.append({ mid: String(m.id), name: m.name || "", text: m.text || "", system: !!m.system, image: m.image || "",
+                               until: now + (m.image ? 15000 : m.system ? 5000 : 9000) + Math.min(6000, (m.text || "").length * 60) });
             }
             while (lines.count > lh.maxLines) lines.remove(0);
             if (lines.count) { lh.fresh = true; freshTimer.restart(); }
@@ -155,10 +155,28 @@ Item {
         required property string name
         required property string text
         required property bool system
-        width: Math.min(feed.maxW, row.implicitWidth + 2 * 12 * lh.s)
-        height: lh.lineH
+        required property string image
+        // 14.12: картинка від глядача (наводка) — над рядком; у смузі під грою місця немає, там лише «📷»
+        readonly property bool showImg: image !== "" && !lh.inBand
+        readonly property real imgH: Math.round(150 * lh.s)
+        width: Math.max(showImg ? pic.width : 0, Math.min(feed.maxW, row.implicitWidth + 2 * 12 * lh.s))
+        height: lh.lineH + (showImg ? imgH + 4 * lh.s : 0)
+        Image {
+            id: pic
+            visible: cl.showImg
+            source: cl.showImg ? cl.image : ""
+            height: cl.imgH
+            width: status === Image.Ready && sourceSize.height > 0 ? Math.min(feed.maxW, height * sourceSize.width / sourceSize.height) : height * 16 / 9
+            fillMode: Image.PreserveAspectFit
+            horizontalAlignment: Image.AlignLeft
+            asynchronous: true
+            cache: true
+        }
         Rectangle {
-            anchors.fill: parent
+            id: pill
+            y: cl.height - height
+            width: Math.min(feed.maxW, row.implicitWidth + 2 * 12 * lh.s)
+            height: lh.lineH
             radius: height / 2
             color: ap.dialog
             opacity: lh.inBand ? 0.72 : 0.9
@@ -168,7 +186,7 @@ Item {
         Row {
             id: row
             x: 12 * lh.s
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: pill.verticalCenter
             spacing: 8 * lh.s
             Text {
                 id: who
@@ -180,7 +198,7 @@ Item {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: cl.text
+                text: cl.text !== "" ? cl.text : (cl.image !== "" ? "📷" : "")
                 width: Math.min(implicitWidth, feed.maxW - 24 * lh.s - (who.visible ? who.implicitWidth + row.spacing : 0))
                 elide: Text.ElideRight
                 font.family: ap.body; font.weight: cl.system ? Font.Normal : Font.Medium; font.pixelSize: 14 * lh.s

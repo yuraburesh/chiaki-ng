@@ -241,7 +241,7 @@ public:
 	size_t buffered(int id) const;
 	// медіа: кадр з 4-байтовими довжинами NAL; звук — готовий пакет Opus (size 0 — лише зсув часу)
 	void sendVideo(const std::vector<uint8_t> &au, int64_t captureUs);
-	void sendAudio(const std::string &mid, const uint8_t *data, size_t size, int samples);
+	bool sendAudio(const std::string &mid, const uint8_t *data, size_t size, int samples);   // true — пакет пішов
 	bool connected() const { return connected_.load(); }
 	int64_t videoBytesSent() const { return video_bytes_.load(); }
 	// звіти SFU про наше відео (RTCP RR): втрати (0…255 / 256) і час туди-назад

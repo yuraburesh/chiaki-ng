@@ -776,7 +776,7 @@ FocusScope {
             id: bubble
             visible: !cb.m.system
             readonly property real maxW: cb.width * 0.86
-            width: Math.min(maxW, Math.max(nameT.implicitWidth, textT.implicitWidth) + 24)
+            width: Math.min(maxW, Math.max(nameT.implicitWidth, textT.implicitWidth, cb.m.image ? 320 : 0) + 24)
             height: bubCol.implicitHeight + 14
             x: cb.m.mine ? cb.width - width : 0
             radius: 12
@@ -794,8 +794,18 @@ FocusScope {
                     font.family: ap.body; font.pixelSize: 12; font.weight: Font.DemiBold
                     color: ap.accentA
                 }
+                Image {   // 14.12: картинка від глядача (знімок екрана з наводкою)
+                    visible: !!cb.m.image
+                    source: cb.m.image || ""
+                    width: Math.min(bubble.maxW - 24, 320)
+                    height: status === Image.Ready && sourceSize.width > 0 ? width * sourceSize.height / sourceSize.width : (visible ? width * 9 / 16 : 0)
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Qt.openUrlExternally(cb.m.image) }
+                }
                 Text {
                     id: textT
+                    visible: text !== ""
                     width: Math.min(implicitWidth, bubble.maxW - 24)
                     text: cb.m.text || ""
                     wrapMode: Text.Wrap

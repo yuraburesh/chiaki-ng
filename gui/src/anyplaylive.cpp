@@ -20,6 +20,7 @@
 #include <QtGlobal>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstring>
 #include <thread>
@@ -102,12 +103,16 @@ struct AnyPlayLiveMedia
 	SDL_AudioDeviceID mic_dev = 0;
 	anyplaylive::OpusPacker mic_opus;
 	SDL_AudioDeviceID voice_dev = 0;
+	// 14.12: що робить мікрофон (для журналу й CRM): скільки зразків дав, скільки пакетів пішло, найгучніше значення
+	std::atomic<int64_t> mic_samples{ 0 };
+	std::atomic<int> mic_sent{ 0 };
+	std::atomic<int> mic_dropped{ 0 };
+	std::atomic<int> mic_peak{ 0 };
 
-	void sendAudio(const char *mid, const uint8_t *data, size_t size, int samples)
+	bool sendAudio(const char *mid, const uint8_t *data, size_t size, int samples)
 	{
 		std::lock_guard<std::mutex> lock(peer_mutex);
-		if(peer)
-			peer->sendAudio(mid, data, size, samples);
+		return peer && peer->sendAudio(mid, data, size, samples);
 	}
 };
 
@@ -126,8 +131,20 @@ static std::atomic<quint32> g_header_gen{ 0 };
 static void SDLCALL liveMicCb(void *user, Uint8 *stream, int len)
 {
 	auto *m = static_cast<AnyPlayLiveMedia *>(user);
-	m->mic_opus.push(reinterpret_cast<const int16_t *>(stream), static_cast<size_t>(len) / 2,
-		[m](const uint8_t *d, size_t n, int samples) { m->sendAudio(kTrackMic, d, n, samples); });
+	const auto *pcm = reinterpret_cast<const int16_t *>(stream);
+	const size_t count = static_cast<size_t>(len) / 2;
+	int peak = 0;
+	for(size_t i = 0; i < count; i++)
+		peak = std::max(peak, std::abs(static_cast<int>(pcm[i])));
+	m->mic_samples.fetch_add(static_cast<int64_t>(count), std::memory_order_relaxed);
+	if(peak > m->mic_peak.load(std::memory_order_relaxed))
+		m->mic_peak.store(peak, std::memory_order_relaxed);
+	m->mic_opus.push(pcm, count, [m](const uint8_t *d, size_t n, int samples) {
+		if(m->sendAudio(kTrackMic, d, n, samples))
+			m->mic_sent.fetch_add(1, std::memory_order_relaxed);
+		else
+			m->mic_dropped.fetch_add(1, std::memory_order_relaxed);
+	});
 }
 
 static void SDLCALL liveVoiceCb(void *user, Uint8 *stream, int len)
@@ -1940,6 +1957,13 @@ void AnyPlayLive::addChat(const QJsonObject &c)
 	m["text"] = c.value(QStringLiteral("text")).toString();
 	m["ts"] = c.value(QStringLiteral("at")).toVariant().toLongLong() * 1000;
 	m["role"] = c.value(QStringLiteral("role")).toString();
+	// 14.12: картинка з чату (знімок екрана від глядача: наводка на місце) — повна адреса на сервері й підпис
+	const QString img = c.value(QStringLiteral("image")).toString();
+	if(img.startsWith(QLatin1Char('/')) && cloud_)
+	{
+		m["image"] = cloud_->server() + img;
+		m["text"] = c.value(QStringLiteral("caption")).toString();
+	}
 	const bool mine = my_member_ && m["uid"].toLongLong() == my_member_;
 	const bool system = c.value(QStringLiteral("kind")).toString() == QLatin1String("system");
 	m["mine"] = mine;
@@ -2440,7 +2464,33 @@ void AnyPlayLive::openMic()
 		return;
 	}
 	SDL_PauseAudioDevice(media_->mic_dev, 0);
-	qInfo() << "[anyplay-live] microphone on";
+	qInfo().nospace() << "[anyplay-live] microphone on: " << (SDL_GetAudioDeviceName(0, 1) ? SDL_GetAudioDeviceName(0, 1) : "?")
+	                  << ", " << have.freq << " Hz, " << int(have.channels) << " ch, driver " << (SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?");
+	// 14.12: з Mac голос гравця не доходив (трек є, пакетів немає). Через 4 с перевіряємо, чи мікрофон справді дає звук:
+	// ні — відкриваємо ще раз (система могла віддати пристрій без даних), вдруге ні — кажемо гравцю, що робити.
+	media_->mic_samples.store(0);
+	media_->mic_sent.store(0);
+	media_->mic_dropped.store(0);
+	const quint32 gen = generation_;
+	QPointer<AnyPlayLive> self(this);
+	QTimer::singleShot(4000, this, [self, gen]() {
+		if(!self || gen != self->generation_ || !self->media_ || !self->media_->mic_dev || !self->mic_on_)
+			return;
+		AnyPlayLiveMedia *m = self->media_.get();
+		qInfo().nospace() << "[anyplay-live] microphone check: samples " << m->mic_samples.load() << ", sent " << m->mic_sent.load()
+		                  << ", dropped " << m->mic_dropped.load() << ", peak " << m->mic_peak.load();
+		if(m->mic_samples.load() > 0)
+			return;
+		if(!self->mic_retried_)
+		{
+			self->mic_retried_ = true;
+			qWarning() << "[anyplay-live] microphone gives no sound, reopening";
+			self->closeMic();
+			self->openMic();
+			return;
+		}
+		self->say(tr("Мікрофон не дає звуку. На Mac відкрий Системні параметри → Приватність і безпека → Мікрофон і ввімкни AnyPlay, потім перезапусти програму."));
+	});
 #endif
 }
 
@@ -2563,6 +2613,13 @@ void AnyPlayLive::statsTick()
 		stats["rttMs"] = rtt;
 		stats["loss"] = loss;
 		stats["helper"] = remote_active_;
+		if(media_ && media_->mic_dev)
+		{
+			stats["micSamples"] = static_cast<double>(media_->mic_samples.load());
+			stats["micSent"] = media_->mic_sent.load();
+			stats["micDropped"] = media_->mic_dropped.load();
+			stats["micPeak"] = media_->mic_peak.exchange(0);
+		}
 		if(!live)
 			stats["reason"] = QStringLiteral("reconnecting");
 		QJsonObject st;

@@ -43,6 +43,7 @@ const char *const kApiConfig = "/api/live/config";
 const char *const kApiStart = "/api/live/start";
 const char *const kApiPoll = "/api/live/poll";
 const char *const kApiState = "/api/live/state";
+const char *const kApiPublic = "/api/live/public";
 const char *const kApiChat = "/api/live/chat";
 const char *const kApiControl = "/api/live/control";
 const char *const kApiInvite = "/api/live/invite";
@@ -181,6 +182,9 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 	access_ = st.value(QStringLiteral("anyplay/live_access"), QStringLiteral("friends")).toString() == QLatin1String("link")
 		? QStringLiteral("link") : QStringLiteral("friends");
 	allowed_ = st.value(QStringLiteral("anyplay/live_allowed")).toList();
+	public_ = st.value(QStringLiteral("anyplay/live_public"), false).toBool();
+	allow_mic_ = st.value(QStringLiteral("anyplay/live_allow_mic"), true).toBool();
+	allow_chat_ = st.value(QStringLiteral("anyplay/live_allow_chat"), true).toBool();
 	mic_on_ = st.value(QStringLiteral("anyplay/live_mic"), false).toBool();
 	voices_on_ = st.value(QStringLiteral("anyplay/live_voices"), true).toBool();
 	voice_volume_ = qBound(0, st.value(QStringLiteral("anyplay/live_voice_volume"), 80).toInt(), 100);
@@ -810,6 +814,12 @@ void AnyPlayLive::beginServer()
 	if(!hidden_ && access_ == QLatin1String("friends"))
 		body["allowed"] = QJsonArray::fromVariantList(allowed_);
 	body["hidden"] = hidden_;
+	if(!hidden_)
+	{
+		body["public"] = public_;
+		body["allowMic"] = allow_mic_;
+		body["allowChat"] = allow_chat_;
+	}
 	const quint32 gen = generation_;
 	api(kApiStart, body, [this, gen](bool ok, int status, const QJsonObject &o) {
 		if(gen != generation_)
@@ -1522,6 +1532,21 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 			allowed_ = al;
 			any = true;
 		}
+	}
+	// 186: «для всіх у AnyPlay», голос і чат глядачів — як каже сервер (старий сервер цих полів не дає)
+	if(!hidden_)
+	{
+		const auto rule = [&](const char *key, bool &field) {
+			const QJsonValue v = room.value(QLatin1String(key));
+			if(v.isBool() && v.toBool() != field)
+			{
+				field = v.toBool();
+				any = true;
+			}
+		};
+		rule("public", public_);
+		rule("allowMic", allow_mic_);
+		rule("allowChat", allow_chat_);
 	}
 	const int limit = room.value(QStringLiteral("maxViewers")).toInt(viewer_limit_);
 	if(limit != viewer_limit_)
@@ -2321,6 +2346,46 @@ void AnyPlayLive::setGameAudio(bool on)
 	st["gameAudio"] = on;
 	pushState(st);
 	emit changed();
+}
+
+void AnyPlayLive::setRule(const char *key, const char *setting, bool &field, bool on)
+{
+	if(on == field)
+		return;
+	field = on;
+	QSettings().setValue(QLatin1String(setting), on);
+	if(!hidden_)
+	{
+		QJsonObject o;
+		o[QLatin1String(key)] = on;
+		pushState(o);
+	}
+	emit changed();
+}
+
+void AnyPlayLive::setPublicLive(bool on) { setRule("public", "anyplay/live_public", public_, on); }
+void AnyPlayLive::setAllowMic(bool on) { setRule("allowMic", "anyplay/live_allow_mic", allow_mic_, on); }
+void AnyPlayLive::setAllowChat(bool on) { setRule("allowChat", "anyplay/live_allow_chat", allow_chat_, on); }
+
+void AnyPlayLive::loadPublic()
+{
+	apiGet(kApiPublic, [this](bool ok, int, const QJsonObject &o) {
+		if(!ok)
+			return;   // старий сервер (404) чи немає інтернету — плашки просто немає
+		QVariantList rooms;
+		for(const QJsonValue &v : o.value(QStringLiteral("rooms")).toArray())
+		{
+			const QJsonObject r = v.toObject();
+			if(r.value(QStringLiteral("code")).toString().isEmpty() || r.value(QStringLiteral("webplay")).toBool())
+				continue;
+			rooms << r.toVariantMap();
+		}
+		if(rooms != public_rooms_)
+		{
+			public_rooms_ = rooms;
+			emit publicChanged();
+		}
+	});
 }
 
 void AnyPlayLive::setAudience(const QString &access, const QVariantList &allowed)

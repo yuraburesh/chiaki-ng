@@ -76,6 +76,17 @@ QtObject {
     readonly property string access: String(f("access") || "friends")
     readonly property var allowedFriends: f("allowedFriends") || []          // id вибраних друзів; [] — усі друзі
     readonly property bool canAudience: has("setAudience")
+    // 186: ефір для всіх у AnyPlay (з'являється на головній у всіх, хто відкрив програму), голос і чат глядачів
+    readonly property bool canRules: has("setPublicLive")
+    readonly property bool publicLive: f("publicLive") === true
+    readonly property bool allowMic: f("allowMic") !== false
+    readonly property bool allowChat: f("allowChat") !== false
+    function setPublicLive(on) { return call("setPublicLive", !!on); }
+    function setAllowMic(on) { return call("setAllowMic", !!on); }
+    function setAllowChat(on) { return call("setAllowChat", !!on); }
+    // чужі ефіри для всіх: [{code, owner, viewers, full, paused, allowMic, allowChat, webLink, link}]
+    readonly property var publicRooms: f("publicRooms") || []
+    function loadPublic() { if (has("loadPublic")) src.loadPublic(); }
     function mbps(kbps) { return (Number(kbps || 0) / 1000).toFixed(1).replace(".", ","); }
     // гра зараз: що саме піде глядачам (кодек, потік) і скільки вихідного інтернету на це треба
     readonly property string gameCodec: String(f("gameCodec") || "")
@@ -313,6 +324,14 @@ QtObject {
         function holdForReconnect(sec) {}
         function setGameAudio(a) { gameAudio = a; }
         function setAudience(a, ids) { access = a; allowedFriends = ids; }
+        property bool publicLive: false
+        property bool allowMic: true
+        property bool allowChat: true
+        property var publicRooms: ds === "off" ? [{ code: "QW4E8R", owner: "Остап", viewers: 3, full: false, paused: false, allowMic: true, allowChat: true }] : []
+        function setPublicLive(on) { publicLive = on; }
+        function setAllowMic(on) { allowMic = on; }
+        function setAllowChat(on) { allowChat = on; }
+        function loadPublic() {}
         function setMicOn(on) { micOn = on; }
         function setVoicesOn(on) { voicesOn = on; }
         function setVoiceVolume(v) { voiceVolume = v; }

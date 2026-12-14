@@ -268,6 +268,7 @@ FocusScope {
                             // 159: замість переліку можливостей (вони є у вкладках вище) — вибір, хто бачить; без нього
                             // (стара збірка без setAudience) — перелік, як раніше
                             Audience {}
+                            Rules {}
                             Feature { visible: !lp.api || !lp.api.canAudience; Layout.topMargin: 6; title: qsTr("Відео твоєї гри"); sub: qsTr("та сама якість і кадри, що в тебе; звук гри — за бажанням") }
                             Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Голос, як у Discord"); sub: qsTr("ти говориш, друзі коментують і підказують") }
                             Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Чат"); sub: qsTr("повідомлення з'являються в чорній смузі під картинкою й не закривають гру") }
@@ -491,6 +492,7 @@ FocusScope {
                                 text: lp.api ? lp.api.browserNote : ""
                             }
                             Audience { compact: true }
+                            Rules { compact: true }
                             ApOpt {
                                 Layout.topMargin: 8
                                 radio: false
@@ -937,6 +939,44 @@ FocusScope {
             sub: qsTr("відкривається в будь-якому браузері, навіть без програми")
             checked: au.acc === "link"
             onClicked: { au.picking = false; lp.api.setAudience("link", []); }
+        }
+    }
+
+    // ── 186: ефір для всіх у AnyPlay і що можуть глядачі (до старту й під час ефіру) ──
+    // «Для всіх у AnyPlay»: у кожного, хто відкрив програму, на головній з'являється тиха плашка «В ефірі … Дивитись».
+    component Rules: ColumnLayout {
+        id: ru
+        visible: !!lp.api && lp.api.canRules
+        property bool compact: false
+        Layout.fillWidth: true
+        Layout.topMargin: 6
+        spacing: 0
+        ApText { role: "cap"; text: qsTr("Глядачі"); Layout.topMargin: 6; Layout.bottomMargin: 4 }
+        ApOpt {
+            radio: false
+            text: qsTr("Для всіх у AnyPlay")
+            sub: ru.compact ? "" : lp.api && lp.api.publicLive
+                ? qsTr("ефір бачать на головній усі, хто відкрив AnyPlay, і можуть приєднатись")
+                : qsTr("вимкнено: бачать лише ті, кого ти обрав вище")
+            checked: !!lp.api && lp.api.publicLive
+            onClicked: lp.api.setPublicLive(!lp.api.publicLive)
+            ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.publicLive; onToggled: lp.api.setPublicLive(!lp.api.publicLive) }
+        }
+        ApOpt {
+            radio: false
+            text: qsTr("Глядачі можуть говорити")
+            sub: ru.compact ? "" : lp.api && lp.api.allowMic ? qsTr("глядачі вмикають мікрофон і говорять з тобою") : qsTr("вимкнено: чути лише тебе")
+            checked: !!lp.api && lp.api.allowMic
+            onClicked: lp.api.setAllowMic(!lp.api.allowMic)
+            ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.allowMic; onToggled: lp.api.setAllowMic(!lp.api.allowMic) }
+        }
+        ApOpt {
+            radio: false
+            text: qsTr("Глядачі можуть писати в чат")
+            sub: ru.compact ? "" : lp.api && lp.api.allowChat ? qsTr("повідомлення й картинки від глядачів") : qsTr("вимкнено: пишеш лише ти")
+            checked: !!lp.api && lp.api.allowChat
+            onClicked: lp.api.setAllowChat(!lp.api.allowChat)
+            ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.allowChat; onToggled: lp.api.setAllowChat(!lp.api.allowChat) }
         }
     }
 

@@ -1,4 +1,4 @@
-// AnyPlay для Apple TV: запуск програми. Головний екран: TVHomeViewController, гра: TVGameViewController.
+// AnyPlay для Apple TV: запуск програми (головний екран TVHomeViewController, гра TVGameViewController).
 import UIKit
 
 @main

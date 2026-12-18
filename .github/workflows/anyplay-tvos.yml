@@ -10,7 +10,7 @@ on:
       runner:
         description: "Машина GitHub (macos-15-intel, macos-15, macos-26), якщо на одній черга"
         type: string
-        default: macos-15
+        default: macos-15-intel
   push:
     branches: [anyplay, 'claude/**']
     paths:
@@ -27,11 +27,10 @@ concurrency:
 
 jobs:
   tv:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
-      # На Intel Homebrew з 2026 збирає все з вихідного коду (cmake ~26 хв), тому типово Apple Silicon.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -45,9 +44,19 @@ jobs:
           key: anyplay-tvos-core-${{ runner.arch }}-${{ hashFiles('lib/**', 'ios/core/**', 'cmake/**', 'third-party/CMakeLists.txt', 'CMakeLists.txt', '.gitmodules') }}-v1
       - name: Інструменти
         run: |
-          brew install ninja protobuf@29 xcodegen || true
+          # Без Homebrew для protoc і xcodegen: на Intel він з 2026 збирає їх з вихідного коду (пів години).
+          set -e
+          command -v ninja || brew install ninja
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          curl -fsSL -o protoc.zip https://github.com/protocolbuffers/protobuf/releases/download/v29.3/protoc-29.3-osx-universal_binary.zip
+          unzip -q -o protoc.zip -d protoc
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          unzip -q -o xcodegen.zip
+          echo "$RUNNER_TEMP/tools/xcodegen/bin" >> "$GITHUB_PATH"
+          echo "PROTOC_BIN=$RUNNER_TEMP/tools/protoc/bin/protoc" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/tools/protoc/bin/protoc" --version
+          "$RUNNER_TEMP/tools/xcodegen/bin/xcodegen" --version
           pip3 install --user 'protobuf>=5,<6' --break-system-packages
-          echo "PROTOC_BIN=$(brew --prefix)/opt/protobuf@29/bin/protoc" >> "$GITHUB_ENV"
           xcodebuild -version
           xcrun --sdk appletvos --show-sdk-version
       - name: Рідна частина (Apple TV і симулятор)

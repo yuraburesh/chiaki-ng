@@ -10,7 +10,7 @@ on:
       runner:
         description: "Машина GitHub (macos-15-intel, macos-15, macos-26), якщо на одній черга"
         type: string
-        default: macos-15-intel
+        default: macos-15
   push:
     branches: [anyplay, 'claude/**']
     paths:
@@ -27,7 +27,11 @@ concurrency:
 
 jobs:
   tv:
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+      # На Intel Homebrew з 2026 збирає все з вихідного коду (cmake ~26 хв), тому типово Apple Silicon.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

@@ -292,6 +292,8 @@ extension GamepadInput
 			Log.add(2, tr("Кнопка PS: відкрили налаштування контролера"))
 			return
 		}
+		#if os(iOS)
 		if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+		#endif
 	}
 }

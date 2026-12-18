@@ -65,7 +65,8 @@ include(CPack)
 
 set(CHIAKI_IS_SWITCH ${NSWITCH})
 
-if(APPLE)
+# AnyPlay для Apple TV: мінімальну версію tvOS задає збірка (-DCMAKE_OSX_DEPLOYMENT_TARGET), а не версія macOS машини
+if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
 	if(CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "arm64")
 		# The app bundles Homebrew's libraries, which are built for the macOS they were installed on,
 		# so the app can't run on anything older than the build machine's macOS; say so in Info.plist

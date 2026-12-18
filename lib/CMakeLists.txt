@@ -138,7 +138,7 @@ if(WIN32)
 	endif()
 endif()
 
-if(APPLE AND NOT IOS AND NOT TVOS)
+if(APPLE AND NOT IOS AND NOT TVOS AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
 	target_link_libraries(chiaki-lib "-framework CoreServices")
 endif()
 
@@ -171,7 +171,7 @@ else()
 	target_link_libraries(chiaki-lib PkgConfig::MINIUPNPC)
 endif()
 
-if(NOT CHIAKI_IS_SWITCH AND NOT CHIAKI_ENABLE_ANDROID AND NOT IOS)
+if(NOT CHIAKI_IS_SWITCH AND NOT CHIAKI_ENABLE_ANDROID AND NOT IOS AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
 	find_program(PKG_CONFIG_EXECUTABLE pkg-config)
 	if(PKG_CONFIG_EXECUTABLE)
 		pkg_search_module(LIBEVENT libevent QUIET IMPORTED_TARGET)

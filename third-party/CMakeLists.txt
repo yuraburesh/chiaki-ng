@@ -69,7 +69,7 @@ if (NOT CHIAKI_IS_SWITCH)
 		set(HTTP_ONLY ON)
 		set(ENABLE_WEBSOCKETS ON)
 		set(CHIAKI_CURL_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/curl")
-		if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
+		if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS" OR CMAKE_SYSTEM_NAME STREQUAL "tvOS")
 			# AnyPlay: на Android (і на iOS) немає звичного сховища кореневих сертифікатів для OpenSSL —
 			# беремо файл, шлях до якого застосунок кладе в SSL_CERT_FILE
 			set(CURL_CA_FALLBACK ON CACHE BOOL "" FORCE)

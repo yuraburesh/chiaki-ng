@@ -19,7 +19,12 @@ add_library(anyplay-core STATIC
 target_include_directories(anyplay-core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(anyplay-core PUBLIC chiaki-lib opus)
 
-# 157: трансляція друзям з iPhone та iPad — libdatachannel і спільна з комп'ютером та Android медіа-частина
+# 157: трансляція друзям з iPhone та iPad — libdatachannel і спільна з комп'ютером та Android медіа-частина.
+# На Apple TV трансляцій немає (ANYPLAY_CORE_LIVE=OFF): лише гра
+option(ANYPLAY_CORE_LIVE "AnyPlay iOS: broadcast to friends in the core (libdatachannel)" ON)
+if(NOT ANYPLAY_CORE_LIVE)
+	return()
+endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(AnyPlayLibDataChannel)

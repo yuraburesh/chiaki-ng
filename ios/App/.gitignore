@@ -3,3 +3,5 @@ Resources/
 AnyPlay.xcodeproj/
 build/
 AnyPlay/anyplayvehicle.h
+TV/Info.plist
+AnyPlayTV.xcodeproj/

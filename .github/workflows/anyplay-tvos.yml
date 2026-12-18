@@ -1,0 +1,177 @@
+name: AnyPlay Apple TV
+
+# AnyPlay для Apple TV. Рідна частина (chiaki-lib, OpenSSL, curl, json-c, miniupnpc, Opus, ios/core без трансляцій)
+# для tvOS: пристрій (arm64) і симулятор — одним AnyPlayCoreTV.xcframework. Далі програма (ios/App/tv.yml, екрани TV/):
+# .ipa без підпису (ставиться через Sideloadly з Apple ID власника) і знімки екранів із симулятора Apple TV для перевірки.
+# Своя черга: не скасовує збірок комп'ютера, Android та iPhone і номера збірки не змінює.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Машина GitHub (macos-15-intel, macos-15, macos-26), якщо на одній черга"
+        type: string
+        default: macos-15-intel
+  push:
+    branches: [anyplay, 'claude/**']
+    paths:
+      - 'ios/App/TV/**'
+      - 'ios/App/tv.yml'
+      - '.github/workflows/anyplay-tvos.yml'
+
+permissions:
+  contents: write   # реліз з .ipa і знімками
+
+concurrency:
+  group: anyplay-tvos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tv:
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Кеш рідної частини
+        id: corecache
+        uses: actions/cache/restore@v4
+        with:
+          path: out/AnyPlayCoreTV.xcframework
+          key: anyplay-tvos-core-${{ runner.arch }}-${{ hashFiles('lib/**', 'ios/core/**', 'cmake/**', 'third-party/CMakeLists.txt', 'CMakeLists.txt', '.gitmodules') }}-v1
+      - name: Інструменти
+        run: |
+          brew install ninja protobuf@29 xcodegen || true
+          pip3 install --user 'protobuf>=5,<6' --break-system-packages
+          echo "PROTOC_BIN=$(brew --prefix)/opt/protobuf@29/bin/protoc" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun --sdk appletvos --show-sdk-version
+      - name: Рідна частина (Apple TV і симулятор)
+        if: steps.corecache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          SIMARCH="$(uname -m)"
+          build_slice () {
+            local NAME="$1" SDK="$2" ARCH="$3"
+            cmake -S . -B "build-$NAME" -G Ninja \
+              -DCMAKE_SYSTEM_NAME=tvOS -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_ARCHITECTURES="$ARCH" -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+              -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DPROTOC="$PROTOC_BIN" \
+              -DCHIAKI_ENABLE_IOS=ON -DANYPLAY_CORE_LIVE=OFF -DCHIAKI_ENABLE_TESTS=OFF -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_GUI=OFF \
+              -DCHIAKI_ENABLE_SETSU=OFF -DCHIAKI_ENABLE_FFMPEG_DECODER=OFF -DCHIAKI_ENABLE_PI_DECODER=OFF \
+              -DCHIAKI_LIB_ENABLE_OPUS=OFF -DCHIAKI_ENABLE_SPEEX=OFF \
+              -DCHIAKI_LIB_OPENSSL_EXTERNAL_PROJECT=ON -DCHIAKI_LIB_JSONC_EXTERNAL_PROJECT=ON -DCHIAKI_LIB_MINIUPNPC_EXTERNAL_PROJECT=ON \
+              -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF -DANYPLAY_LIVE=OFF \
+              -DCURL_USE_LIBPSL=OFF -DCURL_USE_LIBSSH2=OFF -DUSE_LIBIDN2=OFF -DCURL_ZSTD=OFF -DCURL_BROTLI=OFF -DUSE_NGHTTP2=OFF \
+              -DCURL_DISABLE_LDAP=ON -DENABLE_IPV6=ON
+            cmake --build "build-$NAME" --target anyplay-core -j 4
+            mkdir -p "out/$NAME"
+            find "build-$NAME" -name '*.a' -not -path '*/CMakeFiles/*' -not -path '*-prefix/src/*' | sort | tee "out/$NAME.txt"
+            libtool -static -o "out/$NAME/libAnyPlayCore.a" $(cat "out/$NAME.txt")
+          }
+          build_slice device appletvos arm64
+          build_slice sim appletvsimulator "$SIMARCH"
+          mkdir -p out/include
+          cp ios/core/include/anyplay_core.h out/include/
+          printf 'module AnyPlayCore {\n  header "anyplay_core.h"\n  export *\n}\n' > out/include/module.modulemap
+          xcodebuild -create-xcframework \
+            -library out/device/libAnyPlayCore.a -headers out/include \
+            -library out/sim/libAnyPlayCore.a -headers out/include \
+            -output out/AnyPlayCoreTV.xcframework
+          ls -la out/device out/sim
+      - name: Зберегти рідну частину в кеш
+        if: steps.corecache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: out/AnyPlayCoreTV.xcframework
+          key: ${{ steps.corecache.outputs.cache-primary-key }}
+      - name: Проєкт Xcode
+        run: |
+          set -e
+          BUILD="$(tr -d '[:space:]' < anyplay-build.txt)"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          cd ios/App
+          mkdir -p Frameworks Resources
+          rm -rf Frameworks/AnyPlayCoreTV.xcframework Resources/web
+          cp -R "$GITHUB_WORKSPACE/out/AnyPlayCoreTV.xcframework" Frameworks/
+          # переклади (i18n) і шрифти — ті самі, що в програмі на телефоні
+          cp -R "$GITHUB_WORKSPACE/android/app/src/main/assets/anyplay" Resources/web
+          cp "$GITHUB_WORKSPACE/android/app/src/main/assets/cacert.pem" Resources/cacert.pem
+          mkdir -p Resources/web/keys
+          cp "$GITHUB_WORKSPACE"/gui/res/anyplay-controls*.json Resources/web/keys/
+          cp "$GITHUB_WORKSPACE/gui/include/anyplayvehicle.h" AnyPlay/anyplayvehicle.h
+          sed -i '' "s/ANYPLAY_BUILD: \"1\"/ANYPLAY_BUILD: \"$BUILD\"/; s/MARKETING_VERSION: \"1.0\"/MARKETING_VERSION: \"1.0.$BUILD\"/; s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$BUILD\"/" tv.yml
+          xcodegen generate --spec tv.yml
+      - name: Програма для Apple TV (.ipa без підпису)
+        working-directory: ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project AnyPlayTV.xcodeproj -scheme AnyPlayTV -configuration Release -destination 'generic/platform=tvOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/release.log" 2>&1 \
+            || { grep -E "error:|warning: unre" "$RUNNER_TEMP/release.log" | head -80; grep -B30 "linker command failed" "$RUNNER_TEMP/release.log" | cut -c1-400 | head -60; exit 1; }
+          APP="$(find "$RUNNER_TEMP/dd/Build/Products/Release-appletvos" -maxdepth 1 -name '*.app' | head -1)"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" "$GITHUB_WORKSPACE/dist"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/dist/AnyPlay-AppleTV-$BUILD.ipa" Payload)
+          ls -la "$GITHUB_WORKSPACE/dist"
+      - name: Знімки екранів у симуляторі Apple TV
+        working-directory: ios/App
+        run: |
+          set -e
+          xcodebuild -project AnyPlayTV.xcodeproj -scheme AnyPlayTV -configuration Debug -sdk appletvsimulator -arch "$(uname -m)" \
+            -derivedDataPath "$RUNNER_TEMP/ddsim" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/sim.log" 2>&1 \
+            || { grep -E "error:" "$RUNNER_TEMP/sim.log" | head -60; exit 1; }
+          APP="$(find "$RUNNER_TEMP/ddsim/Build/Products/Debug-appletvsimulator" -maxdepth 1 -name '*.app' | head -1)"
+          RUNTIME="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="tvOS" and x["isAvailable"]]; print(r[-1]["identifier"] if r else "")')"
+          if [ -z "$RUNTIME" ]; then
+            echo "Немає симулятора tvOS, завантажуємо"; xcodebuild -downloadPlatform tvOS
+            RUNTIME="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="tvOS" and x["isAvailable"]]; print(r[-1]["identifier"])')"
+          fi
+          DTYPE="$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; d=[x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if "Apple-TV-4K" in x["identifier"]]; print(d[-1])')"
+          echo "Симулятор: $DTYPE на $RUNTIME"
+          UDID="$(xcrun simctl create anyplay-tv "$DTYPE" "$RUNTIME")"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p "$GITHUB_WORKSPACE/shots"
+          N=1
+          for STATE in login nobooking wait play other menu; do
+            xcrun simctl terminate "$UDID" com.any.play.tv 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.any.play.tv -demo "$STATE" -AppleLanguages "(uk)" -AppleLocale uk_UA
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$N-$STATE.png"
+            N=$((N+1))
+          done
+          ls -la "$GITHUB_WORKSPACE/shots"
+      - name: Реліз
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          REPO="$GITHUB_REPOSITORY"
+          TAG="anyplay-tvos-r$GITHUB_RUN_NUMBER"
+          FILES=""
+          [ -f "dist/AnyPlay-AppleTV-$BUILD.ipa" ] && FILES="dist/AnyPlay-AppleTV-$BUILD.ipa"
+          for f in shots/*.png; do [ -f "$f" ] && FILES="$FILES $f"; done
+          [ -n "$FILES" ] || exit 0
+          NOTES="$(cat anyplay-notes.txt 2>/dev/null || true)"
+          if [ "$GITHUB_REF" = "refs/heads/anyplay" ] && [ -f "dist/AnyPlay-AppleTV-$BUILD.ipa" ]; then
+            gh release create "$TAG" $FILES -R "$REPO" --target "$GITHUB_SHA" --latest=false --prerelease \
+              --title "AnyPlay для Apple TV (збірка $BUILD)" \
+              --notes "Що нового: $NOTES
+          AnyPlay для Apple TV, збірка $BUILD. Ставиться через Sideloadly (Apple ID) або TestFlight."
+            BASE="https://github.com/$REPO/releases/download"
+            python3 - "$BUILD" "$BASE/$TAG/AnyPlay-AppleTV-$BUILD.ipa" "$NOTES" > dist/anyplay-tvos.json <<'PY'
+          import json, sys
+          build, url, notes = sys.argv[1:4]
+          print(json.dumps({"build": int(build), "version": "1.0." + build, "url": url, "notes": notes}, ensure_ascii=False, indent=2))
+          PY
+            gh release view anyplay-tvos-source -R "$REPO" >/dev/null 2>&1 || gh release create anyplay-tvos-source -R "$REPO" \
+              --target "$GITHUB_SHA" --latest=false --prerelease --title "AnyPlay для Apple TV: остання збірка" \
+              --notes "Звідси програма на Apple TV дізнається, що вийшла нова збірка."
+            gh release upload anyplay-tvos-source dist/anyplay-tvos.json -R "$REPO" --clobber
+          else
+            # перевірочна збірка з робочої гілки: чернетка (видно лише власнику репозиторію й CI)
+            gh release create "$TAG" $FILES -R "$REPO" --target "$GITHUB_SHA" --draft \
+              --title "AnyPlay для Apple TV, перевірка (збірка $BUILD, ${GITHUB_REF_NAME})" --notes "Перевірочна збірка й знімки екранів."
+          fi

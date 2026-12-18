@@ -6,11 +6,14 @@ package com.metallic.chiaki.anyplay
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
@@ -95,9 +98,28 @@ const val MAP_LOADER = "(function(){try{if(location.hostname!=='gta6map.io'||win
 
 /** WebView для сторінки AnyPlay; будь-яке стороннє посилання відкривається в браузері */
 @SuppressLint("SetJavaScriptEnabled")
+/** Програма на телевізорі: Android TV, Google TV, Fire TV (керують пультом, а не дотиком) */
+fun anyplayIsTv(context: Context): Boolean =
+	(context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+		context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+
 fun anyplayWebView(activity: Activity, transparent: Boolean): WebView
 {
 	val web = WebView(activity)
+	if(anyplayIsTv(activity))
+	{
+		// телевізор: сторінка вмикає керування пультом (tv.js — стрілки, OK, підсвічена кнопка)
+		web.settings.userAgentString = web.settings.userAgentString + " AnyPlayTV"
+		// ✕ (A) на геймпаді — «вибрати», як OK на пульті
+		web.setOnKeyListener { v, code, ev ->
+			if(code == KeyEvent.KEYCODE_BUTTON_A && (ev.action == KeyEvent.ACTION_DOWN || ev.action == KeyEvent.ACTION_UP))
+			{
+				v.dispatchKeyEvent(KeyEvent(ev.downTime, ev.eventTime, ev.action, KeyEvent.KEYCODE_DPAD_CENTER, ev.repeatCount))
+				true
+			}
+			else false
+		}
+	}
 	web.setBackgroundColor(if(transparent) Color.TRANSPARENT else AnyPlayStyle.BG1)
 	web.settings.javaScriptEnabled = true
 	web.settings.domStorageEnabled = true

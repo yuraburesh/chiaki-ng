@@ -69,9 +69,9 @@ final class TVHomeViewController: UIViewController
 		left.spacing = 26
 		left.translatesAutoresizingMaskIntoConstraints = false
 		text.numberOfLines = 0
-		titleL.numberOfLines = 2
+		titleL.numberOfLines = 1
 		titleL.adjustsFontSizeToFitWidth = true
-		titleL.minimumScaleFactor = 0.6
+		titleL.minimumScaleFactor = 0.5
 		chips.axis = .horizontal
 		chips.spacing = 18
 		buttons.axis = .horizontal
@@ -190,7 +190,7 @@ final class TVHomeViewController: UIViewController
 			body = GCController.controllers().contains(where: { $0.extendedGamepad != nil }) ? ""
 				: tr("Щоб грати, підключи геймпад до Apple TV (праворуч написано як).")
 			chipList = playChips(next)
-			btns = [TVButton("▶ " + tr("Грати"), kind: .primary) { [weak self] in self?.play(takeover: false) },
+			btns = [TVButton("▶\u{FE0E} " + tr("Грати"), kind: .primary) { [weak self] in self?.play(takeover: false) },
 				TVButton(tr("Якість")) { [weak self] in self?.chooseQuality() }, TVButton(tr("Акаунт")) { [weak self] in self?.account() }]
 		case "other_device":
 			kick = tr("Твоя гра")
@@ -248,6 +248,7 @@ final class TVHomeViewController: UIViewController
 		buttons.arrangedSubviews.forEach { $0.removeFromSuperview() }
 		btns.forEach { buttons.addArrangedSubview($0) }
 		left.setCustomSpacing(text.isHidden && chips.isHidden && code.isHidden ? 48 : 26, after: titleL)
+		left.setCustomSpacing(chips.isHidden && code.isHidden ? 44 : 26, after: text)
 		// три кнопки — на всю колонку; дві — кожна 380 (не розтягуються), усі однакової ширини
 		buttonsW?.isActive = false
 		buttonsW = btns.count >= 3 ? buttons.widthAnchor.constraint(equalTo: left.widthAnchor)

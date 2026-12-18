@@ -758,7 +758,7 @@ final class TVGameMenu: UIView
 			titleL.attributedText = TV.spaced(tr("Меню AnyPlay"), font: TV.display(56), color: TV.ink, kern: 5, align: .center)
 			let hudName = [tr("вимкнено"), tr("коротко"), tr("детально")][Prefs.hud.clamped(0, 2)]
 			items = [TVButton(tr("Продовжити гру"), kind: .primary) { [weak self] in self?.onAction?(.resume) },
-				TVButton(tr("Якість: {0}", Quality.name)) { [weak self] in self?.qualityOpen = true; self?.refresh(focus: (Quality.auto ? -1 : Quality.level) + 1) },
+				TVButton(Quality.auto ? tr("Якість: авто ({0})", Quality.levels[Quality.level].title.lowercased()) : tr("Якість: {0}", Quality.levels[Quality.level].title)) { [weak self] in self?.qualityOpen = true; self?.refresh(focus: (Quality.auto ? -1 : Quality.level) + 1) },
 				TVButton(tr("Статистика: {0}", hudName)) { [weak self] in self?.onAction?(.hud) },
 				TVButton(tr("Кнопка PS")) { [weak self] in self?.onAction?(.ps) },
 				TVButton(tr("Вийти з гри")) { [weak self] in self?.onAction?(.exit) }]

@@ -33,6 +33,7 @@ public:
 	QString choice() const;
 	QVariantList languages() const;
 	Q_INVOKABLE void setChoice(const QString &code);   // "auto" або код
+	void reload() { apply(lang_); }              // 188: заново прочитати словник (швидке оновлення вимкнулось)
 	static QString detect();                     // авто: система → країна → en
 
 signals:

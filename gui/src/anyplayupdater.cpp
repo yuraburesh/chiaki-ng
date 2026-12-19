@@ -1,5 +1,6 @@
 #include "anyplayupdater.h"
 #include "anyplaycloud.h"
+#include "anyplaypatch.h"
 #include "qmlbackend.h"
 
 #include <QCoreApplication>
@@ -115,6 +116,18 @@ AnyPlayUpdater::AnyPlayUpdater(AnyPlayCloud *cloud, QmlBackend *backend, QObject
 		updatePrompt();
 	});
 
+	// 188: швидкі оновлення (вигляд і тексти) — на всіх комп'ютерах, і на Linux теж
+	patch_timer.setInterval(CHECK_EVERY_MS);
+	connect(&patch_timer, &QTimer::timeout, this, &AnyPlayUpdater::checkPatch);
+	QTimer::singleShot(FIRST_CHECK_MS + 2000, this, &AnyPlayUpdater::checkPatch);
+	patch_timer.start();
+	if(AnyPlayPatch::installedLevel() != AnyPlayPatch::activeLevel() && AnyPlayPatch::installedLevel() > 0)
+	{
+		// уже завантажене раніше (наприклад, оновлення прийшло, коли програма була відкрита, а потім його вимкнув збій)
+		patch_ready_level_ = AnyPlayPatch::installedLevel();
+		patch_notes_ = AnyPlayPatch::installedNotes();
+	}
+
 	if(!supported())
 		return;
 	readLastAttempt();
@@ -159,7 +172,9 @@ void AnyPlayUpdater::updatePrompt()
 		if(busy || phase_ == QLatin1String("error"))
 			p = true;
 		// під час оплаченої броні вікно саме не вискакує (лише кнопкою на головному екрані), щоб не заважати грі
-		else if(available_ && (forced_ || (!dismissed_ && !may_play_) || (mandatory_ && !may_play_)))
+		// 188: про звичайну нову версію каже повідомлення на головному екрані (як смс), а вікно — лише коли його
+		// відкрили самі («Що нового», «Оновити») або без оновлення грати вже не можна
+		else if(available_ && (forced_ || (mandatory_ && !may_play_)))
 			p = true;
 	}
 	if(p != prompt_)
@@ -226,10 +241,7 @@ void AnyPlayUpdater::requestManifest()
 		if(manual_check_)
 		{
 			manual_check_ = false;
-			if(!ok)
-				emit message(tr("Не вдалося перевірити оновлення. Перевір інтернет."));
-			else if(!available_)
-				emit message(tr("У тебе найновіша версія AnyPlay (%1).").arg(AnyPlayBuildNumber));
+			manualDone(ok);
 		}
 		if(start_after_check_)
 		{
@@ -766,20 +778,135 @@ void AnyPlayUpdater::show()
 
 void AnyPlayUpdater::checkNow()
 {
-	if(!supported())
+	// 188: натиск на номер версії. Перевіряємо і звичайне оновлення, і швидке; що знайшли — показує повідомлення
+	// на головному екрані (QML), а не системна підказка
+	if(manual_pending_ > 0)
+		return;
+	dismissed_ = false;
+	patch_dismissed_ = false;
+	manual_failed_ = false;
+	manual_pending_ = 1;   // швидке оновлення
+	if(supported() && phase_ != QLatin1String("downloading") && phase_ != QLatin1String("verifying")
+	   && phase_ != QLatin1String("installing"))
 	{
-		emit message(tr("Версія AnyPlay %1. На цій системі програму оновлюють вручну: нова версія є в боті, кнопка «Програма».").arg(AnyPlayBuildNumber));
+		manual_pending_++;
+		manual_check_ = true;
+		requestManifest();
+		if(!check_reply)
+		{
+			manual_check_ = false;
+			manual_pending_--;
+		}
+	}
+	emit changed();
+	checkPatch();
+}
+
+void AnyPlayUpdater::manualDone(bool ok)
+{
+	if(manual_pending_ <= 0)
+		return;
+	if(!ok)
+		manual_failed_ = true;
+	if(--manual_pending_ > 0)
+		return;
+	emit changed();
+	if(available_ || patch_ready_level_ > 0)
+		return;   // про знайдене скаже повідомлення про оновлення
+	emit checkResult(manual_failed_ ? QStringLiteral("error") : QStringLiteral("latest"));
+}
+
+QString AnyPlayUpdater::versionText() const
+{
+	return AnyPlayPatch::versionText();
+}
+
+void AnyPlayUpdater::checkPatch()
+{
+	if(patch_reply)
+		return;
+	QUrl url = AnyPlayPatch::manifestUrl();
+	// raw.githubusercontent.com тримає файли в кеші до 5 хвилин; параметр щохвилини новий — бачимо свіже
+	url.setQuery(QStringLiteral("t=%1").arg(QDateTime::currentSecsSinceEpoch() / 60));
+	QNetworkRequest req(url);
+	req.setTransferTimeout(15000);
+	req.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+	QNetworkReply *reply = nam.get(req);
+	patch_reply = reply;
+	connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+		reply->deleteLater();
+		patch_reply = nullptr;
+		const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		// 404 — для цієї збірки швидких оновлень ще не випускали: це не помилка
+		if(status == 404)
+			patchManifestReceived(QByteArray(), true);
+		else
+			patchManifestReceived(reply->readAll(), reply->error() == QNetworkReply::NoError && status == 200);
+	});
+}
+
+void AnyPlayUpdater::patchManifestReceived(const QByteArray &json, bool ok)
+{
+	AnyPlayPatch::Manifest m;
+	if(!ok || json.isEmpty() || !AnyPlayPatch::parseSigned(json, &m))
+	{
+		if(ok && !json.isEmpty())
+			qWarning() << "[anyplay-patch] опис швидкого оновлення не пройшов перевірку підпису";
+		manualDone(ok);
 		return;
 	}
-	manual_check_ = true;
-	show();
-	if(available_)
-		manual_check_ = false;   // оновлення вже відоме: вікно відкрилось
-	else if(!check_reply)
+	const int installed = AnyPlayPatch::installedLevel();
+	if(m.level == installed)
 	{
-		manual_check_ = false;   // перевірку не почали (іде завантаження)
-		emit message(tr("Оновлення вже завантажується."));
+		manualDone(true);
+		return;
 	}
+	if(m.level == 0)
+	{
+		// швидке оновлення відкликали: з наступного запуску вбудовані файли
+		AnyPlayPatch::uninstall();
+		patch_ready_level_ = 0;
+		emit changed();
+		manualDone(true);
+		return;
+	}
+	QNetworkRequest req{QUrl(m.url)};
+	req.setTransferTimeout(60000);
+	req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+	QNetworkReply *reply = nam.get(req);
+	patch_reply = reply;
+	connect(reply, &QNetworkReply::finished, this, [this, reply, m]() {
+		reply->deleteLater();
+		patch_reply = nullptr;
+		const bool ok = reply->error() == QNetworkReply::NoError && AnyPlayPatch::install(m, reply->readAll());
+		if(ok)
+		{
+			qInfo() << "[anyplay-patch] завантажено швидке оновлення" << m.base << m.level;
+			patch_ready_level_ = m.level == AnyPlayPatch::activeLevel() ? 0 : m.level;
+			patch_notes_ = m.notes;
+			patch_dismissed_ = false;
+			emit changed();
+		}
+		manualDone(ok);
+	});
+}
+
+void AnyPlayUpdater::restartToApply()
+{
+	if(streaming())
+		return;   // під час гри не перезапускаємо
+	if(!AnyPlayPatch::relaunch())
+	{
+		emit message(tr("Не вдалося перезапустити AnyPlay. Закрий і відкрий програму сам: оновлення почне діяти."));
+		return;
+	}
+	quitForUpdate();
+}
+
+void AnyPlayUpdater::patchLater()
+{
+	patch_dismissed_ = true;
+	emit changed();
 }
 
 void AnyPlayUpdater::revealNew()

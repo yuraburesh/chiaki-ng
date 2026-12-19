@@ -77,7 +77,7 @@ Item {
                 Layout.topMargin: -6
                 role: "cap"
                 visible: !!dlg.updater
-                text: dlg.updater ? qsTr("Зараз у тебе версія %1").arg(dlg.updater.currentBuild) : ""
+                text: dlg.updater ? qsTr("Зараз у тебе версія %1").arg(dlg.updater.versionText) : ""
             }
 
             // ── пропозиція оновитись ──

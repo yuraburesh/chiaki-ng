@@ -1,4 +1,5 @@
 #include "anyplayi18n.h"
+#include "anyplaypatch.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -24,7 +25,7 @@ QString AnyPlayTranslator::translate(const char *, const char *sourceText, const
 bool AnyPlayTranslator::load(const QString &lang)
 {
 	dict_.clear();
-	QFile f(QStringLiteral(":/i18n/%1.json").arg(lang));
+	QFile f(AnyPlayPatch::i18nFile(lang));   // 188: зі швидкого оновлення, якщо воно діє
 	if(!f.open(QIODevice::ReadOnly))
 		return false;
 	const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();

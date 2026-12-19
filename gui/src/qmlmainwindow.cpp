@@ -64,6 +64,7 @@ extern "C" {
 #include <QQuickItem>
 #include <QQmlEngine>
 #include <QQmlComponent>
+#include "anyplaypatch.h"
 #include <QQuickRenderTarget>
 #include <QQuickRenderControl>
 #include <QQuickGraphicsDevice>
@@ -3258,7 +3259,14 @@ void QmlMainWindow::setSettings(Settings *new_settings)
 
 void QmlMainWindow::show()
 {
-    QQmlComponent component(qml_engine, QUrl(QStringLiteral("qrc:/Main.qml")));
+    // 188: інтерфейс зі швидкого оновлення; якщо він не завантажився — вбудований
+    QQmlComponent component(qml_engine, AnyPlayPatch::mainQml());
+    if (!component.isReady() && AnyPlayPatch::activeLevel() > 0) {
+        qCCritical(chiakiGui) << "Patched UI failed\n" << component.errors();
+        AnyPlayPatch::markBroken();
+        qml_engine->clearComponentCache();
+        component.loadUrl(QUrl(QStringLiteral("qrc:/Main.qml")));
+    }
     if (!component.isReady()) {
         qCCritical(chiakiGui) << "Component not ready\n" << component.errors();
         QMetaObject::invokeMethod(QGuiApplication::instance(), &QGuiApplication::quit, Qt::QueuedConnection);
@@ -3268,6 +3276,14 @@ void QmlMainWindow::show()
     QVariantMap props;
     props[QStringLiteral("parent")] = QVariant::fromValue(quick_window->contentItem());
     quick_item = qobject_cast<QQuickItem*>(component.createWithInitialProperties(props));
+    if (!quick_item && AnyPlayPatch::activeLevel() > 0) {
+        qCCritical(chiakiGui) << "Patched UI failed to create\n" << component.errors();
+        AnyPlayPatch::markBroken();
+        qml_engine->clearComponentCache();
+        component.loadUrl(QUrl(QStringLiteral("qrc:/Main.qml")));
+        if (component.isReady())
+            quick_item = qobject_cast<QQuickItem*>(component.createWithInitialProperties(props));
+    }
     if (!quick_item) {
         qCCritical(chiakiGui) << "Failed to create root item\n" << component.errors();
         QMetaObject::invokeMethod(QGuiApplication::instance(), &QGuiApplication::quit, Qt::QueuedConnection);

@@ -699,12 +699,22 @@ Rectangle {
                                 font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: 11; font.letterSpacing: 2.2
                                 color: ap.faint
                             }
-                            Text {   // 162: яка версія стоїть; клік — перевірити оновлення зараз
+                            Text {   // 162: яка версія стоїть; 188: клік — перевірка, результат у повідомленні (без системної підказки)
                                 id: versionLabel
                                 visible: !!home.updater
-                                text: qsTr("ВЕРСІЯ %1").arg(home.updater ? home.updater.currentBuild : "")
+                                readonly property var u: home.updater
+                                text: !u ? "" : u.checking ? qsTr("ПЕРЕВІРЯЄМО ОНОВЛЕННЯ…")
+                                    : (u.supported && u.available) || u.patchReady ? qsTr("ВЕРСІЯ %1: Є НОВА").arg(u.versionText)
+                                    : qsTr("ВЕРСІЯ %1").arg(u.versionText)
                                 font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: 11; font.letterSpacing: 2.2
-                                color: versionMouse.containsMouse ? ap.ink : ap.faint
+                                color: u && ((u.supported && u.available) || u.patchReady) ? ap.accent : versionMouse.containsMouse ? ap.ink : ap.faint
+                                Rectangle {   // підкреслення під наведенням: видно, що це можна натиснути
+                                    anchors { left: parent.left; right: parent.right; top: parent.bottom; topMargin: 3 }
+                                    height: 1
+                                    color: parent.color
+                                    opacity: versionMouse.containsMouse ? 0.7 : 0
+                                    Behavior on opacity { NumberAnimation { duration: ap.tHover } }
+                                }
                                 MouseArea {
                                     id: versionMouse
                                     anchors.fill: parent
@@ -713,9 +723,6 @@ Rectangle {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: home.updater.checkNow()
                                 }
-                                ToolTip.visible: versionMouse.containsMouse
-                                ToolTip.delay: 500
-                                ToolTip.text: qsTr("Натисни, щоб перевірити оновлення")
                             }
                         }
                     }
@@ -799,73 +806,6 @@ Rectangle {
                     onActivated: (id) => home.view = id
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: ap.hair }
-                // 162: вийшла нова версія — велика смуга під вкладками на будь-якій вкладці, оновлення одним натиском
-                Rectangle {
-                    id: updateBar
-                    readonly property var u: home.updater
-                    readonly property bool busy: !!u && (u.phase === "downloading" || u.phase === "verifying" || u.phase === "installing")
-                    visible: !!u && u.supported && u.available && !home.overGame && home.st !== "update" && !home.gated
-                    Layout.fillWidth: true
-                    Layout.topMargin: 12
-                    Layout.preferredHeight: updateRow.implicitHeight + 28
-                    radius: ap.cardRadius
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.rgba(1, 0.31, 0.55, 0.30) }
-                        GradientStop { position: 1; color: Qt.rgba(1, 0.54, 0.24, 0.22) }
-                    }
-                    border.color: ap.accent
-                    RowLayout {
-                        id: updateRow
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 20; rightMargin: 14 }
-                        spacing: 16
-                        Rectangle {   // позначка: стрілка вниз у колі
-                            Layout.preferredWidth: 40; Layout.preferredHeight: 40; radius: 20
-                            gradient: Gradient { GradientStop { position: 0; color: ap.accentA } GradientStop { position: 1; color: ap.accentB } }
-                            Text { anchors.centerIn: parent; text: "↓"; color: ap.inkAccent; font.family: ap.body; font.weight: Font.Bold; font.pixelSize: 22 }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            ApText {
-                                Layout.fillWidth: true
-                                font.weight: Font.DemiBold; font.pixelSize: 17
-                                elide: Text.ElideRight
-                                text: updateBar.u ? qsTr("Вийшла нова версія AnyPlay %1").arg(updateBar.u.build) : ""
-                            }
-                            ApText {
-                                Layout.fillWidth: true
-                                color: ap.mute
-                                elide: Text.ElideRight
-                                text: {
-                                    const u = updateBar.u;
-                                    if (!u) return "";
-                                    if (updateBar.busy) return qsTr("Оновлюємо…");
-                                    if (u.phase === "error") return u.error;
-                                    if (u.mandatory) return qsTr("У тебе версія %1. Щоб грати, потрібне оновлення — це займе хвилину.").arg(u.currentBuild);
-                                    if (home.cloud.state === "play") return qsTr("У тебе версія %1. Можна оновитись зараз або після гри: вхід і броні збережуться.").arg(u.currentBuild);
-                                    return qsTr("У тебе версія %1. Оновлення займе хвилину: AnyPlay закриється і відкриється сам.").arg(u.currentBuild);
-                                }
-                            }
-                        }
-                        ApButton {
-                            visible: !!updateBar.u && updateBar.u.notes !== "" && !updateBar.busy
-                            ghost: true; small: true
-                            text: qsTr("Що нового")
-                            onClicked: updateBar.u.show()
-                        }
-                        ApButton {
-                            enabled: !updateBar.busy
-                            text: updateBar.busy ? qsTr("Оновлюємо…") : qsTr("Оновити зараз")
-                            minWidth: 170
-                            onClicked: {
-                                const u = updateBar.u;
-                                if (u.needsMove) u.show();   // Mac не з «Програм»: спершу вікно з переносом
-                                else u.start();              // завантаження з прогресом покаже вікно оновлення
-                            }
-                        }
-                    }
-                }
             }
             // ширина вкладок звичайних і щільних (лише для розрахунку, не показуються)
             ApTabs { id: tabsWide; visible: false; model: topBar.tabModel }
@@ -2437,6 +2377,20 @@ Rectangle {
                         onClicked: giftPopup.close()
                     }
                 }
+            }
+        }
+
+        // ── 188: оновлення — повідомлення в куті, як смс ──
+        AnyPlayUpdateNotice {
+            id: updateNotice
+            z: 610
+            updater: home.updater
+            blocked: home.overGame || home.st === "update"
+            anchors { right: parent.right; rightMargin: home.padX; top: topBar.bottom; topMargin: 14 }
+            onOpenFullUpdate: {
+                const u = home.updater;
+                if (u.needsMove) u.show();   // Mac не з «Програм»: спершу вікно з переносом
+                else u.start();              // завантаження з прогресом покаже вікно оновлення
             }
         }
 

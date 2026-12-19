@@ -43,6 +43,7 @@
         <file>AnyPlayQr.qml</file>
         <file>AnyPlayGuide.qml</file>
         <file>AnyPlayUpdateDialog.qml</file>
+        <file>AnyPlayUpdateNotice.qml</file>
         <file>AnyPlayControls.qml</file>
         <file>AnyPlayGamePicker.qml</file>
     <file>StreamView.qml</file>

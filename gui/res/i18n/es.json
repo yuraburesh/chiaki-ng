@@ -1589,5 +1589,18 @@
 "Усі ефекти занурення": "Todos los efectos de inmersión",
 "Усі ефекти нижче разом. Вимкни, якщо екран блимає або камеру смикає.": "Todos los efectos de abajo a la vez. Desactívalo si la pantalla parpadea o la cámara da tirones.",
 "Утримай Create на геймпаді 1 секунду. Коротке натискання йде в гру, як завжди.": "Mantén Create en el mando 1 segundo. Una pulsación corta va al juego como siempre.",
-"занурення, підказки під час гри, переклад гри українською": "inmersión, avisos durante el juego, traducción del juego al ucraniano"
+"занурення, підказки під час гри, переклад гри українською": "inmersión, avisos durante el juego, traducción del juego al ucraniano",
+"ПЕРЕВІРЯЄМО ОНОВЛЕННЯ…": "BUSCANDO ACTUALIZACIONES…",
+"ВЕРСІЯ %1: Є НОВА": "VERSIÓN %1: HAY UNA NUEVA",
+"Готове оновлення AnyPlay %1": "La actualización AnyPlay %1 está lista",
+"Перевіряємо оновлення…": "Buscando actualizaciones…",
+"У тебе найновіша версія": "Tienes la última versión",
+"Не вдалося перевірити оновлення": "No se pudieron buscar actualizaciones",
+"Оновлення займе хвилину: AnyPlay закриється і відкриється сам. Вхід і броні збережуться.": "La actualización tarda un minuto: AnyPlay se cerrará y se abrirá solo. Tu sesión y reservas se conservan.",
+"Вже завантажено. Перезапуск займе кілька секунд.": "Ya descargada. Reiniciar tarda unos segundos.",
+"Зараз у тебе версія %1.": "Ahora tienes la versión %1.",
+"Версія %1. Щойно вийде нова, тут з'явиться повідомлення.": "Versión %1. Cuando salga una nueva, verás un aviso aquí.",
+"Перевір інтернет і натисни на номер версії ще раз.": "Revisa tu internet y vuelve a pulsar el número de versión.",
+"Перезапустити": "Reiniciar",
+"Не вдалося перезапустити AnyPlay. Закрий і відкрий програму сам: оновлення почне діяти.": "No se pudo reiniciar AnyPlay. Cierra y abre la aplicación tú mismo y la actualización se aplicará."
 }

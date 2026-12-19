@@ -3036,7 +3036,7 @@ function liveBoxWeb(l){
       + '<div class="actions lvrow"><button type="button" class="btn" data-live="start" data-arg="1">' + T('Почати трансляцію') + '</button>'
       + '<button type="button" class="btn ghost" data-live="start" data-arg="pub">' + T('Для всіх у AnyPlay') + '</button></div>';
     h += '<div class="lvst"><p class="lead">' + T('В ефірі. Глядачів: ') + v.length + T(' з ') + l.maxViewers + '.</p><button type="button" class="btn ghost sm" data-live="stop">' + T('Зупинити') + '</button></div>';
-    // 189: ведучий: лайки, пауза ефіру, запис гри у файл на цьому пристрої
+    // 190: ведучий: лайки, пауза ефіру, запис гри у файл на цьому пристрої
     if('paused' in l){
       const lk = +l.likes || 0;
       h += '<p class="small lvlikes">' + (lk ? T('❤️ {0} у цьому ефірі, усього {1}', lk, +l.ownerLikes || 0) : T('Глядачі ставлять лайки подвійним тапом по відео')) + '</p>'

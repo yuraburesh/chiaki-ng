@@ -39,7 +39,7 @@ FocusScope {
     property bool chatInGame: true
     function readPrefs() { const v = prefs.value("liveChatInGame", true); chatInGame = v === true || v === "true";
                            const c = prefs.value("liveCamOn", false); camOn = c === true || c === "true"; }
-    // 189: своя камера ведучого (кружечок поверх гри, AnyPlayLiveCams); спільне з ним налаштування liveCamOn
+    // 190: своя камера ведучого (кружечок поверх гри, AnyPlayLiveCams); спільне з ним налаштування liveCamOn
     property bool camOn: false
     function setCamOn(on) { camOn = on; prefs.setValue("liveCamOn", on); if (typeof prefs.sync === "function") prefs.sync(); }
     function setChatInGame(on) { chatInGame = on; prefs.setValue("liveChatInGame", on); if (typeof prefs.sync === "function") prefs.sync(); }
@@ -1001,7 +1001,7 @@ FocusScope {
         }
     }
 
-    // ── 189: ведучий: лайки, пауза, запис гри у файл, своя камера ──
+    // ── 190: ведучий: лайки, пауза, запис гри у файл, своя камера ──
     component HostTools: ColumnLayout {
         id: ht
         visible: !!lp.api && (lp.api.canPause || lp.api.recordSupported || lp.api.canCams)

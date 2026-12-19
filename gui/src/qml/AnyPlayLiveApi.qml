@@ -84,7 +84,7 @@ QtObject {
     function setPublicLive(on) { return call("setPublicLive", !!on); }
     function setAllowMic(on) { return call("setAllowMic", !!on); }
     function setAllowChat(on) { return call("setAllowChat", !!on); }
-    // 189: пауза ефіру, лайки, камери, запис гри у файл
+    // 190: пауза ефіру, лайки, камери, запис гри у файл
     readonly property bool canPause: has("setPaused")
     readonly property bool paused: f("paused") === true
     function setPaused(on) { return call("setPaused", !!on); }
@@ -214,7 +214,7 @@ QtObject {
 
     // повідомлення з C++ для людини (тост): message(text)
     signal message(string text)
-    signal reaction(string emoji, int count, string name)   // 189: глядач тапнув емодзі
+    signal reaction(string emoji, int count, string name)   // 190: глядач тапнув емодзі
     property Connections fwd: Connections {
         target: api.src
         ignoreUnknownSignals: true

@@ -112,7 +112,7 @@ Item {
             : lh.api.state === "reconnecting" ? qsTr("чекаю на зв'язок")
             : lh.api.state === "starting" || lh.api.state === "checking" ? qsTr("підключаю…")
             : qsTr("%1 %2").arg(lh.api.viewers.length).arg(lh.api.viewers.length === 1 ? qsTr("глядач") : lh.api.viewers.length >= 2 && lh.api.viewers.length <= 4 ? qsTr("глядачі") : qsTr("глядачів"))
-              + (lh.api.likes > 0 ? "  ❤️ " + lh.api.count(lh.api.likes) : "")
+              + (lh.api.likes > 0 ? "  ♥ " + lh.api.count(lh.api.likes) : "")
         detail: !lh.api ? "" : lh.api.friendControls
             ? (lh.api.takeBackKey ? qsTr("Забрати: %1").arg(lh.api.takeBackKey) : qsTr("Забрати: ` і Enter"))
             : lh.talk ? (speakers.length ? qsTr("говорить") : "")
@@ -140,12 +140,14 @@ Item {
         }
         Component {
             id: flyOne
-            Text {
+            Item {
                 id: e
                 property string emoji
                 property int delay: 0
-                text: emoji
-                font.pixelSize: Math.round(34 * lh.k)
+                width: Math.round(38 * lh.k); height: width
+                readonly property string src: lh.api ? lh.api.emojiSrc(emoji) : ""
+                Image { anchors.fill: parent; visible: e.src !== ""; source: e.src; sourceSize.width: 128; sourceSize.height: 128; smooth: true; mipmap: true }
+                Text { anchors.centerIn: parent; visible: e.src === ""; text: e.emoji; font.pixelSize: Math.round(34 * lh.k) }
                 x: fly.width - Math.round((60 + Math.random() * 110) * lh.k)
                 y: fly.height - lh.band - Math.round(60 * lh.k)
                 opacity: 0

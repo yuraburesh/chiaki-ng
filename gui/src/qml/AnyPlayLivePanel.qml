@@ -1016,7 +1016,7 @@ FocusScope {
             font.family: ap.body; font.pixelSize: ap.fsSub
             color: ap.mute
             text: !lp.api ? "" : lp.api.likes > 0
-                ? qsTr("❤️ <b>%1</b> %2 у цьому ефірі, усього %3").arg(lp.api.count(lp.api.likes)).arg(lp.api.likesWord(lp.api.likes)).arg(lp.api.count(lp.api.ownerLikes))
+                ? lp.api.emojiTag("❤️", 16) + " " + qsTr("<b>%1</b> %2 у цьому ефірі, усього %3").arg(lp.api.count(lp.api.likes)).arg(lp.api.likesWord(lp.api.likes)).arg(lp.api.count(lp.api.ownerLikes))
                 : qsTr("Глядачі ставлять лайки подвійним тапом по відео. Усього в тебе: %1").arg(lp.api.count(lp.api.ownerLikes))
         }
         RowLayout {

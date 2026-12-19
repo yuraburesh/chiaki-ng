@@ -905,6 +905,7 @@ void Peer::addAudio(const std::string &mid, int channels)
 	Out o;
 	o.track = track;
 	o.cfg = cfg;
+	o.audio = true;
 	out_[mid] = o;
 }
 
@@ -1103,7 +1104,22 @@ bool Peer::sendAudio(const std::string &mid, const uint8_t *data, size_t size, i
 		logf("audio send %s: %s", mid.c_str(), e.what());
 		return false;
 	}
+	o.last_us = nowUs();
 	return true;
+}
+
+void Peer::keepAudioAlive(int64_t idleUs)
+{
+	// 20 мс тиші, моно: TOC 0xF8 (CELT FB 20 мс, 1 кадр) і порожній кадр — будь-який декодер Opus розуміє це як тишу
+	static const uint8_t kSilence[3] = { 0xF8, 0xFF, 0xFE };
+	const int64_t now = nowUs();
+	for(auto &kv : out_)
+	{
+		Out &o = kv.second;
+		if(!o.audio || !o.track || !o.track->isOpen() || now - o.last_us < idleUs)
+			continue;
+		sendAudio(kv.first, kSilence, sizeof(kSilence), 960);
+	}
 }
 
 } // namespace anyplaylive

@@ -9,6 +9,13 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QUrl>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
@@ -27,6 +34,7 @@
 
 #ifdef ANYPLAY_HAVE_LIVE
 #include "anyplaylivemedia.h"
+#include "anyplayrecorder.h"
 #include <SDL.h>
 #include <condition_variable>
 #include <deque>
@@ -53,6 +61,7 @@ const char *const kApiHandoff = "/api/live/handoff";
 const char *const kApiHandoffPrepare = "/api/live/handoff/prepare";
 const char *const kApiHandoffStart = "/api/live/handoff/start";
 const char *const kApiHandoffReturn = "/api/live/handoff/return";
+const char *const kApiCam = "/api/live/cam";
 const char *const kSfuSession = "/api/live/sfu/session";
 const char *const kSfuTracks = "/api/live/sfu/tracks";
 const char *const kSfuRenegotiate = "/api/live/sfu/renegotiate";
@@ -115,6 +124,14 @@ struct AnyPlayLiveMedia
 		std::lock_guard<std::mutex> lock(peer_mutex);
 		return peer && peer->sendAudio(mid, data, size, samples);
 	}
+
+	// 19.12: тиша в мікрофоні й звуку гри, поки по них нічого не йде (див. Peer::keepAudioAlive)
+	void keepAudioAlive()
+	{
+		std::lock_guard<std::mutex> lock(peer_mutex);
+		if(peer && peer->connected())
+			peer->keepAudioAlive(60000);
+	}
 };
 
 // що бачать потоки chiaki
@@ -128,6 +145,10 @@ static std::atomic<int> g_game_frames{ 0 };
 static std::mutex g_header_mutex;
 static anyplaylive::StreamHeader g_header;
 static std::atomic<quint32> g_header_gen{ 0 };
+// 188: запис гри у файл — живе окремо від ефіру (можна писати й без трансляції)
+static std::unique_ptr<anyplaylive::Recorder> g_rec_owner;
+static std::atomic<anyplaylive::Recorder *> g_rec{ nullptr };
+static std::atomic<int> g_rec_inflight{ 0 };
 
 static void SDLCALL liveMicCb(void *user, Uint8 *stream, int len)
 {
@@ -185,6 +206,7 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 	public_ = st.value(QStringLiteral("anyplay/live_public"), false).toBool();
 	allow_mic_ = st.value(QStringLiteral("anyplay/live_allow_mic"), true).toBool();
 	allow_chat_ = st.value(QStringLiteral("anyplay/live_allow_chat"), true).toBool();
+	allow_cam_ = st.value(QStringLiteral("anyplay/live_allow_cam"), true).toBool();
 	mic_on_ = st.value(QStringLiteral("anyplay/live_mic"), false).toBool();
 	voices_on_ = st.value(QStringLiteral("anyplay/live_voices"), true).toBool();
 	voice_volume_ = qBound(0, st.value(QStringLiteral("anyplay/live_voice_volume"), 80).toInt(), 100);
@@ -202,6 +224,27 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 	connect(&poll_timer_, &QTimer::timeout, this, &AnyPlayLive::poll);
 	stats_timer_.setInterval(1000);
 	connect(&stats_timer_, &QTimer::timeout, this, &AnyPlayLive::statsTick);
+	// 188: запис: секунди для кнопки; гра закінчилась (кадрів немає 20 с) — файл закриваємо самі
+	record_timer_.setInterval(1000);
+	connect(&record_timer_, &QTimer::timeout, this, [this]() {
+#ifdef ANYPLAY_HAVE_LIVE
+		anyplaylive::Recorder *r = g_rec.load();
+		if(r && r->last_push_us.load() && anyplaylive::nowUs() - r->last_push_us.load() > 20000000)
+		{
+			stopRecording();
+			return;
+		}
+#endif
+		emit recordChanged();
+	});
+#ifdef ANYPLAY_HAVE_LIVE
+	silence_timer_.setInterval(20);
+	silence_timer_.setTimerType(Qt::PreciseTimer);
+	connect(&silence_timer_, &QTimer::timeout, this, [this]() {
+		if(media_)
+			media_->keepAudioAlive();
+	});
+#endif
 	// потік гри (кодек, Мбіт/с, кадри) — раз на секунду, поки йде гра: одне читання двох лічильників
 	game_timer_.setInterval(1000);
 	connect(&game_timer_, &QTimer::timeout, this, &AnyPlayLive::gameTick);
@@ -281,6 +324,7 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 
 AnyPlayLive::~AnyPlayLive()
 {
+	stopRecording();
 	teardown(false);
 	if(g_instance == this)
 		g_instance = nullptr;
@@ -325,6 +369,21 @@ void AnyPlayLive::tapVideoSample(const uint8_t *data, size_t size)
 	}
 	if(!header)
 		g_game_frames.fetch_add(1, std::memory_order_relaxed);
+	if(g_rec.load(std::memory_order_relaxed))
+	{
+		g_rec_inflight.fetch_add(1);
+		if(anyplaylive::Recorder *r = g_rec.load())
+		{
+			if(header)
+			{
+				std::lock_guard<std::mutex> lock(g_header_mutex);
+				r->pushHeader(g_header);
+			}
+			else
+				r->pushVideo(data, size, anyplaylive::nowUs());
+		}
+		g_rec_inflight.fetch_sub(1);
+	}
 	if(!g_fwd.load(std::memory_order_relaxed))
 		return;
 	g_fwd_inflight.fetch_add(1);
@@ -355,6 +414,13 @@ void AnyPlayLive::tapGameOpus(const uint8_t *data, size_t size)
 {
 #ifdef ANYPLAY_HAVE_LIVE
 	g_game_bytes.fetch_add(static_cast<int64_t>(size), std::memory_order_relaxed);
+	if(g_rec.load(std::memory_order_relaxed))
+	{
+		g_rec_inflight.fetch_add(1);
+		if(anyplaylive::Recorder *r = g_rec.load())
+			r->pushAudio(data, size, g_audio_frame.load(std::memory_order_relaxed), anyplaylive::nowUs());
+		g_rec_inflight.fetch_sub(1);
+	}
 	if(!g_game_audio.load(std::memory_order_relaxed))
 		return;
 	g_fwd_inflight.fetch_add(1);
@@ -811,6 +877,8 @@ void AnyPlayLive::beginServer()
 	body["quality"] = QStringLiteral("720p");
 	body["gameAudio"] = game_audio_;
 	body["access"] = hidden_ ? QStringLiteral("link") : access_;
+	if(!hidden_)
+		body["allowCam"] = allow_cam_;
 	if(!hidden_ && access_ == QLatin1String("friends"))
 		body["allowed"] = QJsonArray::fromVariantList(allowed_);
 	body["hidden"] = hidden_;
@@ -1234,9 +1302,11 @@ void AnyPlayLive::goLive()
 		openMic();
 	poll_timer_.start();
 	stats_timer_.start();
+	silence_timer_.start();
 	setState(QStringLiteral("live"));
 	QJsonObject st;
 	st["paused"] = false;
+	paused_ = false;
 	st["muted"] = !mic_on_;
 	pushState(st);
 	poll();
@@ -1341,6 +1411,7 @@ void AnyPlayLive::teardown(bool tellServer)
 	pub_gen_++;
 	poll_timer_.stop();
 	stats_timer_.stop();
+	silence_timer_.stop();
 	connect_timer_.stop();
 	hello_timer_.stop();
 	republish_timer_.stop();
@@ -1397,6 +1468,13 @@ void AnyPlayLive::teardown(bool tellServer)
 	}
 	token_.clear();
 	people_.clear();
+	react_last_ = -1;
+	paused_ = false;
+	if(!cams_.isEmpty())
+	{
+		cams_.clear();
+		emit camsChanged();
+	}
 	if(!viewers_.isEmpty())
 	{
 		viewers_.clear();
@@ -1467,6 +1545,7 @@ void AnyPlayLive::poll()
 	const quint32 gen = generation_;
 	QJsonObject body;
 	body["after"] = last_chat_id_;
+	body["rafter"] = react_last_;
 	api(kApiPoll, body, [this, gen](bool ok, int status, const QJsonObject &o) {
 		if(gen != generation_)
 			return;
@@ -1547,6 +1626,29 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 		rule("public", public_);
 		rule("allowMic", allow_mic_);
 		rule("allowChat", allow_chat_);
+		rule("allowCam", allow_cam_);
+	}
+	// 188: лайки й емодзі глядачів
+	if(room.contains(QStringLiteral("likes")))
+	{
+		const int lk = room.value(QStringLiteral("likes")).toInt(), ol = room.value(QStringLiteral("ownerLikes")).toInt();
+		if(lk != likes_ || ol != owner_likes_)
+		{
+			likes_ = lk;
+			owner_likes_ = ol;
+			emit likesChanged();
+		}
+	}
+	if(o.value(QStringLiteral("reacts")).isObject())
+	{
+		const QJsonObject rs = o.value(QStringLiteral("reacts")).toObject();
+		if(react_last_ >= 0 && !hidden_)
+			for(const QJsonValue &v : rs.value(QStringLiteral("items")).toArray())
+			{
+				const QJsonObject it = v.toObject();
+				emit reaction(it.value(QStringLiteral("e")).toString(), it.value(QStringLiteral("n")).toInt(1), it.value(QStringLiteral("name")).toString());
+			}
+		react_last_ = qMax(react_last_, rs.value(QStringLiteral("last")).toVariant().toLongLong());
 	}
 	const int limit = room.value(QStringLiteral("maxViewers")).toInt(viewer_limit_);
 	if(limit != viewer_limit_)
@@ -1615,6 +1717,8 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 		p.role = mo.value(QStringLiteral("role")).toString();
 		p.isFriend = mo.value(QStringLiteral("friend")).toBool();
 		p.muted = mo.value(QStringLiteral("muted")).toBool();
+		p.cam = mo.value(QStringLiteral("cam")).toString();
+		p.camBlocked = mo.value(QStringLiteral("camBlocked")).toBool();
 		const QString sid = mo.value(QStringLiteral("sessionId")).toString();
 		if(sid != p.sessionId && !p.voiceMid.isEmpty())
 		{
@@ -1646,6 +1750,23 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 		}
 	if(rebuildViewers())
 		any = true;
+	// 188: віконця облич — у кого з глядачів увімкнена камера
+	{
+		QVariantList cams;
+		for(const Member &p : std::as_const(people_))
+			if(!p.cam.isEmpty())
+			{
+				QVariantMap c;
+				c["memberId"] = p.id;
+				c["name"] = p.name;
+				cams.append(c);
+			}
+		if(cams != cams_)
+		{
+			cams_ = cams;
+			emit camsChanged();
+		}
+	}
 	// новий глядач: ключовий кадр зараз і ще раз за 3 с (поки він підключає відео, перший може проминути);
 	// далі він сам попросить через PLI, якщо треба
 	if(newcomer && state_ == QLatin1String("live"))
@@ -1694,6 +1815,8 @@ bool AnyPlayLive::rebuildViewers()
 		m["friend"] = p.isFriend;
 		m["mic"] = p.hasVoice && !p.muted;
 		m["muted"] = muted_.contains(p.id);
+		m["cam"] = !p.cam.isEmpty();
+		m["camBlocked"] = p.camBlocked;
 		bool talking = false;
 #ifdef ANYPLAY_HAVE_LIVE
 		talking = std::find(speaking.begin(), speaking.end(), QString::number(p.id).toStdString()) != speaking.end();
@@ -2366,6 +2489,175 @@ void AnyPlayLive::setRule(const char *key, const char *setting, bool &field, boo
 void AnyPlayLive::setPublicLive(bool on) { setRule("public", "anyplay/live_public", public_, on); }
 void AnyPlayLive::setAllowMic(bool on) { setRule("allowMic", "anyplay/live_allow_mic", allow_mic_, on); }
 void AnyPlayLive::setAllowChat(bool on) { setRule("allowChat", "anyplay/live_allow_chat", allow_chat_, on); }
+void AnyPlayLive::setAllowCam(bool on) { setRule("allowCam", "anyplay/live_allow_cam", allow_cam_, on); }
+
+// ───────────────────────────── 188: пауза, камери, запис ─────────────────────────────
+
+void AnyPlayLive::setPaused(bool on)
+{
+	if(on == paused_ || hidden_ || token_.isEmpty())
+		return;
+	paused_ = on;
+	QJsonObject st;
+	st["paused"] = on;
+	st["muted"] = on || !mic_on_;
+	pushState(st);
+#ifdef ANYPLAY_HAVE_LIVE
+	if(media_)
+	{
+		// на паузі глядачам не йде нічого: ні картинка, ні звук гри, ні голос (тиша замість них, щоб треки жили)
+		media_->fwd.setAudioOn(!on);
+		if(on)
+		{
+			media_->fwd.setVideoOn(false);
+			closeMic();
+		}
+		else
+		{
+			media_->fwd.waitKey("resume");
+			media_->fwd.setVideoOn(true);
+			requestKeyframe("resume");
+			if(mic_on_)
+				openMic();
+		}
+	}
+#endif
+	QJsonObject ev;
+	ev["t"] = QStringLiteral("pause");
+	ev["paused"] = on;
+	sendEvent(ev);
+	updateStatusText();
+	emit changed();
+}
+
+void AnyPlayLive::blockCam(qint64 uid, bool block)
+{
+	if(token_.isEmpty())
+		return;
+	QJsonObject body;
+	body["memberId"] = uid;
+	body["block"] = block;
+	const quint32 gen = generation_;
+	api(kApiCam, body, [this, gen](bool ok, int, const QJsonObject &o) {
+		if(gen == generation_ && ok)
+			applyRoomState(o);
+	});
+}
+
+QString AnyPlayLive::camPageUrl() const
+{
+	if(token_.isEmpty() || hidden_ || !cloud_)
+		return QString();
+	return cloud_->webAppUrl(QStringLiteral("livecam.html")) + QStringLiteral("#mode=pub&t=") + token_;
+}
+
+QString AnyPlayLive::camViewUrl(qint64 uid) const
+{
+	if(token_.isEmpty() || hidden_ || !cloud_)
+		return QString();
+	return cloud_->webAppUrl(QStringLiteral("livecam.html")) + QStringLiteral("#mode=view&m=%1&t=").arg(uid) + token_;
+}
+
+bool AnyPlayLive::recordSupported() const
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	return true;
+#else
+	return false;
+#endif
+}
+
+bool AnyPlayLive::recording() const
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	return g_rec.load() != nullptr;
+#else
+	return false;
+#endif
+}
+
+int AnyPlayLive::recordSeconds() const
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	anyplaylive::Recorder *r = g_rec.load();
+	return r ? static_cast<int>(r->duration_us.load() / 1000000) : 0;
+#else
+	return 0;
+#endif
+}
+
+void AnyPlayLive::startRecording()
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	if(g_rec.load())
+		return;
+	QString dir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+	if(dir.isEmpty())
+		dir = QDir::homePath();
+	dir += QStringLiteral("/AnyPlay");
+	QDir().mkpath(dir);
+	const QString path = dir + QStringLiteral("/AnyPlay %1.mp4").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH-mm-ss")));
+	anyplaylive::StreamHeader h;
+	{
+		std::lock_guard<std::mutex> lock(g_header_mutex);
+		h = g_header;
+	}
+	auto rec = std::make_unique<anyplaylive::Recorder>();
+	std::string err;
+	if(!rec->start(path.toUtf8().toStdString(), h, &err))
+	{
+		qWarning().noquote() << "[anyplay-live] record:" << QString::fromStdString(err);
+		emit message(tr("Не вдалося почати запис. Перевір, чи є місце на диску."));
+		return;
+	}
+	g_rec_owner = std::move(rec);
+	g_rec.store(g_rec_owner.get());
+	record_file_ = path;
+	record_timer_.start();
+	requestKeyframe("record");
+	qInfo().noquote() << "[anyplay-live] recording to" << path;
+	emit recordChanged();
+#endif
+}
+
+void AnyPlayLive::stopRecording()
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	if(!g_rec.load())
+		return;
+	g_rec.store(nullptr);
+	while(g_rec_inflight.load())
+		std::this_thread::yield();
+	const int seconds = static_cast<int>(g_rec_owner->duration_us.load() / 1000000);
+	const bool empty = g_rec_owner->bytes.load() == 0;
+	g_rec_owner->stop();
+	g_rec_owner.reset();
+	record_timer_.stop();
+	if(empty)
+	{
+		QFile::remove(record_file_);
+		record_file_.clear();
+		emit message(tr("Запис зупинено: гра ще не показала жодного кадру."));
+	}
+	else
+		emit message(tr("Запис збережено (%1 хв %2 с): %3").arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'))
+			.arg(QFileInfo(record_file_).fileName()));
+	emit recordChanged();
+#endif
+}
+
+void AnyPlayLive::showRecording()
+{
+	if(record_file_.isEmpty())
+		return;
+#if defined(Q_OS_MACOS)
+	QProcess::startDetached(QStringLiteral("open"), { QStringLiteral("-R"), record_file_ });
+#elif defined(Q_OS_WIN)
+	QProcess::startDetached(QStringLiteral("explorer"), { QStringLiteral("/select,") + QDir::toNativeSeparators(record_file_) });
+#else
+	QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(record_file_).absolutePath()));
+#endif
+}
 
 void AnyPlayLive::loadPublic()
 {

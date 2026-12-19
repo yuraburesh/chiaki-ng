@@ -88,6 +88,8 @@ if(ANYPLAY_LIVE)
 	list(APPEND SOURCE_FILES
 		include/anyplaylivemedia.h
 		src/anyplaylivemedia.cpp
+		include/anyplayrecorder.h
+		src/anyplayrecorder.cpp
 	)
 endif()
 
@@ -164,6 +166,8 @@ if(ANYPLAY_LIVE)
 	# 118: відео й звук гри пересилаються як є (нічого не кодуємо); Opus — лише мікрофон гравця й голоси глядачів
 	find_package(Opus REQUIRED)
 	target_link_libraries(chiaki LibDataChannel::LibDataChannelStatic ${Opus_LIBRARIES})
+	# 188: запис гри у файл (MP4: відео як є, звук гри в AAC)
+	target_link_libraries(chiaki FFMPEG::avcodec FFMPEG::avutil FFMPEG::avformat)
 	target_include_directories(chiaki PRIVATE ${Opus_INCLUDE_DIRS})
 	target_compile_definitions(chiaki PRIVATE ANYPLAY_HAVE_LIVE)
 	message(STATUS "AnyPlay live: enabled")

@@ -242,6 +242,10 @@ public:
 	// медіа: кадр з 4-байтовими довжинами NAL; звук — готовий пакет Opus (size 0 — лише зсув часу)
 	void sendVideo(const std::vector<uint8_t> &au, int64_t captureUs);
 	bool sendAudio(const std::string &mid, const uint8_t *data, size_t size, int samples);   // true — пакет пішов
+	// 19.12: тиша (крихітний пакет Opus) у звукових треках, по яких довше idleUs нічого не йшло. Cloudflare не віддає
+	// глядачам трек, по якому від публікації не прийшло жодного пакета (not_found_track_error): мікрофон, увімкнений
+	// посеред ефіру, так і лишався нечутним. Тепер пакети йдуть з першої секунди, а голос просто заміняє тишу.
+	void keepAudioAlive(int64_t idleUs);
 	bool connected() const { return connected_.load(); }
 	int64_t videoBytesSent() const { return video_bytes_.load(); }
 	// звіти SFU про наше відео (RTCP RR): втрати (0…255 / 256) і час туди-назад
@@ -256,6 +260,8 @@ private:
 		std::shared_ptr<rtc::Track> track;
 		std::shared_ptr<rtc::RtpPacketizationConfig> cfg;
 		uint32_t ts = 0;
+		bool audio = false;
+		int64_t last_us = 0;   // коли пішов останній звуковий пакет
 	};
 	std::map<std::string, Out> out_;
 	mutable std::mutex mutex_;

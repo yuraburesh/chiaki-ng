@@ -73,15 +73,29 @@ def gh_json(path: str):
 
 
 def desktop_releases() -> dict:
-    """{збірка: коміт} для релізів, де є файли програми для комп'ютера."""
+    """{збірка: тег релізу anyplay-rNNN} для релізів, де є файли програми для комп'ютера."""
     out = {}
     for page in (1, 2):
         for rel in gh_json(f"repos/{REPO}/releases?per_page=100&page={page}"):
             for a in rel.get("assets", []):
                 m = re.fullmatch(r"AnyPlay-(Windows|Mac|Mac-Intel)-(\d+)\.(exe|zip)", a["name"])
-                if m:
-                    out.setdefault(int(m.group(2)), rel["target_commitish"])
+                if m and re.fullmatch(r"anyplay-r\d+", rel["tag_name"]):
+                    out.setdefault(int(m.group(2)), rel["tag_name"])
     return out
+
+
+def build_commit(tag: str) -> str:
+    """Коміт, з якого зібрано реліз. Тег і target_commitish релізу на нього НЕ вказують (там main), тому беремо
+    коміт запуску anyplay.yml з тим самим номером (anyplay-r215 — запуск №215)."""
+    run_no = int(tag.rsplit("r", 1)[1])
+    for page in range(1, 6):
+        runs = gh_json(f"repos/{REPO}/actions/workflows/anyplay.yml/runs?per_page=100&page={page}").get("workflow_runs", [])
+        for run in runs:
+            if run.get("run_number") == run_no:
+                return run["head_sha"]
+        if not runs:
+            break
+    sys.exit(f"Не знайшов запуск збірки №{run_no} ({tag}), щоб дізнатися її коміт.")
 
 
 def find_rcc() -> str:
@@ -217,7 +231,7 @@ def pick_base(args) -> tuple[int, str]:
         sys.exit(f"Немає релізу збірки {base} для комп'ютера на GitHub. Є: {', '.join(map(str, sorted(rel)[-5:]))}")
     if base < FIRST_BASE:
         sys.exit(f"Збірка {base} ще не вміє швидких оновлень (з {FIRST_BASE}). Потрібна звичайна збірка.")
-    return base, rel[base]
+    return base, build_commit(rel[base])
 
 
 def cmd_status(args):

@@ -158,6 +158,23 @@ Item {
         hidden: menuController.open || menuController.closing || view.sessionLoading || view.sessionError
     }
 
+    // AnyPlay 189: перекладач GTA VI (окрема програма на Mac власника) не перекладає написи інших ігор: на приставці
+    // відкрили іншу гру — зупиняємо його, повернулись у GTA VI — запускаємо знову (лише якщо його зупинили ми)
+    Connections {
+        target: Chiaki.cloud
+        property bool pausedByGame: false
+        function onGameChanged() {
+            const s = Chiaki.settings.anyplayTranslator();
+            if (Chiaki.cloud.gameGta6 === 0 && s.running === true) {
+                pausedByGame = Chiaki.settings.setAnyplayTranslator(false);
+            } else if (Chiaki.cloud.gameGta6 === 1 && pausedByGame) {
+                pausedByGame = false;
+                if (s.available === true && s.running !== true)
+                    Chiaki.settings.setAnyplayTranslator(true);
+            }
+        }
+    }
+
     Rectangle {
         id: loadingView
         anchors.fill: parent

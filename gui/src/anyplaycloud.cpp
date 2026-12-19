@@ -40,6 +40,8 @@
 #include <QUrlQuery>
 #include <QUuid>
 #include <QRegularExpression>
+#include <QHostAddress>
+#include <QNetworkDatagram>
 #include <memory>
 #ifdef Q_OS_MACOS
 #include <sys/sysctl.h>
@@ -156,6 +158,12 @@ AnyPlayCloud::AnyPlayCloud(Settings *settings, QmlBackend *backend, QObject *par
 	});
 	beat_timer.setInterval(BEAT_MS);
 	connect(&beat_timer, &QTimer::timeout, this, &AnyPlayCloud::heartbeat);
+	// 189: що запущено на приставці — раз на 10 с, поки йде гра
+	game_timer_.setInterval(10000);
+	connect(&game_timer_, &QTimer::timeout, this, &AnyPlayCloud::gameTick);
+	connect(&game_sock_, &QUdpSocket::readyRead, this, &AnyPlayCloud::gameReply);
+	if(QmlSettings *qs = backend->qmlSettings())   // клієнт обрав іншу гру (розкладку) — gta6 перерахувати, поки гра невідома
+		connect(qs, &QmlSettings::anyplayControlsChanged, this, &AnyPlayCloud::gameChanged);
 	// екран «Зображення»: обробка картинки змінилась (вручну чи сама) — оновити підписи
 	if(QmlMainWindow *w = backend->qmlWindow())
 		connect(w, &QmlMainWindow::videoPresetChanged, this, &AnyPlayCloud::renderChanged);
@@ -900,6 +908,8 @@ void AnyPlayCloud::applySession(const QJsonObject &o)
 			playing_ = true;
 			beat_timer.start();
 			heartbeat();
+			game_timer_.start();
+			QTimer::singleShot(3000, this, &AnyPlayCloud::gameTick);
 		}
 		setState("play");
 	}
@@ -1105,6 +1115,9 @@ void AnyPlayCloud::heartbeat()
 	const QJsonObject stats = takeStats();
 	if(!stats.isEmpty())
 		body["stats"] = stats;
+	// 189: приставка в нашій мережі сама сказала, що на ній запущено — передаємо серверу (його бачать інші пристрої)
+	if(game_local_ms_ && QDateTime::currentMSecsSinceEpoch() - game_local_ms_ < 30000)
+		body["game"] = game_local_;
 	request("POST", "/api/app/heartbeat", body, [this](int status, const QJsonObject &o) {
 		if(status == 401)
 		{
@@ -1115,6 +1128,8 @@ void AnyPlayCloud::heartbeat()
 		if(status != 200)
 			return; // тимчасові проблеми зі зв'язком не обривають гру
 		applyExtras(o);
+		if(o.value("game").isObject())
+			applyGame(o.value("game").toObject());
 		// 116: «Передати повністю» — власник передав гру другові (reason handoff) або повернув її собі, і тоді
 		// зупиняється друг (handoff_return). Приставку в обох випадках не присипляємо: на ній далі грають
 		if(!o.value("continue").toBool() && (o.value("reason").toString() == QLatin1String("handoff")
@@ -1184,6 +1199,101 @@ void AnyPlayCloud::heartbeat()
 		end_ = end;
 		emit changed();
 	});
+}
+
+// ── 189: що запущено на приставці ──
+// GTA VI за назвою гри, яку дає приставка («Grand Theft Auto VI»; на всяк випадок і «GTA VI», «GTA 6»)
+static bool gta6Title(const QString &title)
+{
+	static const QRegularExpression re(QStringLiteral("grand\\s*theft\\s*auto\\s*(vi|6)\\b|\\bgta\\s*-?\\s*(vi|6)\\b"),
+	                                   QRegularExpression::CaseInsensitiveOption);
+	return re.match(title).hasMatch();
+}
+
+bool AnyPlayCloud::gta6() const
+{
+	if(game_gta6_ >= 0)
+		return game_gta6_ == 1;
+	return AnyPlayInput::Layout() == QLatin1String("gta6");   // невідомо: як обрав клієнт
+}
+
+void AnyPlayCloud::setGame(int gta6, const QString &title)
+{
+	if(gta6 == game_gta6_ && title == game_title_)
+		return;
+	if(gta6 != game_gta6_)
+		qInfo().noquote() << "[anyplay-game]" << (gta6 == 1 ? "GTA VI" : gta6 == 0 ? "інша гра" : "невідомо") << title;
+	game_gta6_ = gta6;
+	game_title_ = title;
+	emit gameChanged();
+}
+
+// відповідь сервера {known, gta6: true|false|null, title} — але свіжа відповідь самої приставки звідси важливіша
+void AnyPlayCloud::applyGame(const QJsonObject &g)
+{
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	if(game_local_ms_ && now - game_local_ms_ < 30000)
+	{
+		const QString id = game_local_.value("titleId").toString(), title = game_local_.value("title").toString();
+		if(!id.isEmpty() || !title.isEmpty())
+		{
+			// приставка дала лише код (без назви) — тоді хай вирішує сервер: він пам'ятає коди GTA VI
+			if(!title.isEmpty() || g.value("titleId").toString() != id)
+			{
+				setGame(gta6Title(title) ? 1 : 0, title);
+				return;
+			}
+		}
+	}
+	const QJsonValue v = g.value("gta6");
+	setGame(v.isBool() ? (v.toBool() ? 1 : 0) : -1, g.value("title").toString());
+}
+
+void AnyPlayCloud::gameTick()
+{
+	if(!playing_ || !backend->qmlSession())
+		return;
+	// напряму: якщо приставка в тій самій мережі (адреса трансляції — IP), питаємо її «пошуком», як chiaki вдома
+	const QHostAddress addr(backend->qmlSession()->GetHost());
+	if(!addr.isNull() && addr.protocol() == QAbstractSocket::IPv4Protocol)
+	{
+		if(game_sock_.state() != QAbstractSocket::BoundState)
+			game_sock_.bind(QHostAddress::AnyIPv4, 0);
+		static const QByteArray srch("SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00030010\n");
+		game_sock_.writeDatagram(srch, addr, 9302);
+	}
+	// і що знає сервер (relay, хост у Варшаві, інші пристрої)
+	request("GET", "/api/app/game", QJsonObject(), [this](int status, const QJsonObject &o) {
+		if(status == 200 && o.value("game").isObject() && playing_)
+			applyGame(o.value("game").toObject());
+	});
+}
+
+void AnyPlayCloud::gameReply()
+{
+	while(game_sock_.hasPendingDatagrams())
+	{
+		const QStringList lines = QString::fromUtf8(game_sock_.receiveDatagram().data()).remove(QLatin1Char('\r')).split(QLatin1Char('\n'));
+		if(lines.isEmpty() || !lines.first().startsWith(QLatin1String("HTTP/1.1 ")))
+			continue;
+		QJsonObject g{{"status", lines.first().mid(9).trimmed()}};
+		for(const QString &ln : lines)
+		{
+			const int c = ln.indexOf(QLatin1Char(':'));
+			if(c <= 0)
+				continue;
+			const QString k = ln.left(c).trimmed().toLower();
+			if(k == QLatin1String("running-app-titleid"))
+				g["titleId"] = ln.mid(c + 1).trimmed();
+			else if(k == QLatin1String("running-app-name"))
+				g["title"] = ln.mid(c + 1).trimmed();
+		}
+		game_local_ = g;
+		game_local_ms_ = QDateTime::currentMSecsSinceEpoch();
+		const QString title = g.value("title").toString();
+		if(!title.isEmpty())
+			setGame(gta6Title(title) ? 1 : 0, title);
+	}
 }
 
 // адреса приставки в домашній мережі (тоді діють налаштування якості «вдома», а не «через інтернет»): те саме правило, що й у трансляції
@@ -1344,6 +1454,10 @@ void AnyPlayCloud::stopPlay(const QString &reason, bool sleep)
 {
 	beat_timer.stop();
 	beat_timer.setInterval(BEAT_MS);
+	game_timer_.stop();
+	game_local_ = QJsonObject();
+	game_local_ms_ = 0;
+	setGame(-1, QString());
 	preview_until_ms_ = 0;
 	preview_timer.stop();
 	bool was = playing_;

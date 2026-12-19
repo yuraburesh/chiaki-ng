@@ -122,7 +122,7 @@ GridLayout {
         keys: [holdKey]
     }] : [])
     // 118: GTA VI — хрестовина на літерах (коротко / тримай) і налаштування самої гри, що полегшують клавіатуру
-    readonly property bool gta6: Chiaki.settings.anyplayLayout() === "gta6"
+    readonly property bool gta6: Chiaki.cloud.gta6 === true   // 189: за грою на приставці (невідомо — за обраною)
     readonly property var gtaRows: {
         if (!gta6)
             return [];

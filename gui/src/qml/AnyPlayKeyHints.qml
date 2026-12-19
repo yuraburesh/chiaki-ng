@@ -20,9 +20,9 @@ Item {
     readonly property bool enabledByUser: root.opts["key_hints"] !== false
     // розпізнавання потрібне й автоматиці транспорту (180: підказка «ПОДНЯТЬ (L2)(R2)» — міні-гра, не машина),
     // тож кадр переглядається, навіть коли самі клавіші вимкнено, якщо увімкнено «Автоматично визначати транспорт»
-    // значки знає лише для GTA VI: в інших іграх кадр не переглядаємо (розкладку міняють у меню, тож перевіряємо після нього)
-    property bool gta6: Chiaki.settings.anyplayLayout() === "gta6"
-    onHiddenChanged: gta6 = Chiaki.settings.anyplayLayout() === "gta6"
+    // значки знає лише для GTA VI: в інших іграх кадр не переглядаємо. 189: за тим, що справді запущено на приставці
+    // (Chiaki.cloud.gta6; поки невідомо — за обраною грою)
+    readonly property bool gta6: Chiaki.cloud.gta6 === true
     readonly property bool scan: gta6 && (enabledByUser || root.opts["auto_vehicle"] !== false)
         && !hidden && !!Chiaki.session && !Chiaki.session.gamepadMode && Chiaki.window.hasVideo
     onScanChanged: Chiaki.window.setKeyHintsActive(scan)

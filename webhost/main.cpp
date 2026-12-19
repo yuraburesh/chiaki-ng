@@ -28,6 +28,9 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QUdpSocket>
+#include <QHostAddress>
+#include <QNetworkDatagram>
 #include <QPointer>
 #include <QTimer>
 #include <QDateTime>
@@ -40,7 +43,7 @@
 #include <memory>
 #include <mutex>
 
-static const int kBuild = 185;
+static const int kBuild = 189;
 static const char *const kTrackVideo = "video";
 static const char *const kTrackGame = "game";
 static const int kInputPacketSize = 28;
@@ -90,6 +93,10 @@ public:
 		log_timer_.start();
 		hello_timer_.setInterval(1000);
 		connect(&hello_timer_, &QTimer::timeout, this, &Host::sendHello);
+		// 189: що запущено на приставці (для фішок GTA VI в програмах): раз на 10 с питаємо її «пошуком», як програми вдома
+		game_timer_.setInterval(10000);
+		connect(&game_timer_, &QTimer::timeout, this, &Host::askGame);
+		connect(&game_sock_, &QUdpSocket::readyRead, this, &Host::gameReply);
 	}
 
 	void start()
@@ -97,9 +104,56 @@ public:
 		say(QStringLiteral("AnyPlay webhost %1: сервер %2, PS5 %3").arg(kBuild).arg(server_, ps5_.isEmpty() ? QStringLiteral("(з сервера)") : ps5_));
 		poll_timer_.start();
 		pollJob();
+		if(!ps5_.isEmpty() && game_sock_.bind(QHostAddress::AnyIPv4, 0))
+		{
+			game_timer_.start();
+			askGame();
+		}
 	}
 
 private:
+	// ───────── що запущено на приставці (189) ─────────
+	// Пакет SRCH на UDP 9302; приставка відповідає «HTTP/1.1 200 Ok» (увімкнена) або «620 Server Standby» і полями
+	// running-app-titleid / running-app-name, якщо відкрита гра. Сервер бере це в poll і state (поле game).
+	void askGame()
+	{
+		static const QByteArray srch("SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00030010\n");
+		game_sock_.writeDatagram(srch, QHostAddress(ps5_), 9302);
+	}
+	void gameReply()
+	{
+		while(game_sock_.hasPendingDatagrams())
+		{
+			const QByteArray raw = game_sock_.receiveDatagram().data();
+			const QStringList lines = QString::fromUtf8(raw).remove(QLatin1Char('\r')).split(QLatin1Char('\n'));
+			if(lines.isEmpty() || !lines.first().startsWith(QLatin1String("HTTP/1.1 ")))
+				continue;
+			QJsonObject g{{"status", lines.first().mid(9).trimmed()}};
+			for(const QString &ln : lines)
+			{
+				const int c = ln.indexOf(QLatin1Char(':'));
+				if(c <= 0)
+					continue;
+				const QString k = ln.left(c).trimmed().toLower(), v = ln.mid(c + 1).trimmed();
+				if(k == QLatin1String("running-app-titleid"))
+					g["titleId"] = v;
+				else if(k == QLatin1String("running-app-name"))
+					g["title"] = v;
+			}
+			const QString was = game_.value("titleId").toString() + QLatin1Char('|') + game_.value("status").toString();
+			if(was != g.value("titleId").toString() + QLatin1Char('|') + g.value("status").toString() || !game_at_)
+				say(QStringLiteral("приставка: %1, гра: %2 %3").arg(g.value("status").toString(), g.value("titleId").toString(), g.value("title").toString()));
+			game_ = g;
+			game_at_ = nowMs();
+		}
+	}
+	// свіжа відповідь (до 30 с) — у тіло poll і state
+	void addGame(QJsonObject &b) const
+	{
+		if(game_at_ && nowMs() - game_at_ < 30000)
+			b["game"] = game_;
+	}
+
 	// ───────── HTTP ─────────
 	using Done = std::function<void(int status, const QJsonObject &o)>;
 	void http(const QString &path, const QJsonObject &body, Done done, bool get = false, bool bearer = true)
@@ -146,6 +200,7 @@ private:
 		if(job_id_ <= 0)
 			return;
 		QJsonObject b{{"key", key_}, {"jobId", job_id_}, {"state", state}, {"text", text}, {"code", room_code_}};
+		addGame(b);
 		const qint64 job = job_id_;
 		http(QStringLiteral("/api/webplay/host/state"), b, [this, job](int, const QJsonObject &o) {
 			if(job == job_id_ && o.value("stop").toBool() && !stopping_)
@@ -187,7 +242,9 @@ private:
 		if(job_id_ > 0 || polling_)
 			return;
 		polling_ = true;
-		http(QStringLiteral("/api/webplay/host/poll"), QJsonObject{{"key", key_}, {"build", kBuild}}, [this](int st, const QJsonObject &o) {
+		QJsonObject pb{{"key", key_}, {"build", kBuild}};
+		addGame(pb);
+		http(QStringLiteral("/api/webplay/host/poll"), pb, [this](int st, const QJsonObject &o) {
 			polling_ = false;
 			if(st == 401 || st == 403)
 			{
@@ -849,7 +906,10 @@ private:
 	ChiakiLog log_;
 	QJsonObject con_;
 	int attempt_ = 0;
-	QTimer poll_timer_, tick_timer_, input_timer_, hello_timer_, log_timer_;
+	QTimer poll_timer_, tick_timer_, input_timer_, hello_timer_, log_timer_, game_timer_;
+	QUdpSocket game_sock_;
+	QJsonObject game_;
+	qint64 game_at_ = 0;
 	bool polling_ = false, room_polling_ = false, stopping_ = false;
 	qint64 job_id_ = 0;
 	QString device_token_, member_token_, room_code_;

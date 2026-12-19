@@ -1,4 +1,5 @@
 #include "anyplaycloud.h"
+#include "anyplaypatch.h"
 #include "anyplayi18n.h"
 #include "anyplaylive.h"
 #include "anyplayupdater.h"
@@ -333,6 +334,8 @@ void AnyPlayCloud::request(const QString &method, const QString &path, const QJs
 	req.setRawHeader("X-AnyPlay-Build", QByteArray::number(ANYPLAY_BUILD));   // сервер знає, чи програма не застаріла
 	req.setRawHeader("X-AnyPlay-Platform", anyplayPlatform());                // і для якої системи шукати оновлення
 	req.setRawHeader("X-AnyPlay-Lang", AnyPlayI18n::instance()->language().toLatin1());   // 166: мова відповідей сервера
+	if(AnyPlayPatch::activeLevel() > 0)   // 188: яке швидке оновлення діє (для діагностики)
+		req.setRawHeader("X-AnyPlay-Patch", QByteArray::number(AnyPlayPatch::activeLevel()));
 	if(auth && !token_.isEmpty())
 		req.setRawHeader("Authorization", "Bearer " + token_.toUtf8());
 	QNetworkReply *reply = method == "GET" ? nam.get(req)

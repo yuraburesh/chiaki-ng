@@ -14,6 +14,7 @@ int real_main(int argc, char *argv[]);
 int main(int argc, char *argv[]) { return real_main(argc, argv); }
 
 #include "anyplayi18n.h"
+#include "anyplaypatch.h"
 #include <streamsession.h>
 #include <settings.h>
 #include <host.h>
@@ -86,6 +87,7 @@ int real_main(int argc, char *argv[])
 
 	QGuiApplication::setOrganizationName("Chiaki");
 	QGuiApplication::setApplicationName("Chiaki");
+	AnyPlayPatch::waitForPrevious();   // 188: перезапуск після швидкого оновлення — чекаємо, поки закриється попередня копія
 	QGuiApplication::setApplicationVersion(CHIAKI_VERSION);
 	QGuiApplication::setApplicationDisplayName("AnyPlay");   // 163: назва вікна й програми — AnyPlay
 #if defined(Q_OS_MACOS)
@@ -156,6 +158,7 @@ int real_main(int argc, char *argv[])
 	QtWebEngineQuick::initialize();
 #endif
 	QApplication app(argc, argv);
+	AnyPlayPatch::mount();   // 188: швидке оновлення (вигляд і тексти), якщо встановлено для цієї збірки
 	AnyPlayI18n::install();   // 166: мова програми (вибір або мова системи), до завантаження QML
 
 	// шрифти нового дизайну AnyPlay: Oswald для заголовків, Inter для тексту (обидва під ліцензією OFL, файли в gui/res/fonts)

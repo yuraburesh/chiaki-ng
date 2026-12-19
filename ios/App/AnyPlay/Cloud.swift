@@ -79,10 +79,24 @@ enum Cloud
 		return accounts.first(where: { $0["token"] == cur })?["id"] ?? "t"
 	}
 
+	/** Платформа для сервера: iPhone/iPad чи Apple TV */
+	static var platform: String
+	{
+		#if os(tvOS)
+		return "tvos"
+		#else
+		return "ios"
+		#endif
+	}
+
 	static var deviceName: String
 	{
 		let d = UIDevice.current
+		#if os(tvOS)
+		return "Apple TV (\(d.systemVersion))"
+		#else
 		return d.userInterfaceIdiom == .pad ? "iPad (\(d.systemVersion))" : "iPhone (\(d.systemVersion))"
+		#endif
 	}
 
 	/** Запит до сервера. status 0 — немає зв'язку */
@@ -93,7 +107,7 @@ enum Cloud
 		r.httpMethod = method
 		r.setValue("application/json", forHTTPHeaderField: "Content-Type")
 		r.setValue(String(build), forHTTPHeaderField: "X-AnyPlay-Build")
-		r.setValue("ios", forHTTPHeaderField: "X-AnyPlay-Platform")
+		r.setValue(platform, forHTTPHeaderField: "X-AnyPlay-Platform")
 		I18n.ensure(); r.setValue(I18n.lang, forHTTPHeaderField: "X-AnyPlay-Lang")   // 166: мова відповідей сервера
 		if auth && !token.isEmpty { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
 		if method != "GET" { r.httpBody = try? JSONSerialization.data(withJSONObject: body ?? [:]) }
@@ -118,7 +132,7 @@ enum Cloud
 
 	static func pairStart() async -> CloudResult
 	{
-		await request("POST", "/api/app/pair", body: ["name": deviceName, "platform": "ios", "build": build], auth: false)
+		await request("POST", "/api/app/pair", body: ["name": deviceName, "platform": platform, "build": build], auth: false)
 	}
 
 	static func pairPoll(_ code: String) async -> CloudResult
@@ -138,14 +152,14 @@ enum Cloud
 		let d = UIDevice.current
 		var model = utsname(); uname(&model)
 		let hw = withUnsafeBytes(of: &model.machine) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
-		let text = "AnyPlay iOS \(build), \(d.model) \(hw), iOS \(d.systemVersion)\n" + (note.isEmpty ? "" : note + "\n")
+		let text = "AnyPlay \(platform == "tvos" ? "Apple TV" : "iOS") \(build), \(d.model) \(hw), iOS \(d.systemVersion)\n" + (note.isEmpty ? "" : note + "\n")
 			+ tr("якість: {0}, кнопки на екрані: {1}, геймпад: {2}, клавіатура: {3}\n\n", Quality.name, Prefs.controls, GamepadInput.shared.connected, GamepadInput.shared.keyboardConnected) + Log.text()
 		guard !token.isEmpty, let url = URL(string: server + "/api/app/log?reason=" + reason) else { return }
 		var r = URLRequest(url: url, timeoutInterval: 30)
 		r.httpMethod = "POST"
 		r.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "Content-Type")
 		r.setValue(String(build), forHTTPHeaderField: "X-AnyPlay-Build")
-		r.setValue("ios", forHTTPHeaderField: "X-AnyPlay-Platform")
+		r.setValue(platform, forHTTPHeaderField: "X-AnyPlay-Platform")
 		r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 		r.httpBody = Data(String(text.suffix(400_000)).utf8)
 		URLSession.shared.dataTask(with: r).resume()

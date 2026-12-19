@@ -5,6 +5,17 @@ import CoreHaptics
 import GameController
 import UIKit
 
+#if os(tvOS)
+/** На Apple TV немає вібромотора в самому пристрої: вібрація гри йде лише на геймпад (DualSense, Xbox) */
+final class UIImpactFeedbackGenerator
+{
+	enum FeedbackStyle { case light, medium, heavy, rigid, soft }
+	init(style: FeedbackStyle) {}
+	func impactOccurred() {}
+	func impactOccurred(intensity: CGFloat) {}
+}
+#endif
+
 final class Haptics
 {
 	static let shared = Haptics()

@@ -26,9 +26,16 @@ enum Quality
 
 	static var level: Int
 	{
-		get { (d.object(forKey: "quality_level") as? Int ?? 1).clamped(0, levels.count - 1) }
+		// Apple TV стоїть на Wi-Fi чи кабелі й показує на великому екрані: типово «Максимальна» (1080p)
+		get { (d.object(forKey: "quality_level") as? Int ?? defaultLevel).clamped(0, levels.count - 1) }
 		set { d.set(newValue.clamped(0, levels.count - 1), forKey: "quality_level") }
 	}
+
+	#if os(tvOS)
+	static let defaultLevel = 2
+	#else
+	static let defaultLevel = 1
+	#endif
 
 	static var name: String { (auto ? tr("Авто: ") : "") + levels[level].title }
 

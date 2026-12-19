@@ -1,0 +1,81 @@
+# AnyPlay для Apple TV. Проєкт Xcode створює XcodeGen у CI (xcodegen generate --spec tv.yml → AnyPlayTV.xcodeproj).
+# Окремо від project.yml (iPhone/iPad), щоб збірки телефона й телевізора не заважали одна одній.
+# Свої екрани — TV/ (на Apple TV немає WebKit, тож без сторінки app.html), а з'єднання, відео, звук, геймпад,
+# вібрація й переклади — ті самі файли, що на iPhone (AnyPlay/).
+name: AnyPlayTV
+options:
+  bundleIdPrefix: com.yuraburesh
+  deploymentTarget:
+    tvOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_BITCODE: NO
+    OTHER_LDFLAGS: ["-lc++", "-lz", "-lresolv"]
+targets:
+  AnyPlayTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: TV
+      - path: AnyPlay/Cloud.swift
+      - path: AnyPlay/PlayTarget.swift
+      - path: AnyPlay/Session.swift
+      - path: AnyPlay/VideoView.swift
+      - path: AnyPlay/AudioOut.swift
+      - path: AnyPlay/GamepadInput.swift
+      - path: AnyPlay/Haptics.swift
+      - path: AnyPlay/Quality.swift
+      - path: AnyPlay/I18n.swift
+      - path: AnyPlay/KeyLayout.swift
+      - path: AnyPlay/VehicleBridge.cpp
+      - path: AnyPlay/VehicleBridge.h
+      - path: AnyPlay/anyplayvehicle.h
+        optional: true
+      - path: Resources/web
+        type: folder
+        buildPhase: resources
+      - path: Resources/cacert.pem
+        buildPhase: resources
+    dependencies:
+      - framework: Frameworks/AnyPlayCoreTV.xcframework
+        embed: false
+      - sdk: VideoToolbox.framework
+      - sdk: AVFoundation.framework
+      - sdk: GameController.framework
+      - sdk: CoreHaptics.framework
+      - sdk: CoreImage.framework
+      - sdk: SystemConfiguration.framework
+      - sdk: Security.framework
+    info:
+      path: TV/Info.plist
+      properties:
+        CFBundleDisplayName: AnyPlay
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        AnyPlayBuild: "$(ANYPLAY_BUILD)"
+        UILaunchScreen:
+          UIColorName: ""
+        UIRequiredDeviceCapabilities: [arm64]
+        UIUserInterfaceStyle: Dark
+        # шрифти програми (ті самі, що на сторінці): заголовки Oswald, текст Inter
+        UIAppFonts: [web/fonts/Oswald-SemiBold.ttf, web/fonts/Oswald-Medium.ttf, web/fonts/Oswald-Regular.ttf, web/fonts/Inter-Regular.ttf, web/fonts/Inter-Medium.ttf, web/fonts/Inter-SemiBold.ttf]
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: ExtendedGamepad
+          - ProfileName: MicroGamepad
+        LSApplicationCategoryType: public.app-category.games
+        NSLocalNetworkUsageDescription: "AnyPlay з'єднується з приставкою PS5 для гри."
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.any.play.tv
+        PRODUCT_NAME: AnyPlay
+        TARGETED_DEVICE_FAMILY: "3"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+        SWIFT_OBJC_BRIDGING_HEADER: AnyPlay/AnyPlay-Bridging-Header.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        ANYPLAY_BUILD: "1"

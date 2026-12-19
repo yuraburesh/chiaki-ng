@@ -35,7 +35,11 @@ final class Session
 		info.height = profile.height
 		info.max_fps = profile.fps
 		info.bitrate = profile.bitrate
+		#if os(tvOS)
+		info.h265 = true   // Apple TV: трансляцій друзям немає, завжди H.265
+		#else
 		info.h265 = !AnyPlayLive.wantH264   // 157: хто веде трансляції — гра в H.264 (її показують усі браузери)
+		#endif
 		withUnsafeMutableBytes(of: &info.psn_account_id) { p in
 			for (i, b) in target.accountId.prefix(8).enumerated() { p[i] = b }
 		}

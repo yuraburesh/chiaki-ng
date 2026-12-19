@@ -134,13 +134,4 @@
     <file alias="FSRCNNX_x2_8-0-4-1.glsl">shaders/FSRCNNX_x2_8-0-4-1.glsl</file>
     <file alias="FSRCNNX_x2_16-0-4-1.glsl">shaders/FSRCNNX_x2_16-0-4-1.glsl</file>
   </qresource>
-  <qresource prefix="/anyplay-emoji">
-    <file alias="heart.png">emoji/heart.png</file>
-    <file alias="fire.png">emoji/fire.png</file>
-    <file alias="rofl.png">emoji/rofl.png</file>
-    <file alias="party.png">emoji/party.png</file>
-    <file alias="wave.png">emoji/wave.png</file>
-    <file alias="grimace.png">emoji/grimace.png</file>
-    <file alias="wow.png">emoji/wow.png</file>
-  </qresource>
 </RCC>

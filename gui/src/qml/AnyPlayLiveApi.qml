@@ -111,11 +111,9 @@ QtObject {
         if (n >= 10000) return Math.floor(n / 1000) + qsTr(" тис.");
         return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
     }
-    // смайлики як у Telegram: на Mac системні (ті самі, що на iPhone), на Windows і Linux — картинки Fluent Emoji
-    readonly property bool appleEmoji: Qt.platform.os === "osx" || Qt.platform.os === "macos" || Qt.platform.os === "ios"
-    readonly property var emojiFiles: ({ "❤️": "heart", "🔥": "fire", "🤣": "rofl", "🎉": "party", "👋": "wave", "😬": "grimace", "😮": "wow" })
-    function emojiSrc(e) { return appleEmoji ? "" : "qrc:/anyplay-emoji/" + (emojiFiles[e] || "heart") + ".png"; }
-    function emojiTag(e, px) { const s2 = emojiSrc(e); return s2 ? '<img src="' + s2 + '" width="' + px + '" height="' + px + '">' : e; }
+    // смайлики як у Telegram: системні смайлики пристрою (рішення Юрія 19.12); emojiSrc лишаємо порожнім
+    function emojiSrc(e) { return ""; }
+    function emojiTag(e, px) { return e; }
     function likesWord(n) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? qsTr("лайк") : a >= 2 && a <= 4 && (b < 12 || b > 14) ? qsTr("лайки") : qsTr("лайків"); }
     // чужі ефіри для всіх: [{code, owner, viewers, full, paused, allowMic, allowChat, webLink, link}]
     readonly property var publicRooms: f("publicRooms") || []

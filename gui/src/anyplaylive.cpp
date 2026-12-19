@@ -145,7 +145,7 @@ static std::atomic<int> g_game_frames{ 0 };
 static std::mutex g_header_mutex;
 static anyplaylive::StreamHeader g_header;
 static std::atomic<quint32> g_header_gen{ 0 };
-// 188: запис гри у файл — живе окремо від ефіру (можна писати й без трансляції)
+// 189: запис гри у файл — живе окремо від ефіру (можна писати й без трансляції)
 static std::unique_ptr<anyplaylive::Recorder> g_rec_owner;
 static std::atomic<anyplaylive::Recorder *> g_rec{ nullptr };
 static std::atomic<int> g_rec_inflight{ 0 };
@@ -224,7 +224,7 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 	connect(&poll_timer_, &QTimer::timeout, this, &AnyPlayLive::poll);
 	stats_timer_.setInterval(1000);
 	connect(&stats_timer_, &QTimer::timeout, this, &AnyPlayLive::statsTick);
-	// 188: запис: секунди для кнопки; гра закінчилась (кадрів немає 20 с) — файл закриваємо самі
+	// 189: запис: секунди для кнопки; гра закінчилась (кадрів немає 20 с) — файл закриваємо самі
 	record_timer_.setInterval(1000);
 	connect(&record_timer_, &QTimer::timeout, this, [this]() {
 #ifdef ANYPLAY_HAVE_LIVE
@@ -1628,7 +1628,7 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 		rule("allowChat", allow_chat_);
 		rule("allowCam", allow_cam_);
 	}
-	// 188: лайки й емодзі глядачів
+	// 189: лайки й емодзі глядачів
 	if(room.contains(QStringLiteral("likes")))
 	{
 		const int lk = room.value(QStringLiteral("likes")).toInt(), ol = room.value(QStringLiteral("ownerLikes")).toInt();
@@ -1750,7 +1750,7 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 		}
 	if(rebuildViewers())
 		any = true;
-	// 188: віконця облич — у кого з глядачів увімкнена камера
+	// 189: віконця облич — у кого з глядачів увімкнена камера
 	{
 		QVariantList cams;
 		for(const Member &p : std::as_const(people_))
@@ -2491,7 +2491,7 @@ void AnyPlayLive::setAllowMic(bool on) { setRule("allowMic", "anyplay/live_allow
 void AnyPlayLive::setAllowChat(bool on) { setRule("allowChat", "anyplay/live_allow_chat", allow_chat_, on); }
 void AnyPlayLive::setAllowCam(bool on) { setRule("allowCam", "anyplay/live_allow_cam", allow_cam_, on); }
 
-// ───────────────────────────── 188: пауза, камери, запис ─────────────────────────────
+// ───────────────────────────── 189: пауза, камери, запис ─────────────────────────────
 
 void AnyPlayLive::setPaused(bool on)
 {

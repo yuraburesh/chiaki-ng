@@ -84,7 +84,7 @@ class AnyPlayLive : public QObject
 	Q_PROPERTY(bool handedOver READ handedOver NOTIFY controlChanged)        // гру повністю передано другові
 	Q_PROPERTY(QVariantMap offer READ offer NOTIFY controlChanged)           // для друга: {id, from, state, until, waiting, roomId}
 	Q_PROPERTY(QString takeBackKey READ takeBackKey CONSTANT)                // чим забрати керування в грі
-	// 188: пауза ефіру, лайки глядачів, камери, запис гри у файл
+	// 189: пауза ефіру, лайки глядачів, камери, запис гри у файл
 	Q_PROPERTY(bool paused READ paused NOTIFY changed)                // ефір на паузі: глядачі бачать «Пауза», гра й голос не йдуть
 	Q_PROPERTY(int likes READ likes NOTIFY likesChanged)              // лайки за цей ефір
 	Q_PROPERTY(int ownerLikes READ ownerLikes NOTIFY likesChanged)    // лайки ведучого за всі ефіри
@@ -214,7 +214,7 @@ public:
 	Q_INVOKABLE void setWatching(const QString &code);            // друг відкрив/закрив («») перегляд у програмі
 	Q_INVOKABLE void setCompatVideo(bool on);                     // «Відео для всіх браузерів» (діє з наступного підключення гри)
 	Q_INVOKABLE void holdForReconnect(int seconds = 120);         // гра зараз перепідключиться (за згодою гравця): ефір чекає
-	// 188
+	// 189
 	Q_INVOKABLE void setPaused(bool on);                          // пауза ефіру (глядачі бачать «Пауза»)
 	Q_INVOKABLE void setAllowCam(bool on);                        // глядачам можна вмикати камери
 	Q_INVOKABLE void blockCam(qint64 uid, bool block = true);     // вимкнути камеру глядачу (uid = memberId)
@@ -235,7 +235,7 @@ signals:
 	void likesChanged();
 	void camsChanged();
 	void recordChanged();
-	void reaction(const QString &emoji, int count, const QString &name);   // 188: глядач тапнув емодзі (летить над грою)
+	void reaction(const QString &emoji, int count, const QString &name);   // 189: глядач тапнув емодзі (летить над грою)
 
 private:
 	using Done = std::function<void(bool ok, int status, const QJsonObject &o)>;
@@ -375,7 +375,7 @@ private:
 		qint64 id = 0, userId = 0;
 		QString name, role, sessionId;
 		bool isFriend = false, muted = false, hasVoice = false;
-		QString cam;              // 188: сесія SFU камери ("" — вимкнена)
+		QString cam;              // 189: сесія SFU камери ("" — вимкнена)
 		bool camBlocked = false;
 		QString voiceMid;
 		bool voicePending = false;

@@ -2867,13 +2867,34 @@ const PM = [['back', T('Повернутись у гру')], ['ps', T('Кноп�
 // розділ меню прихований: гостю й тому, хто грає в бронь друга, продовжувати нічого
 const pmHidden = p => ((G.guest || G.helperOf) && p === 'extend') || (G.admin && p === 'friends' && !(liveInfo() || {}).supported) ||   /* 181: власник теж може транслювати */
   ((p === 'home' || p === 'ps') && !APPLE)
-  || (p === 'map' && (!native || gtaGame !== 'gta6'));   // 172: своя карта GTA VI лише в програмі (не в браузері) і лише для GTA VI
+  || (p === 'map' && (!native || !gta6Now()));   // 172: своя карта GTA VI лише в програмі (не в браузері) і лише для GTA VI
+// 189: GTA VI чи ні — за тим, що справді запущено на приставці (сервер: /api/app/game); невідомо — за обраною грою
+let pmGame = null;
+const gta6Now = () => pmGame && typeof pmGame.gta6 === 'boolean' ? pmGame.gta6 : gtaGame === 'gta6';
+function pmGameFetch(){
+  api('GET', '/api/app/game').then(r => {
+    if(!r.json || !r.json.ok || !r.json.game) return;
+    const was = gta6Now();
+    pmGame = r.json.game;
+    if(was !== gta6Now() && MODE === 'menu'){ if(mapOpen() && !gta6Now()) mapHide(); pmNavRender(); }
+  });
+}
 let pmSel = 'back', pmDetail = false, G = {};
 function pmInit(){
   $('pm').classList.remove('hidden');
   $('pm').classList.add('intro'); setTimeout(() => $('pm').classList.remove('intro'), 900);
   ['loading', 'vExtend', 'vQuality', 'vHelp', 'bar'].forEach(id => $('pmSlot').appendChild($(id)));
   G = nativeJson('info') || G;
+  pmNavRender();
+  $('pmBack').onclick = () => { pmDetail = false; anim($('pm')); pmRender(); };
+  $('pmClose').onclick = () => { haptic(); closeApp(); };   // 149: була підказка «Назад», яку натискали як кнопку
+  pmSel = PM.some(p => p[0] === ARG) && !pmHidden(ARG) ? ARG : 'back'; pmDetail = pmSel !== 'back' && !!ARG;
+  pmTick(); anim($('pm')); pmRender();
+  wFetch();
+  fLoad(true);   // друзі й моя передача гри (якщо сервер це вміє)   // баланс для «Продовжити гру»: з балансу чи переказом (у адміна й на старому сервері його немає)
+  pmGameFetch();
+}
+function pmNavRender(){
   $('pmNav').innerHTML = PM.filter(p => !pmHidden(p[0])).map(p => '<button type="button" data-p="' + p[0] + '"' + (p[0] === 'exit' ? ' class="exit"' : '') + '>' + (p[0] === 'friends' && G.helperOf ? T('Гра друга') : p[0] === 'friends' && G.admin ? T('Трансляція') : p[1]) + '</button>').join('');
   $('pmNav').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
     if(b.dataset.p === 'back'){ closeApp(); return; }
@@ -2883,12 +2904,7 @@ function pmInit(){
     const changed = pmSel !== b.dataset.p;
     pmSel = b.dataset.p; pmDetail = true; haptic(); if(changed) anim($('pm')); pmRender();
   });
-  $('pmBack').onclick = () => { pmDetail = false; anim($('pm')); pmRender(); };
-  $('pmClose').onclick = () => { haptic(); closeApp(); };   // 149: була підказка «Назад», яку натискали як кнопку
-  pmSel = PM.some(p => p[0] === ARG) && !pmHidden(ARG) ? ARG : 'back'; pmDetail = pmSel !== 'back' && !!ARG;
-  pmTick(); anim($('pm')); pmRender();
-  wFetch();
-  fLoad(true);   // друзі й моя передача гри (якщо сервер це вміє)   // баланс для «Продовжити гру»: з балансу чи переказом (у адміна й на старому сервері його немає)
+  $('pmNav').querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === pmSel));
 }
 // 139: меню геймпадом (iPhone/iPad: GameViewController шле up/down/left/right/ok/back).
 // Стрілки чи лівий стік — до найближчого пункту в той бік, ✕ — натиснути, ○ — назад або закрити меню.

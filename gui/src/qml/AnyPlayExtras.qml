@@ -23,6 +23,9 @@ FocusScope {
     property real maxW: 1180
     property bool showKeyHints: true         // підказки клавіш у грі (180, anyplaykeyhints.h)
     readonly property Item firstControl: ex
+    // 189: у меню гри фішки GTA VI (підказки клавіш, переклад) показуємо лише тоді, коли на приставці GTA VI
+    // (Chiaki.cloud.gta6; поки гра невідома — за обраною грою). У головному вікні — завжди, щоб налаштувати наперед.
+    readonly property bool gtaHere: demo || !inGame || Chiaki.cloud.gta6 === true
     AnyPlayStyle { id: ap }
 
     implicitHeight: col.implicitHeight
@@ -127,11 +130,11 @@ FocusScope {
               d: qsTr("Короткі написи вгорі й унизу: режим «Транспорт» чи «Пішки», геймпад чи клавіатура, де меню на початку гри.") },
             { name: "show_stats", t: qsTr("Показники в куті"),
               d: qsTr("Кадри за секунду, швидкість зв'язку й втрати вгорі ліворуч.") },
-            { name: "key_hints", t: qsTr("Підказки клавіш у грі"), hidden: !showKeyHints,
+            { name: "key_hints", t: qsTr("Підказки клавіш у грі"), hidden: !showKeyHints || !gtaHere,
               d: qsTr("Коли гра показує кнопку геймпада (наприклад, △ або L2), поруч з'являється клавіша з твоєї розкладки. Лише коли граєш на клавіатурі й миші.") }
           ] },
         { cap: qsTr("Переклад гри"),
-          hint: "",
+          hint: "", hidden: !gtaHere,
           rows: [
             { name: "translator", t: qsTr("Переклад гри українською"), translator: true, d: "" }
           ] }
@@ -210,6 +213,7 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.preferredWidth: ex.twoCol ? (ex.w - 28) / 2 : ex.w
                     Layout.alignment: Qt.AlignTop
+                    visible: !grp.modelData.hidden
                     spacing: 0
                     ApText { role: "cap"; text: grp.modelData.cap; Layout.bottomMargin: grp.modelData.hint ? 2 : 6 }
                     ApText {

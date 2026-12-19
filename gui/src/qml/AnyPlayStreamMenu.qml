@@ -31,7 +31,10 @@ import org.streetpea.chiaking
 Item {
     id: panel
     property string page: "back"     // back | extend | live | map | keys | image | extras | console | home | wallet | support | exit
-    property bool gta6: demo          // 171: грають у GTA VI (розкладка «GTA VI») — є пункт «Карта GTA VI»
+    // 171: грають у GTA VI — є пункт «Карта GTA VI». 189: за тим, що справді запущено на приставці (Chiaki.cloud.gta6);
+    // поки гра невідома — за обраною грою (розкладка «GTA VI»)
+    readonly property bool gta6: demo || Chiaki.cloud.gta6 === true
+    onGta6Changed: if (!gta6 && page === "map") { overlay = ""; goMain(); }   // клієнт перейшов в іншу гру, а меню на карті
     property bool demo: false        // перегляд у панелі адміна, без гри
     property bool demoAdmin: false   // у перегляді: меню адміна замість меню клієнта
     readonly property bool admin: demo ? demoAdmin : Chiaki.cloud.admin === true
@@ -76,9 +79,8 @@ Item {
     function isOverlayPage(p) { return p === "home" || p === "wallet" || p === "support" || p === "map"; }
     property string overlay: ""      // яке головне вікно зараз відкрите поверх меню ("" — жодне)
     function openOverlay(p) {
-        if (panel.demo) {
-            panel.demoEvent(p === "map" ? qsTr("У грі тут відкриється карта GTA VI поверх гри, гра йде далі.")
-                          : p === "wallet" ? qsTr("У грі тут відкриється баланс поверх гри, гра йде далі.")
+        if (panel.demo && p !== "map") {   // 189: карта і в перегляді справжня (це сайт, гра для неї не потрібна)
+            panel.demoEvent(p === "wallet" ? qsTr("У грі тут відкриється баланс поверх гри, гра йде далі.")
                           : p === "support" ? qsTr("Під час гри тут відкривається чат з підтримкою поверх гри, а гра йде далі.")
                           : panel.admin ? qsTr("У грі тут відкриється панель адміна поверх гри, а гра йтиме далі.")
                           : qsTr("Під час гри тут відкриється головне вікно AnyPlay поверх гри, а гра йтиме далі."));
@@ -101,7 +103,7 @@ Item {
     }
     // перейти з лівого стовпця у вміст праворуч (Enter або →)
     function enterContent() {
-        if (page === "map" && !panel.demo && mapOver.item && mapOver.item.web) { mapOver.item.web.forceActiveFocus(); return; }   // 179: карта тут же
+        if (page === "map" && mapOver.item && mapOver.item.web) { mapOver.item.web.forceActiveFocus(); return; }   // 179: карта тут же
         if (isOverlayPage(page)) { openOverlay(page); return; }
         const target = page === "exit" ? exitConfirm : (page === "image" ? imagePanel.firstControl : page === "extras" ? extrasPanel.firstControl : (page === "extend" ? extendPanel.firstOption
                      : (page === "keys" && keysLoader.item ? keysLoader.item.firstControl : (page === "live" && liveLoader.item ? liveLoader.item.firstControl : null))));
@@ -115,8 +117,6 @@ Item {
     }
     onVisibleChanged: {
         overlay = "";
-        if (visible && !demo)
-            gta6 = Chiaki.settings.anyplayLayout() === "gta6";
         if (visible && liveApi.available && liveApi.friendControls)
             page = "live";
         else if (visible)
@@ -666,20 +666,19 @@ Item {
                     // головне вікно, баланс, підтримка: що відкриється (самим фокусом не відкриваємо)
                     PageFlick {
                         id: overPage
-                        visible: panel.isOverlayPage(panel.page) && (panel.page !== "map" || panel.demo)   // 179: карта сама в цій частині меню
+                        visible: panel.isOverlayPage(panel.page) && panel.page !== "map"   // 179: карта сама в цій частині меню (189: і в перегляді)
                         ColumnLayout {
                             width: content.width
                             spacing: 12
                             ApText {
                                 role: "cap"
-                                text: panel.page === "map" ? qsTr("Карта GTA VI") : panel.page === "wallet" ? qsTr("Баланс") : panel.page === "support" ? qsTr("Підтримка")
+                                text: panel.page === "wallet" ? qsTr("Баланс") : panel.page === "support" ? qsTr("Підтримка")
                                     : panel.admin ? qsTr("Панель адміна") : qsTr("Головне вікно AnyPlay")
                             }
                             ApText {
                                 Layout.fillWidth: true; Layout.maximumWidth: 620
                                 role: "lead"
-                                text: panel.page === "map" ? qsTr("Уся карта з позначками: пасхалки, колекційні предмети, пограбування, транспорт, зброя, активності. Відкривається поверх гри, гра на приставці йде далі. Керувати можна мишею, клавіатурою або джойстиком.")
-                                    : panel.page === "wallet" ? qsTr("Баланс, поповнення й історія, не виходячи з гри. Гра на приставці йде далі.")
+                                text: panel.page === "wallet" ? qsTr("Баланс, поповнення й історія, не виходячи з гри. Гра на приставці йде далі.")
                                     : panel.page === "support" ? (panel.cloud.supportUnread > 0
                                         ? qsTr("Чат з підтримкою AnyPlay: є нові відповіді (%1). Гра на приставці йде далі.").arg(panel.cloud.supportUnread)
                                         : qsTr("Чат з підтримкою AnyPlay, не виходячи з гри. Гра на приставці йде далі."))
@@ -692,7 +691,7 @@ Item {
                                 ApButton {
                                     id: overOpen
                                     focusPolicy: Qt.StrongFocus
-                                    text: panel.overlay !== "" && (panel.overlay === "map" ? mapOver.status : homeOver.status) !== Loader.Ready ? qsTr("Відкриваю…") : qsTr("Відкрити")
+                                    text: panel.overlay !== "" && homeOver.status !== Loader.Ready ? qsTr("Відкриваю…") : qsTr("Відкрити")
                                     onClicked: panel.openOverlay(panel.page)
                                     KeyNavigation.left: panel.itemFor(panel.page)
                                 }
@@ -703,6 +702,14 @@ Item {
                                 }
                             }
                         }
+                    }
+
+                    // 189: карта відкривається сама, щойно навели на пункт; поки сторінка сайту вантажиться — лише напис
+                    ApText {
+                        anchors.centerIn: parent
+                        visible: panel.page === "map" && mapOver.status !== Loader.Ready
+                        role: "lead"; color: ap.faint
+                        text: qsTr("Відкриваю карту…")
                     }
 
                     // вийти з гри
@@ -864,7 +871,7 @@ Item {
         width: full ? parent.width : box.width
         height: full ? parent.height : box.height
         z: full ? 50 : 40
-        active: wanted && !panel.demo
+        active: wanted   // 189: і в перегляді меню (карта — сайт, гра для неї не потрібна)
         visible: (full || inPanel) && panel.visible && status === Loader.Ready
         onInPanelChanged: if (inPanel) { wanted = true; syncBox(); }
         Timer { interval: 250; repeat: true; running: mapOver.inPanel; onTriggered: mapOver.syncBox() }   // меню з'являється з анімацією

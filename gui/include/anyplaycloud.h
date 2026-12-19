@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QTimer>
+#include <QUdpSocket>
 #include <QNetworkAccessManager>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -105,6 +106,12 @@ class AnyPlayCloud : public QObject
 	Q_PROPERTY(QString pcInfo READ pcInfo NOTIFY renderChanged)              // «Apple M2, 8 ГБ»
 	Q_PROPERTY(QString pcTier READ pcTier NOTIFY renderChanged)              // weak | ok | strong
 	Q_PROPERTY(bool qualityHintShown READ qualityHintShown NOTIFY renderChanged) // під час гри: показано «Картинка просідає»
+	// 189: що запущено на приставці. gameGta6: 1 — GTA VI, 0 — інша гра, -1 — невідомо (приставку зараз ніхто не чує).
+	// gta6 — чи вмикати фішки GTA VI (карта, підказки клавіш, переклад, поради): відома гра вирішує сама, а невідома —
+	// за обраною грою (розкладка «GTA VI»), щоб фішки не зникали лише через те, що ми не бачимо приставку.
+	Q_PROPERTY(int gameGta6 READ gameGta6 NOTIFY gameChanged)
+	Q_PROPERTY(QString gameTitle READ gameTitle NOTIFY gameChanged)
+	Q_PROPERTY(bool gta6 READ gta6 NOTIFY gameChanged)
 
 public:
 	AnyPlayCloud(Settings *settings, QmlBackend *backend, QObject *parent = nullptr);
@@ -118,6 +125,9 @@ public:
 	qint64 nextStart() const { return next_start_; }
 	qint64 nextEnd() const { return next_end_; }
 	qint64 ownEnd() const { return own_end_ > 0 ? own_end_ : end_; }
+	int gameGta6() const { return game_gta6_; }
+	QString gameTitle() const { return game_title_; }
+	bool gta6() const;
 	bool continues() const { return continues_; }
 	bool guest() const { return guest_; }
 	QString otherDevice() const { return other_device_; }
@@ -309,6 +319,7 @@ signals:
 	void takeoverFailed(const QString &text);   // «Грати тут» не вийшло (текст для людини)
 	void playMoved(const QString &text);        // гру зупинено, бо клієнт продовжив на іншому пристрої (текст для людини)
 	void mapSessionRestored();                  // 182: поставили вхід на карту з іншого пристрою — карту перезавантажити
+	void gameChanged();                         // 189: змінилась гра на приставці (gameGta6, gameTitle, gta6)
 
 private slots:
 	void onPreviewFrame(const QByteArray &jpeg);             // кадр від QmlMainWindow::previewFrameReady (К12)
@@ -348,6 +359,17 @@ private:
 	bool map_ready_ = false;
 	QTimer map_timer_;
 	void stopPlay(const QString &reason, bool sleep = true);   // sleep=false: приставку не присипляти (на ній уже грають з іншого пристрою)
+	// 189: що запущено на приставці — з сервера (heartbeat і /api/app/game) і напряму від приставки, якщо вона в тій самій мережі
+	void gameTick();
+	void gameReply();
+	void applyGame(const QJsonObject &g);
+	void setGame(int gta6, const QString &title);
+	QTimer game_timer_;
+	QUdpSocket game_sock_;
+	QJsonObject game_local_;          // остання відповідь приставки на «пошук» звідси: status, titleId, title
+	qint64 game_local_ms_ = 0;
+	int game_gta6_ = -1;
+	QString game_title_;
 
 	Settings *settings;
 	QmlBackend *backend;

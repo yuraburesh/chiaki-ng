@@ -46,6 +46,14 @@ class AnyPlayUpdater : public QObject
 	Q_PROPERTY(bool needsMove READ needsMove CONSTANT)             // Mac: програма запущена не з «Програм» (з образу диска чи «Завантажень»)
 	Q_PROPERTY(bool moving READ moving NOTIFY changed)             // Mac: переносимо програму в «Програми»
 	Q_PROPERTY(QString revealPath READ revealPath NOTIFY changed)  // Mac: нова версія, яку треба перетягти в «Програми» самому
+	// 188: швидкі оновлення (вигляд і тексти без нової збірки, див. anyplaypatch.h)
+	Q_PROPERTY(QString versionText READ versionText NOTIFY changed)   // «188» або «188.3»
+	Q_PROPERTY(bool patchReady READ patchReady NOTIFY changed)        // завантажено нове швидке оновлення: діє після перезапуску
+	Q_PROPERTY(int patchLevel READ patchLevel NOTIFY changed)         // яке саме (188.N)
+	Q_PROPERTY(QString patchNotes READ patchNotes NOTIFY changed)
+	Q_PROPERTY(bool patchDismissed READ patchDismissed NOTIFY changed) // «Пізніше»: ставимо під час наступного запуску
+	Q_PROPERTY(bool dismissed READ dismissed NOTIFY changed)          // повідомлення про нову версію закрили («Пізніше»)
+	Q_PROPERTY(bool checking READ checking NOTIFY changed)            // натиснули на версію: перевіряємо
 
 public:
 	AnyPlayUpdater(AnyPlayCloud *cloud, QmlBackend *backend, QObject *parent = nullptr);
@@ -67,6 +75,13 @@ public:
 	bool needsMove() const { return needs_move_; }
 	bool moving() const { return moving_; }
 	QString revealPath() const { return reveal_path_; }
+	QString versionText() const;
+	bool patchReady() const { return patch_ready_level_ > 0; }
+	int patchLevel() const { return patch_ready_level_; }
+	QString patchNotes() const { return patch_notes_; }
+	bool patchDismissed() const { return patch_dismissed_; }
+	bool dismissed() const { return dismissed_; }
+	bool checking() const { return manual_pending_ > 0; }
 
 	Q_INVOKABLE void check();             // запитати сервер, чи є оновлення
 	Q_INVOKABLE void start();             // «Оновити»: завантажити, перевірити, встановити
@@ -77,11 +92,15 @@ public:
 	Q_INVOKABLE void checkNow();          // клік на номер версії: перевірити зараз і сказати, що знайшли
 	Q_INVOKABLE void moveToApplications(); // Mac: «Перенести в Програми»
 	Q_INVOKABLE void revealNew();         // Mac: показати нову версію у Finder
+	Q_INVOKABLE void restartToApply();    // 188: «Перезапустити» — швидке оновлення почне діяти
+	Q_INVOKABLE void patchLater();        // 188: сховати повідомлення; оновлення почне діяти з наступного запуску
+	Q_INVOKABLE void checkPatch();        // 188: запитати, чи є швидке оновлення
 
 signals:
 	void changed();
 	void progressChanged();
 	void message(const QString &text);   // коротке сповіщення для головного екрана
+	void checkResult(const QString &kind);   // 188: чим закінчилась перевірка з натиску на версію: latest | error
 
 private:
 	void requestManifest();
@@ -102,12 +121,18 @@ private:
 	QString macBundlePath() const;
 	void readLastAttempt();
 	void quitForUpdate();
+	void manualDone(bool ok);
+	void patchManifestReceived(const QByteArray &json, bool ok);
 
 	AnyPlayCloud *cloud;
 	QmlBackend *backend;
 	QNetworkAccessManager nam;
 	QTimer check_timer, speed_timer;
-	QPointer<QNetworkReply> check_reply, dl_reply;
+	QPointer<QNetworkReply> check_reply, dl_reply, patch_reply;
+	QTimer patch_timer;
+	int patch_ready_level_ = 0, manual_pending_ = 0;
+	bool manual_failed_ = false, patch_dismissed_ = false;
+	QString patch_notes_;
 	QFile part_file;
 	QFutureWatcher<QByteArray> hash_watcher;
 	QElapsedTimer speed_clock;

@@ -1590,5 +1590,18 @@
 "Усі ефекти нижче разом. Вимкни, якщо екран блимає або камеру смикає.": "Alle Effekte unten auf einmal. Schalte sie aus, wenn der Bildschirm flackert oder die Kamera zuckt.",
 "Утримай Create на геймпаді 1 секунду. Коротке натискання йде в гру, як завжди.": "Halte Create auf dem Gamepad 1 Sekunde. Ein kurzer Druck geht wie gewohnt ans Spiel.",
 "занурення, підказки під час гри, переклад гри українською": "Immersion, Hinweise im Spiel, Spielübersetzung auf Ukrainisch",
+"ПЕРЕВІРЯЄМО ОНОВЛЕННЯ…": "SUCHE NACH UPDATES…",
+"ВЕРСІЯ %1: Є НОВА": "VERSION %1: UPDATE VERFÜGBAR",
+"Готове оновлення AnyPlay %1": "Update AnyPlay %1 ist bereit",
+"Перевіряємо оновлення…": "Suche nach Updates…",
+"У тебе найновіша версія": "Du hast die neueste Version",
+"Не вдалося перевірити оновлення": "Updates konnten nicht geprüft werden",
+"Оновлення займе хвилину: AnyPlay закриється і відкриється сам. Вхід і броні збережуться.": "Das Update dauert eine Minute: AnyPlay schließt sich und öffnet sich wieder. Anmeldung und Buchungen bleiben erhalten.",
+"Вже завантажено. Перезапуск займе кілька секунд.": "Bereits heruntergeladen. Der Neustart dauert ein paar Sekunden.",
+"Зараз у тебе версія %1.": "Du hast gerade Version %1.",
+"Версія %1. Щойно вийде нова, тут з'явиться повідомлення.": "Version %1. Sobald eine neue erscheint, siehst du hier eine Nachricht.",
+"Перевір інтернет і натисни на номер версії ще раз.": "Prüfe dein Internet und klicke erneut auf die Versionsnummer.",
+"Перезапустити": "Neu starten",
+"Не вдалося перезапустити AnyPlay. Закрий і відкрий програму сам: оновлення почне діяти.": "AnyPlay konnte nicht neu gestartet werden. Schließe die App und öffne sie erneut, dann wirkt das Update.",
 "Відкриваю карту…": "Karte wird geöffnet…"
 }

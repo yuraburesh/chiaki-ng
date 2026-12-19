@@ -36,6 +36,8 @@ set(SOURCE_FILES
 	src/anyplayi18n.cpp
 	include/anyplaybrowser.h
 	src/anyplaybrowser.cpp
+	include/anyplaypatch.h
+	src/anyplaypatch.cpp
 	include/anyplayupdater.h
 	src/anyplayupdater.cpp
 	include/anyplayspeedtest.h
@@ -148,6 +150,13 @@ if(CHIAKI_ENABLE_CLI)
 	target_link_libraries(chiaki chiaki-cli-lib)
 endif()
 
+# 188: швидкі оновлення перевіряють підпис (Ed25519) через OpenSSL — та сама бібліотека, що й у chiaki-lib
+if(NOT CHIAKI_LIB_ENABLE_MBEDTLS AND NOT CHIAKI_LIB_OPENSSL_EXTERNAL_PROJECT)
+	find_package(OpenSSL QUIET)
+	if(OPENSSL_FOUND)
+		target_link_libraries(chiaki OpenSSL::Crypto)
+	endif()
+endif()
 target_link_libraries(chiaki Qt::Core Qt::Gui Qt::GuiPrivate Qt::Concurrent Qt::Svg Qt::Qml Qt::Quick Qt::Widgets Qt::Network)
 if (${Qt6DBus_FOUND} AND NOT WIN32)
 	target_link_libraries(chiaki Qt::DBus)

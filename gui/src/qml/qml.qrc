@@ -32,6 +32,7 @@
         <file>AnyPlayLiveApi.qml</file>
         <file>AnyPlayLivePanel.qml</file>
         <file>AnyPlayLiveHud.qml</file>
+        <file>AnyPlayLiveCams.qml</file>
         <file>AnyPlayFriends.qml</file>
         <file>AnyPlayAuth.qml</file>
         <file>AnyPlayProfile.qml</file>

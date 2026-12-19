@@ -106,17 +106,65 @@ Item {
         toneGradient: !lh.api || (!lh.api.friendControls && lh.api.state !== "reconnecting")
         tone: lh.api && lh.api.friendControls ? ap.cyan : ap.gold
         textColor: lh.api && lh.api.friendControls ? ap.cyan : lh.api && lh.api.state === "reconnecting" ? ap.gold : ap.ink
-        label: lh.api && lh.api.friendControls ? qsTr("Керує друг") : lh.talk ? qsTr("Підтримка") : qsTr("Ефір")
+        label: lh.api && lh.api.friendControls ? qsTr("Керує друг") : lh.talk ? qsTr("Підтримка") : lh.api && lh.api.paused ? qsTr("Пауза") : qsTr("Ефір")
         text: !lh.api ? "" : lh.api.friendControls ? lh.api.controlBy
             : lh.talk ? qsTr("AnyPlay на зв'язку")
             : lh.api.state === "reconnecting" ? qsTr("чекаю на зв'язок")
             : lh.api.state === "starting" || lh.api.state === "checking" ? qsTr("підключаю…")
             : qsTr("%1 %2").arg(lh.api.viewers.length).arg(lh.api.viewers.length === 1 ? qsTr("глядач") : lh.api.viewers.length >= 2 && lh.api.viewers.length <= 4 ? qsTr("глядачі") : qsTr("глядачів"))
+              + (lh.api.likes > 0 ? "  ❤️ " + lh.api.count(lh.api.likes) : "")
         detail: !lh.api ? "" : lh.api.friendControls
             ? (lh.api.takeBackKey ? qsTr("Забрати: %1").arg(lh.api.takeBackKey) : qsTr("Забрати: ` і Enter"))
             : lh.talk ? (speakers.length ? qsTr("говорить") : "")
+            : lh.api.recording ? qsTr("● запис %1").arg(lh.api.clock(lh.api.recordSeconds))
             : speakers.length ? qsTr("говорить %1").arg(speakers.map(v => v.name).join(", "))
             : lh.api.speaking && lh.api.mic ? qsTr("тебе чути") : ""
+    }
+
+    // ── 189: емодзі глядачів злітають угору біля правого краю (легко: лише y й opacity, до 24 одночасно) ──
+    Item {
+        id: fly
+        anchors.fill: parent
+        visible: lh.active && !lh.hidden
+        property int live: 0
+        Connections {
+            target: lh.api
+            ignoreUnknownSignals: true
+            function onReaction(emoji, count, name) {
+                for (let i = 0; i < Math.min(count, 8); i++) {
+                    if (fly.live >= 24) return;
+                    fly.live++;
+                    flyOne.createObject(fly, { emoji: emoji, delay: i * 130 });
+                }
+            }
+        }
+        Component {
+            id: flyOne
+            Text {
+                id: e
+                property string emoji
+                property int delay: 0
+                text: emoji
+                font.pixelSize: Math.round(34 * lh.k)
+                x: fly.width - Math.round((60 + Math.random() * 110) * lh.k)
+                y: fly.height - lh.band - Math.round(60 * lh.k)
+                opacity: 0
+                SequentialAnimation {
+                    running: true
+                    PauseAnimation { duration: e.delay }
+                    ParallelAnimation {
+                        NumberAnimation { target: e; property: "y"; to: e.y - fly.height * 0.38; duration: 1700; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: e; property: "x"; to: e.x + (Math.random() * 60 - 30) * lh.k; duration: 1700 }
+                        SequentialAnimation {
+                            NumberAnimation { target: e; property: "opacity"; to: 1; duration: 180 }
+                            PauseAnimation { duration: 800 }
+                            NumberAnimation { target: e; property: "opacity"; to: 0; duration: 720 }
+                        }
+                    }
+                    ScriptAction { script: { fly.live--; e.destroy(); } }
+                }
+            }
+        }
     }
 
     // ── унизу ліворуч: рядки чату ──

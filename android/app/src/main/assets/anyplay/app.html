@@ -3036,17 +3036,27 @@ function liveBoxWeb(l){
       + '<div class="actions lvrow"><button type="button" class="btn" data-live="start" data-arg="1">' + T('Почати трансляцію') + '</button>'
       + '<button type="button" class="btn ghost" data-live="start" data-arg="pub">' + T('Для всіх у AnyPlay') + '</button></div>';
     h += '<div class="lvst"><p class="lead">' + T('В ефірі. Глядачів: ') + v.length + T(' з ') + l.maxViewers + '.</p><button type="button" class="btn ghost sm" data-live="stop">' + T('Зупинити') + '</button></div>';
+    // 189: ведучий: лайки, пауза ефіру, запис гри у файл на цьому пристрої
+    if('paused' in l){
+      const lk = +l.likes || 0;
+      h += '<p class="small lvlikes">' + (lk ? T('❤️ {0} у цьому ефірі, усього {1}', lk, +l.ownerLikes || 0) : T('Глядачі ставлять лайки подвійним тапом по відео')) + '</p>'
+        + '<div class="actions lvrow"><button type="button" class="btn' + (l.paused ? '' : ' ghost') + '" data-live="pause" data-arg="' + (l.paused ? '0' : '1') + '">' + (l.paused ? T('Продовжити ефір') : T('Пауза ефіру')) + '</button>'
+        + (l.recOk ? '<button type="button" class="btn' + (l.rec ? ' bad' : ' ghost') + '" data-live="rec" data-arg="' + (l.rec ? '0' : '1') + '">' + (l.rec ? T('Зупинити запис {0}', Math.floor(l.recSec / 60) + ':' + String(l.recSec % 60).padStart(2, '0')) : T('Записати гру')) + '</button>' : '')
+        + '</div>';
+    }
     if(l.webLink) h += '<p class="small lvurl">' + esc(l.webLink.replace(/^https?:\/\//, '')) + '</p>'
       + '<div class="actions lvrow"><button type="button" class="btn" data-live="share">' + T('Надіслати посилання') + '</button><button type="button" class="btn ghost" data-live="copy">' + T('Копіювати') + '</button></div>';
     h += '<p class="cap lvcap">' + T('Глядачі') + '</p>';
-    h += v.length ? v.map(x => '<div class="lvp"><span class="t">' + esc(x.name) + (x.friend ? '<small>' + T('друг') + '</small>' : '') + (x.control ? '<span class="chip ok">' + T('керує') + '</span>' : '') + '</span>'
+    h += v.length ? v.map(x => '<div class="lvp"><span class="t">' + esc(x.name) + (x.friend ? '<small>' + T('друг') + '</small>' : '') + (x.control ? '<span class="chip ok">' + T('керує') + '</span>' : '') + (x.cam ? ' 📷' : '') + '</span>'
+        + ((x.cam || x.camBlocked) && 'allowCam' in l ? '<button type="button" class="btn ghost sm" data-live="camBlock" data-arg="' + x.id + ':' + (x.camBlocked ? '0' : '1') + '">' + (x.camBlocked ? T('Дозволити камеру') : T('Вимкнути камеру')) + '</button>' : '')
         + (x.friend && l.canHelp && !x.control ? '<button type="button" class="btn ghost sm" data-live="give" data-arg="' + x.id + '">' + T('Дати керування') + '</button>' : '')
         + '<button type="button" class="btn ghost bad sm" data-live="kick" data-arg="' + x.id + '">' + T('Прибрати') + '</button></div>').join('')
       : '<p class="small">' + T('Поки нікого. Надішли посилання друзям.') + '</p>';
     h += '<div class="lvsws"><div class="lvp lvsw"><span class="t">' + T('Звук гри для глядачів') + '</span>' + '<button type="button" class="sw' + (l.gameAudio ? ' on' : '') + '" data-live="gameAudio" data-arg="' + (l.gameAudio ? '0' : '1') + '" aria-pressed="' + !!l.gameAudio + '"><i></i></button></div>';
     // 186: трансляція для всіх у AnyPlay і що можна глядачам
-    if('public' in l) [['public', T('Для всіх у AnyPlay'), T('видно на головній у кожного')], ['allowMic', T('Глядачі можуть говорити'), ''], ['allowChat', T('Глядачі можуть писати в чат'), '']].forEach(([k, t, sub]) => {
+    if('public' in l) [['public', T('Для всіх у AnyPlay'), T('видно на головній у кожного')], ['allowMic', T('Глядачі можуть говорити'), ''], ['allowChat', T('Глядачі можуть писати в чат'), '']].concat('allowCam' in l ? [['allowCam', T('Глядачі можуть вмикати камери'), T('обличчя в кружечках поверх гри')]] : []).forEach(([k, t, sub]) => {
       h += '<div class="lvp lvsw"><span class="t">' + t + (sub ? '<small>' + sub + '</small>' : '') + '</span><button type="button" class="sw' + (l[k] ? ' on' : '') + '" data-live="rule" data-arg="' + k + ':' + (l[k] ? '0' : '1') + '" aria-pressed="' + !!l[k] + '"><i></i></button></div>'; });
+    if(l.camOk) h += '<div class="lvp lvsw"><span class="t">' + T('Моя камера') + '<small>' + (l.cam ? T('глядачі бачать твоє обличчя') : T('вимкнено')) + '</small></span><button type="button" class="sw' + (l.cam ? ' on' : '') + '" data-live="cam" data-arg="' + (l.cam ? '0' : '1') + '" aria-pressed="' + !!l.cam + '"><i></i></button></div>';
     return h + '</div>';
   }
   if(lvTab === 'voice'){

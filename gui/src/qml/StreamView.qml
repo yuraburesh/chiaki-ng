@@ -647,6 +647,16 @@ Item {
             onNotice: (label, text, ms) => anyplayHud.show(label, text, ms)
         }
     }
+    // 189: обличчя у кружечках поверх гри (своя камера й камери глядачів), кожен можна перетягнути
+    Loader {
+        z: 61
+        anchors.fill: parent
+        active: anyplayLiveApi.available && anyplayLiveApi.on && anyplayLiveApi.canCams
+        sourceComponent: AnyPlayLiveCams {
+            api: anyplayLiveApi
+            hidden: view.anyplayHudHidden
+        }
+    }
 
     Component {
         id: menuContentComponent

@@ -37,7 +37,11 @@ FocusScope {
     // чат під час гри (у чорних смугах): спільне налаштування з AnyPlayLiveHud (той самий ключ, читаємо методом value)
     Settings { id: prefs; category: "anyplay" }
     property bool chatInGame: true
-    function readPrefs() { const v = prefs.value("liveChatInGame", true); chatInGame = v === true || v === "true"; }
+    function readPrefs() { const v = prefs.value("liveChatInGame", true); chatInGame = v === true || v === "true";
+                           const c = prefs.value("liveCamOn", false); camOn = c === true || c === "true"; }
+    // 189: своя камера ведучого (кружечок поверх гри, AnyPlayLiveCams); спільне з ним налаштування liveCamOn
+    property bool camOn: false
+    function setCamOn(on) { camOn = on; prefs.setValue("liveCamOn", on); if (typeof prefs.sync === "function") prefs.sync(); }
     function setChatInGame(on) { chatInGame = on; prefs.setValue("liveChatInGame", on); if (typeof prefs.sync === "function") prefs.sync(); }
 
     // коротке повідомлення внизу сторінки («Посилання скопійовано»)
@@ -491,6 +495,7 @@ FocusScope {
                                 role: "small"
                                 text: lp.api ? lp.api.browserNote : ""
                             }
+                            HostTools {}
                             Audience { compact: true }
                             Rules { compact: true }
                             ApOpt {
@@ -743,7 +748,7 @@ FocusScope {
         title: v.name || ""
         subtitle: (v.role === "helper" ? qsTr("керує твоєю грою") : v.speaking ? qsTr("говорить") : v.friend === true ? qsTr("друг, дивиться")
                    : v.friend === false ? qsTr("дивиться за посиланням") : qsTr("дивиться"))
-                  + (v.muted ? qsTr(", без звуку") : "")
+                  + (v.muted ? qsTr(", без звуку") : "") + (v.cam === true ? qsTr(", камера") : "")
         subColor: v.role === "helper" ? ap.cyan : v.speaking ? ap.ok : ap.faint
         ApButton {
             visible: lp.api.canMute
@@ -751,6 +756,13 @@ FocusScope {
             focusPolicy: Qt.StrongFocus
             text: v.muted ? qsTr("Чути") : qsTr("Без звуку")
             onClicked: lp.api.muteViewer(v.id, !v.muted)
+        }
+        ApButton {
+            visible: !!lp.api && lp.api.canCams && (v.cam === true || v.camBlocked === true)
+            small: true; ghost: true
+            focusPolicy: Qt.StrongFocus
+            text: v.camBlocked ? qsTr("Дозволити камеру") : qsTr("Вимкнути камеру")
+            onClicked: lp.api.blockCam(v.id, !v.camBlocked)
         }
         ApButton {
             small: true; ghost: true
@@ -977,6 +989,73 @@ FocusScope {
             checked: !!lp.api && lp.api.allowChat
             onClicked: lp.api.setAllowChat(!lp.api.allowChat)
             ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.allowChat; onToggled: lp.api.setAllowChat(!lp.api.allowChat) }
+        }
+        ApOpt {
+            visible: !!lp.api && lp.api.canCams
+            radio: false
+            text: qsTr("Глядачі можуть вмикати камери")
+            sub: ru.compact ? "" : lp.api && lp.api.allowCam ? qsTr("обличчя друзів у маленьких кружечках поверх гри") : qsTr("вимкнено: камера лише в тебе")
+            checked: !!lp.api && lp.api.allowCam
+            onClicked: lp.api.setAllowCam(!lp.api.allowCam)
+            ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.allowCam; onToggled: lp.api.setAllowCam(!lp.api.allowCam) }
+        }
+    }
+
+    // ── 189: ведучий: лайки, пауза, запис гри у файл, своя камера ──
+    component HostTools: ColumnLayout {
+        id: ht
+        visible: !!lp.api && (lp.api.canPause || lp.api.recordSupported || lp.api.canCams)
+        Layout.fillWidth: true
+        Layout.topMargin: 12
+        spacing: 8
+        ApText { role: "cap"; text: qsTr("Ведучий") }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            textFormat: Text.StyledText
+            font.family: ap.body; font.pixelSize: ap.fsSub
+            color: ap.mute
+            text: !lp.api ? "" : lp.api.likes > 0
+                ? qsTr("❤️ <b>%1</b> %2 у цьому ефірі, усього %3").arg(lp.api.count(lp.api.likes)).arg(lp.api.likesWord(lp.api.likes)).arg(lp.api.count(lp.api.ownerLikes))
+                : qsTr("Глядачі ставлять лайки подвійним тапом по відео. Усього в тебе: %1").arg(lp.api.count(lp.api.ownerLikes))
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            ApButton {
+                visible: !!lp.api && lp.api.canPause
+                Layout.fillWidth: true
+                small: true; ghost: !(lp.api && lp.api.paused)
+                focusPolicy: Qt.StrongFocus
+                text: lp.api && lp.api.paused ? qsTr("Продовжити ефір") : qsTr("Пауза ефіру")
+                onClicked: { const on = !lp.api.paused; lp.api.setPaused(on);
+                             lp.say(on ? qsTr("Ефір на паузі: глядачі бачать «Пауза», гру й голос не чути.") : qsTr("Ефір продовжується.")); }
+            }
+            ApButton {
+                visible: !!lp.api && lp.api.recordSupported
+                Layout.fillWidth: true
+                small: true; ghost: !(lp.api && lp.api.recording)
+                danger: !!lp.api && lp.api.recording
+                focusPolicy: Qt.StrongFocus
+                text: lp.api && lp.api.recording ? qsTr("Зупинити запис %1").arg(lp.api.clock(lp.api.recordSeconds)) : qsTr("Записати гру")
+                onClicked: { if (lp.api.recording) lp.api.stopRecording(); else { lp.api.startRecording(); lp.say(qsTr("Запис іде у файл на цьому комп'ютері (тека «Фільми», AnyPlay).")); } }
+            }
+        }
+        ApButton {
+            visible: !!lp.api && !lp.api.recording && lp.api.recordFile !== ""
+            small: true; ghost: true
+            focusPolicy: Qt.StrongFocus
+            text: qsTr("Показати запис у теці")
+            onClicked: lp.api.showRecording()
+        }
+        ApOpt {
+            visible: !!lp.api && lp.api.canCams && lp.cloud && lp.cloud.webEngine === true
+            radio: false
+            text: qsTr("Моя камера")
+            sub: lp.camOn ? qsTr("твоє обличчя в кружечку бачать глядачі; кружечок у грі можна перетягнути") : qsTr("вимкнено")
+            checked: lp.camOn
+            onClicked: lp.setCamOn(!lp.camOn)
+            ApSwitch { activeFocusOnTab: false; checked: lp.camOn; onToggled: lp.setCamOn(!lp.camOn) }
         }
     }
 

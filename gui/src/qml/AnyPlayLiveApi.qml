@@ -84,6 +84,34 @@ QtObject {
     function setPublicLive(on) { return call("setPublicLive", !!on); }
     function setAllowMic(on) { return call("setAllowMic", !!on); }
     function setAllowChat(on) { return call("setAllowChat", !!on); }
+    // 189: пауза ефіру, лайки, камери, запис гри у файл
+    readonly property bool canPause: has("setPaused")
+    readonly property bool paused: f("paused") === true
+    function setPaused(on) { return call("setPaused", !!on); }
+    readonly property int likes: Number(f("likes") || 0)
+    readonly property int ownerLikes: Number(f("ownerLikes") || 0)
+    readonly property bool canCams: has("setAllowCam")
+    readonly property bool allowCam: f("allowCam") !== false
+    function setAllowCam(on) { return call("setAllowCam", !!on); }
+    function blockCam(id, block) { return call("blockCam", id, block !== false); }
+    readonly property var cams: f("cams") || []                                    // [{memberId, name}] — чиї камери увімкнені
+    readonly property string camPageUrl: String(f("camPageUrl") || "")              // своя камера (livecam.html)
+    function camViewUrl(id) { return has("camViewUrl") ? String(src.camViewUrl(id)) : ""; }
+    readonly property bool recordSupported: f("recordSupported") === true
+    readonly property bool recording: f("recording") === true
+    readonly property int recordSeconds: Number(f("recordSeconds") || 0)
+    readonly property string recordFile: String(f("recordFile") || "")
+    function startRecording() { return call("startRecording"); }
+    function stopRecording() { return call("stopRecording"); }
+    function showRecording() { return call("showRecording"); }
+    function clock(sec) { const m = Math.floor(sec / 60), s2 = sec % 60; return (m >= 60 ? Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") : m) + ":" + String(s2).padStart(2, "0"); }
+    function count(n) {   // 1 234, 12 тис., 1,2 млн
+        n = Math.max(0, Math.floor(n || 0));
+        if (n >= 1000000) return (n / 1000000).toFixed(n >= 10000000 ? 0 : 1).replace(".", ",").replace(/,0$/, "") + qsTr(" млн");
+        if (n >= 10000) return Math.floor(n / 1000) + qsTr(" тис.");
+        return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+    }
+    function likesWord(n) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? qsTr("лайк") : a >= 2 && a <= 4 && (b < 12 || b > 14) ? qsTr("лайки") : qsTr("лайків"); }
     // чужі ефіри для всіх: [{code, owner, viewers, full, paused, allowMic, allowChat, webLink, link}]
     readonly property var publicRooms: f("publicRooms") || []
     function loadPublic() { if (has("loadPublic")) src.loadPublic(); }
@@ -186,10 +214,12 @@ QtObject {
 
     // повідомлення з C++ для людини (тост): message(text)
     signal message(string text)
+    signal reaction(string emoji, int count, string name)   // 189: глядач тапнув емодзі
     property Connections fwd: Connections {
         target: api.src
         ignoreUnknownSignals: true
         function onMessage(text) { api.message(text); }
+        function onReaction(emoji, count, name) { api.reaction(emoji, count, name); }
     }
 
     // ── дії ──
@@ -287,7 +317,7 @@ QtObject {
         property string qr: ""
         property int viewerLimit: 5
         property var viewers: state === "off" ? [] : [
-            { uid: 7, memberId: 7, userId: 6002, name: "Андрій", role: ds === "friend" ? "helper" : "viewer", mic: true, speaking: true, friend: true, muted: false },
+            { uid: 7, memberId: 7, userId: 6002, name: "Андрій", role: ds === "friend" ? "helper" : "viewer", mic: true, speaking: true, friend: true, muted: false, cam: true },
             { uid: 8, memberId: 8, userId: 6003, name: "Оля", role: "viewer", mic: false, speaking: false, friend: true, muted: false },
             { uid: 9, memberId: 9, userId: 6009, name: "Гість з посиланням", role: "viewer", mic: false, speaking: false, friend: false, muted: false }]
         property int viewerCount: viewers.length
@@ -329,6 +359,23 @@ QtObject {
         property bool allowChat: true
         property var publicRooms: ds === "off" ? [{ code: "QW4E8R", owner: "Остап", viewers: 3, full: false, paused: false, allowMic: true, allowChat: true }] : []
         function setPublicLive(on) { publicLive = on; }
+        property bool paused: false
+        property int likes: state === "off" ? 0 : 1234
+        property int ownerLikes: 56789
+        property bool allowCam: true
+        property var cams: state === "off" ? [] : [{ memberId: 7, name: "Андрій" }]
+        property string camPageUrl: ""
+        property bool recordSupported: true
+        property bool recording: ds === "on"
+        property int recordSeconds: 83
+        property string recordFile: ""
+        function setPaused(on) { paused = on; }
+        function setAllowCam(on) { allowCam = on; }
+        function blockCam(id, b) { viewers = viewers.map(v => v.uid === id ? Object.assign({}, v, { camBlocked: b, cam: false }) : v); }
+        function camViewUrl(id) { return ""; }
+        function startRecording() { recording = true; }
+        function stopRecording() { recording = false; recordFile = "AnyPlay.mp4"; }
+        function showRecording() {}
         function setAllowMic(on) { allowMic = on; }
         function setAllowChat(on) { allowChat = on; }
         function loadPublic() {}

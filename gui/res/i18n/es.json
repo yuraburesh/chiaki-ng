@@ -1870,5 +1870,6 @@
 "✓ Оплачено, гру продовжено до %1": "✓ Pagado, partida ampliada hasta las %1",
 "✓ Я оплатив": "✓ Ya he pagado",
 "✕ Вийти з повного екрана": "✕ Salir de pantalla completa",
-"✕ Оплату не підтверджено, час не додано": "✕ Pago no confirmado, no se ha añadido tiempo"
+"✕ Оплату не підтверджено, час не додано": "✕ Pago no confirmado, no se ha añadido tiempo",
+"← Назад": "← Atrás"
 }

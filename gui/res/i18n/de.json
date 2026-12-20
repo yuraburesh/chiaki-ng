@@ -1870,5 +1870,6 @@
 "✓ Оплачено, гру продовжено до %1": "✓ Bezahlt, Spiel bis %1 verlängert",
 "✓ Я оплатив": "✓ Ich habe bezahlt",
 "✕ Вийти з повного екрана": "✕ Vollbild beenden",
-"✕ Оплату не підтверджено, час не додано": "✕ Zahlung nicht bestätigt, keine Zeit hinzugefügt"
+"✕ Оплату не підтверджено, час не додано": "✕ Zahlung nicht bestätigt, keine Zeit hinzugefügt",
+"← Назад": "← Zurück"
 }

@@ -1102,7 +1102,7 @@ Item {
                     id: actsBlock
                     x: side.width - width
                     y: side.actsInline ? 22 : modesBlock.y + modesBlock.height + (root.tighter ? 6 : 12)
-                    columns: root.tighter ? 2 : 1          // у дуже низькому вікні кнопки й чутливість в один рядок
+                    columns: root.tighter && actRow.width + sensRow.width + columnSpacing <= side.width ? 2 : 1   // у дуже низькому вікні кнопки й чутливість в один рядок, якщо вміщуються (довші мови: два рядки, а не виліт за край)
                     layoutDirection: root.tighter ? Qt.RightToLeft : Qt.LeftToRight
                     rowSpacing: 12
                     columnSpacing: 26
@@ -1118,6 +1118,7 @@ Item {
                     }
                     // нове: чутливість миші для камери та інверсія вертикалі (діють одразу, і в грі теж)
                     Row {
+                        id: sensRow
                         spacing: 12
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -1622,11 +1623,14 @@ Item {
                     Cap { anchors.verticalCenter: parent.verticalCenter; text: bottomBox.idle ? qsTr("Клавіші") : qsTr("Перевірка") }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: bottomBox.width - 160 - tipsRow.width
+                        width: bottomBox.width - 120 - tipsRow.width
                         text: bottomBox.idle ? (width >= 620 ? qsTr("Зараз клавіші й геймпад керують меню. Щоб змінити чи перевірити керування, натисни кнопку праворуч або клацни по геймпаду.")
                                                              : qsTr("Зараз клавіші й геймпад керують меню. Щоб змінити клавіші, натисни кнопку праворуч."))
                             : root.logLines.length ? root.logLines[0] : ""
                         elide: Text.ElideRight
+                        wrapMode: Text.WordWrap      // довга підказка (de, pt, uk) переходить на другий рядок, а не обрізається
+                        maximumLineCount: 2
+                        lineHeight: 0.92
                         color: bottomBox.idle ? ap.mute : ap.cyan
                         font.family: ap.body; font.weight: Font.Medium; font.pixelSize: Math.max(12, Math.round(13 * root.k))
                     }

@@ -258,6 +258,7 @@ signals:
     void zoomFactorChanged();
     void videoPresetChanged();
     void menuRequested();
+    void mapRequested();   // 191: швидка карта GTA VI (клавіша Y або Create + △)
     void directStreamChanged();
     void queueDepthAverageChanged();
     void pendingFrameAgeChanged();

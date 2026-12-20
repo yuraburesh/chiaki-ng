@@ -164,6 +164,10 @@ class AnyPlayInput : public QObject
 		// Клавіша ` (ліворуч від 1, під Esc; § на європейських MacBook) відкриває меню AnyPlay:
 		// її не можна призначити дії в грі. Розпізнається за фізичним місцем, на будь-якій мові клавіатури.
 		static bool IsMenuKey(const QKeyEvent *event);
+		// 191: клавіша швидкої карти GTA VI (Y за фізичним місцем, без Ctrl/Cmd/Alt). Працює, лише поки Y не стоїть на дію
+		static bool IsMapKey(const QKeyEvent *event);
+		static QString MapKeyName() { return QStringLiteral("Y"); }
+		bool KeyUsed(const QString &name) const;   // ця клавіша стоїть на якусь дію в будь-якому режимі розкладки
 		static QString MenuKeyName() { return QStringLiteral("`"); }
 		// Запам'ятовує фізичну клавішу останнього натискання, щоб екран клавіш у QML
 		// розпізнавав літери й ` за місцем, а не за мовою клавіатури

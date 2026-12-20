@@ -1651,6 +1651,23 @@ QVariantMap AnyPlayInput::PadState(const ChiakiControllerState &state)
 	return m;
 }
 
+bool AnyPlayInput::IsMapKey(const QKeyEvent *event)
+{
+	if(!event || IsMenuKey(event))
+		return false;
+	const Qt::KeyboardModifiers mods = event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier | Qt::AltModifier | Qt::KeypadModifier);
+	return mods == Qt::NoModifier && Settings::PhysicalKey(event) == Qt::Key_Y;
+}
+
+bool AnyPlayInput::KeyUsed(const QString &name) const
+{
+	for(const auto &p : profiles)
+		for(const auto &b : p.bindings)
+			if(b.key == name)
+				return true;
+	return false;
+}
+
 bool AnyPlayInput::IsMenuKey(const QKeyEvent *event)
 {
 	if(!event)

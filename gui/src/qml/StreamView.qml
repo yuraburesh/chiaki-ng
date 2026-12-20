@@ -1601,6 +1601,21 @@ Item {
             menuController.toggle();
             Chiaki.window.requestOverlayUpdate();
         }
+        // 191: клавіша Y або Create + △ — одразу карта GTA VI на весь екран; ще раз (геймпадом) — назад у гру
+        function onMapRequested() {
+            if (!view.anyplayClientMenu || Chiaki.cloud.gta6 !== true)
+                return;
+            if (sessionPinDialog.opened || sessionStopDialog.opened || separateSessionPinWindow.visible || separateSessionStopWindow.visible)
+                return;
+            if (menuController.open) {
+                if (clientPanel.overlay === "map") menuController.close();
+                else clientPanel.openOverlay("map");
+            } else {
+                view.anyplayMenuPage = "map";
+                menuController.toggle();
+            }
+            Chiaki.window.requestOverlayUpdate();
+        }
     }
     Connections {
         target: Chiaki

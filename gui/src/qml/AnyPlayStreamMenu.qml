@@ -117,13 +117,23 @@ Item {
     }
     onVisibleChanged: {
         overlay = "";
+        quickMap = false;
         if (visible && liveApi.available && liveApi.friendControls)
             page = "live";
+        else if (visible && openPage === "map" && gta6) {   // 191: швидка карта (Y або Create + △): одразу на весь екран
+            page = "map";
+            quickMap = true;
+            Qt.callLater(() => { if (panel.visible && panel.quickMap) panel.openOverlay("map"); });
+        }
         else if (visible)
             page = openPage !== "" && (openPage !== "extend" || canExtend) && !isOverlayPage(openPage) ? openPage : "back";
         else
             page = "back";
     }
+    // 191: карту відкрили швидко з гри — ○ / Esc з неї одразу назад у гру, а не в меню
+    property bool quickMap: false
+    // підказка біля пункту «Карта GTA VI» і на самій карті: як відкрити її одразу з гри
+    readonly property string mapQuickKeys: Chiaki.controllers.length ? qsTr("Y або Create + △") : qsTr("клавіша Y")
     // фокус на рядку, якого не видно (низьке вікно, сторінка прокручується): плавно прокрутити до нього
     readonly property Item focusNow: Window.activeFocusItem
     onFocusNowChanged: {
@@ -428,7 +438,7 @@ Item {
                             : liveApi.unread > 0 ? qsTr("Друзі й трансляція (%1)").arg(liveApi.unread) : qsTr("Друзі й трансляція")
                         KeyNavigation.up: extendBtn; KeyNavigation.down: mapBtn
                     }
-                    PauseItem { id: mapBtn; pageId: "map"; visible: panel.gta6; text: qsTr("Карта GTA VI"); KeyNavigation.up: liveBtn; KeyNavigation.down: keysBtn }
+                    PauseItem { id: mapBtn; pageId: "map"; visible: panel.gta6; text: qsTr("Карта GTA VI"); keyHint: Chiaki.controllers.length ? ["Y", "Create + △"] : ["Y"]; KeyNavigation.up: liveBtn; KeyNavigation.down: keysBtn }
                     PauseItem { id: keysBtn; pageId: "keys"; text: qsTr("Клавіші"); KeyNavigation.up: mapBtn; KeyNavigation.down: imageBtn }
                     PauseItem { id: imageBtn; pageId: "image"; text: qsTr("Зображення"); KeyNavigation.up: keysBtn; KeyNavigation.down: extrasBtn }
                     // 180: занурення, підказки, переклад гри — перемикачі (AnyPlayExtras, те саме, що вкладка «Налаштування»)
@@ -889,9 +899,14 @@ Item {
         }
         sourceComponent: AnyPlayMapPage {
             compact: !mapOver.full
+            quickHint: panel.mapQuickKeys
             onBackToGame: { panel.closeOverlay(true); panel.resume(); }
             // з повного екрана — назад до меню (карта лишається в його правій частині); з частини меню — фокус на список
-            onBackToMenu: { if (mapOver.full) panel.closeOverlay(false); else panel.itemFor(panel.page).forceActiveFocus(Qt.TabFocusReason); }
+            onBackToMenu: {
+                if (mapOver.full && panel.quickMap) { panel.closeOverlay(true); panel.resume(); }   // 191: відкрили з гри — у гру
+                else if (mapOver.full) panel.closeOverlay(false);
+                else panel.itemFor(panel.page).forceActiveFocus(Qt.TabFocusReason);
+            }
             onWantFull: panel.openOverlay("map")
         }
         onLoaded: { syncBox(); if (full) item.forceActiveFocus(); }
@@ -931,6 +946,7 @@ Item {
         property string text
         property bool danger: false
         property bool live: false         // 116: трансляція йде або керує друг — блакитна позначка зліва
+        property var keyHint: []          // 191: клавіші, що відкривають цей пункт одразу з гри (праворуч, як клавіші)
         property bool byMouse: false
         readonly property bool current: panel.page === pageId
         readonly property bool hov: piMouse.containsMouse
@@ -991,7 +1007,7 @@ Item {
             }
             Text {
                 id: piText
-                anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 12 + (keyRow.visible ? keyRow.width + 10 : 0); verticalCenter: parent.verticalCenter }
                 text: pi.text
                 elide: Text.ElideRight
                 font.family: ap.display; font.weight: Font.DemiBold; font.pixelSize: zoom.low ? 17 : 19
@@ -1005,6 +1021,31 @@ Item {
                 anchors { left: parent.left; leftMargin: 5; verticalCenter: parent.verticalCenter }
                 width: 6; height: 6; radius: 3
                 color: ap.cyan
+            }
+            Row {   // 191: клавіші швидкого відкриття (карта: Y і Create + △)
+                id: keyRow
+                visible: pi.keyHint.length > 0
+                anchors { right: parent.right; rightMargin: pi.current && pi.pageId !== "back" ? 34 : 12; verticalCenter: parent.verticalCenter }
+                spacing: 6
+                Behavior on anchors.rightMargin { NumberAnimation { duration: ap.tPage; easing.type: Easing.OutCubic } }
+                Repeater {
+                    model: pi.keyHint
+                    Rectangle {
+                        required property string modelData
+                        width: kText.implicitWidth + 12; height: kText.implicitHeight + 6
+                        radius: 5
+                        color: pi.current ? "#33ffffff" : "#14ffffff"
+                        border.width: 1; border.color: pi.current ? "#99ffffff" : "#55ffffff"
+                        Text {
+                            id: kText
+                            anchors.centerIn: parent
+                            text: modelData
+                            color: pi.current ? ap.inkAccent : ap.ink
+                            opacity: pi.current || pi.hov || pi.activeFocus ? 1 : 0.72
+                            font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: zoom.low ? 11 : 12
+                        }
+                    }
+                }
             }
             Text {   // стрілка праворуч у обраного: туди йде вміст
                 anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }

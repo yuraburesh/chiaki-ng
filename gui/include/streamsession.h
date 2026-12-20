@@ -270,6 +270,9 @@ class StreamSession : public QObject
 		bool menu_share_held = false;
 		bool menu_share_consumed = false;
 		bool menu_sticks_held = false;
+		// 191: Create + △ — одразу карта GTA VI (AnyPlayMapRequested). △ на приставку не йде, поки його тримають після комбінації
+		bool menu_map_held = false;
+		bool menu_pyramid_before = false;   // △ уже тримали, коли натиснули Create: це не комбінація
 		QTimer menu_hold_timer;
 		ChiakiControllerState menu_tap_state;
 		void UpdateMenuButton(uint32_t buttons);
@@ -463,6 +466,7 @@ class StreamSession : public QObject
 		}
 		QVariantMap GetAnyplayMinigame() const { return anyplay && !gamepad_mode ? anyplay->MinigameState() : QVariantMap(); }
 		bool AnyPlayControlsActive() const { return anyplay != nullptr; }
+		bool AnyPlayKeyFree(const QString &name) const { return !anyplay || !anyplay->KeyUsed(name); }
 		ChiakiControllerState mouse_state;
 		qreal mouse_accum_x = 0;
 		qreal mouse_accum_y = 0;
@@ -514,6 +518,8 @@ class StreamSession : public QObject
 		void AnyplayMinigameChanged();
 		// AnyPlay: гравець утримав Create (Share) на геймпаді: відкрити або закрити меню AnyPlay
 		void AnyPlayMenuRequested();
+		// 191: Create + △ на геймпаді: відкрити або закрити карту GTA VI
+		void AnyPlayMapRequested();
 
 	private slots:
 		void UpdateGamepads();

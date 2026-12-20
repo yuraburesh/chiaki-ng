@@ -8420,6 +8420,12 @@ bool QmlMainWindow::handleShortcut(QKeyEvent *event)
             emit menuRequested();
         return true;
     }
+    // AnyPlay 191: Y у грі — одразу карта GTA VI (якщо Y не стоїть на дію в розкладці; QML сам перевіряє, що це GTA VI)
+    if (session && !grab_input && AnyPlayInput::IsMapKey(event) && session->AnyPlayKeyFree(AnyPlayInput::MapKeyName())) {
+        if (!event->isAutoRepeat())
+            emit mapRequested();
+        return true;
+    }
     if (event->modifiers() == Qt::NoModifier) {
         switch (event->key()) {
         case Qt::Key_F11:

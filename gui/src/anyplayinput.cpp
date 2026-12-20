@@ -32,6 +32,9 @@ namespace {
 
 constexpr int TurboIntervalMs = 55;  // старий формат «turbo»: кнопка натискається ~9 разів на секунду
 constexpr int SpinTickMs = 16;       // обертання стіка: оновлення ~60 разів на секунду, коло плавне
+constexpr int ReelStepMs = 400;      // 20.12: крок коліщатка на риболовлі крутить правий стік стільки
+constexpr int ReelPromptMs = 5000;   // ... поки видно підказки риболовлі і ще стільки (значок R по колу анімований,
+                                     // у частині знімків не розпізнається — коліщатко не має стрибати на зброю)
 constexpr int ScrollTapMs = 120;     // 20.12: крок прокрутки в телефоні гри — правий стік на стільки
 constexpr int ScrollPromptMs = 1500; // ... поки гра показує підказку з правим стіком і ще стільки після неї
 constexpr int TapMs = 90;            // коротке натискання (коліщатко): досить довге, щоб гра його помітила
@@ -541,27 +544,9 @@ QStringList AnyPlayInput::KeysForButton(const QString &button) const
 	// значки стіків у підказках гри («ПРОКРУТКА (R)»): правий стік — миша, лівий — клавіші руху з поточного режиму
 	if(button == QLatin1String("RSTICK"))   // прокрутка в телефоні, риболовля: коліщатко (тачпад — двома пальцями)
 		return {QStringLiteral("Wheel"), QStringLiteral("Trackpad")};
-	// риболовля: «СМАТЫВАТЬ (R по колу)» — клавіші, що крутять правий стік (спершу за годинниковою)
-	if(button == QLatin1String("RSTICK_ROT") || button == QLatin1String("LSTICK_ROT"))
-	{
-		const bool right = button.startsWith(QLatin1Char('R'));
-		QStringList cw, ccw;
-		for(const auto &p : profiles)
-		{
-			if(p.id != current_profile && p.id != QLatin1String("global"))
-				continue;
-			for(const auto &b : p.bindings)
-			{
-				const int spin = right ? b.spin_r : b.spin_l;
-				if(b.key.isEmpty() || b.kind != APBinding::Kind::Spin || !spin)
-					continue;
-				QStringList &list = spin > 0 ? cw : ccw;
-				if(!list.contains(b.key))
-					list << b.key;
-			}
-		}
-		return (cw + ccw).mid(0, 3);
-	}
+	// риболовля: «ПРИМАНИТЬ / СМАТЫВАТЬ (R по колу)» — крутиш коліщатко (тачпад двома пальцями), стік крутиться
+	if(button == QLatin1String("RSTICK_ROT"))
+		return {QStringLiteral("Wheel"), QStringLiteral("Trackpad")};
 	if(button == QLatin1String("LSTICK") || button == QLatin1String("LSTICK_LR"))
 	{
 		const bool lr = button == QLatin1String("LSTICK_LR");   // ‹L›: лише вліво-вправо
@@ -1158,7 +1143,8 @@ QVariantMap AnyPlayInput::MinigameState() const
 
 void AnyPlayInput::UpdateSpinTimer()
 {
-	bool any = precise_active || hotwire_active || stick_hold || tremor_until > 0;
+	bool any = precise_active || hotwire_active || stick_hold || tremor_until > 0
+		|| (reel_until >= 0 && clock.elapsed() < reel_until);
 	for(const auto &b : active)
 		any |= b.kind == APBinding::Kind::Spin;
 	if(any && !spin_timer.isActive())
@@ -1391,6 +1377,29 @@ bool AnyPlayInput::ScrollPromptActive() const
 {
 	// злам машини теж показує стіки, але там коліщатко веде точку дотику (Tap)
 	return !hotwire_active && scroll_prompt_until >= 0 && clock.elapsed() < scroll_prompt_until;
+}
+
+void AnyPlayInput::NoteReelPrompt()
+{
+	if(preview)
+		return;
+	reel_prompt_until = clock.elapsed() + ReelPromptMs;
+}
+
+bool AnyPlayInput::ReelPromptActive() const
+{
+	return !hotwire_active && reel_prompt_until >= 0 && clock.elapsed() < reel_prompt_until;
+}
+
+bool AnyPlayInput::ReelStep()
+{
+	const qint64 now = clock.elapsed();
+	if(reel_until < 0 || now >= reel_until)
+		reel_start = now;   // почали крутити заново: стік з верхньої точки
+	reel_until = now + ReelStepMs;
+	UpdateSpinTimer();
+	emit Changed();
+	return true;
 }
 
 bool AnyPlayInput::ScrollStick(int dir)
@@ -1660,6 +1669,9 @@ APStep AnyPlayInput::Output() const
 		if(b.spin_r)
 			AnyPlaySpinStick(now - b.pressed_at, b.spin_r, &sum.rx, &sum.ry);
 	}
+	// риболовля: крутиш коліщатко — правий стік іде по колу за годинниковою (котушка)
+	if(reel_until >= 0 && now < reel_until)
+		AnyPlaySpinStick(now - reel_start, 1, &sum.rx, &sum.ry);
 	// точний режим: лівий стік — кут і сила, які крутять клавіші руху
 	if(precise_active)
 		precise.Stick(&sum.lx, &sum.ly);

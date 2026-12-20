@@ -127,6 +127,12 @@ class AnyPlayInput : public QObject
 		bool ScrollPromptActive() const;
 		// один крок прокрутки: dir > 0 — вгору, < 0 — вниз (коротко правий стік)
 		bool ScrollStick(int dir);
+		// 20.12 (Юрій: «приманить рибу і сматывать — просто прокрутка колесом миші»): гра просить крутити правий стік
+		// по колу (R зі стрілкою). Поки видно (і ще 1,5 с), кожен крок коліщатка чи тачпада крутить стік за
+		// годинниковою ще ~0,4 с: крутиш коліщатко — котушка крутиться, перестав — стік у центр.
+		void NoteReelPrompt();
+		bool ReelPromptActive() const;
+		bool ReelStep();
 
 		// «Автоматично визначати транспорт»: режим перемикається сам за ефектами курків, △ і вібрацією
 		// (anyplayvehicle.h, правила окремо для GTA V і GTA VI). 115: F (△) режим не перемикає, лише «можлива подія»;
@@ -266,6 +272,8 @@ class AnyPlayInput : public QObject
 		float wheel_rx = 0, wheel_ry = 0;
 		QElapsedTimer clock;
 		qint64 scroll_prompt_until = -1;   // до цієї миті (clock) коліщатко веде правий стік
+		qint64 reel_prompt_until = -1;    // до цієї миті коліщатко крутить правий стік по колу (риболовля)
+		qint64 reel_start = -1, reel_until = -1;   // відколи й доки стік крутиться від коліщатка
 
 		bool preview = false;
 		bool gamepad_mode = false;

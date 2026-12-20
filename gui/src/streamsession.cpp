@@ -1024,6 +1024,9 @@ bool StreamSession::HandleMouseWheelEvent(QWheelEvent *event)
 		if(qAbs(anyplay_wheel_accum) < 120)
 			return true;
 		anyplay_wheel_accum = 0;
+		// 20.12: гра просить прокрутити правим стіком (телефон, риболовля) — коліщатко й тачпад ведуть стік
+		if(anyplay->ScrollPromptActive())
+			return anyplay->ScrollStick(delta > 0 ? 1 : -1);
 		return anyplay->Tap(delta > 0 ? QStringLiteral("WheelUp") : QStringLiteral("WheelDown"));
 	}
 	if(!IsMouseInputMapped(mouse_key))

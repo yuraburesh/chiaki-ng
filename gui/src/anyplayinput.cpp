@@ -531,13 +531,14 @@ const APBinding *AnyPlayInput::Find(const QString &name) const
 	return global;
 }
 
-// «Підказки клавіш»: яка клавіша зараз натискає цю кнопку геймпада. Спершу поточний режим, потім спільні клавіші;
-// лише прості дії «тримай» рівно з цією кнопкою (без «лише в прицілі» і без стіків). "" — такої клавіші нема.
-QString AnyPlayInput::KeyForButton(const QString &button) const
+// «Підказки клавіш»: усі клавіші, що зараз натискають цю кнопку геймпада (20.12, Юрій: «деякі кнопки джойстика
+// відповідають одразу кільком клавішам — показувати всі»). Спершу поточний режим, потім спільні клавіші (меню);
+// лише прості дії «тримай» рівно з цією кнопкою (без «лише в прицілі», без стіків і коліщатка). Порожньо — нема.
+QStringList AnyPlayInput::KeysForButton(const QString &button) const
 {
 	// значки стіків у підказках гри («ПРОКРУТКА (R)»): правий стік — миша, лівий — клавіші руху з поточного режиму
 	if(button == QLatin1String("RSTICK"))
-		return QStringLiteral("Mouse");
+		return {QStringLiteral("Mouse")};
 	if(button == QLatin1String("LSTICK"))
 	{
 		QString dir[4];   // вгору, вліво, вниз, вправо
@@ -556,31 +557,34 @@ QString AnyPlayInput::KeyForButton(const QString &button) const
 			}
 		}
 		if(dir[0] == QLatin1String("W") && dir[1] == QLatin1String("A") && dir[2] == QLatin1String("S") && dir[3] == QLatin1String("D"))
-			return QStringLiteral("WASD");
+			return {QStringLiteral("WASD")};
 		if(!dir[1].isEmpty() && !dir[3].isEmpty())   // у транспорті лівий стік — кермо
-			return dir[1] + QLatin1Char('/') + dir[3];
-		return QString();
+			return {dir[1] + QLatin1Char('/') + dir[3]};
+		return {};
 	}
 	const uint32_t bit = ButtonFromName(button);
 	if(!bit)
-		return QString();
-	QString global;
-	for(const auto &p : profiles)
+		return {};
+	QStringList keys;
+	for(const QString &want : {current_profile, QStringLiteral("global")})
 	{
-		if(p.id != current_profile && p.id != QLatin1String("global"))
-			continue;
-		for(const auto &b : p.bindings)
+		for(const auto &p : profiles)
 		{
-			if(b.key.isEmpty() || b.kind != APBinding::Kind::Hold || b.when || b.out.buttons != bit
-			   || b.out.lx || b.out.ly || b.out.rx || b.out.ry || b.key.startsWith(QLatin1String("Wheel")))
+			if(p.id != want)
 				continue;
-			if(p.id == current_profile)
-				return b.key;
-			if(global.isEmpty())
-				global = b.key;
+			for(const auto &b : p.bindings)
+			{
+				if(b.key.isEmpty() || b.kind != APBinding::Kind::Hold || b.when || b.out.buttons != bit
+				   || b.out.lx || b.out.ly || b.out.rx || b.out.ry || b.key.startsWith(QLatin1String("Wheel")))
+					continue;
+				if(!keys.contains(b.key))
+					keys << b.key;
+			}
 		}
+		if(want == QLatin1String("global"))
+			break;
 	}
-	return global;
+	return keys.mid(0, 3);   // більше трьох у підказці вже не читаються
 }
 
 // «лише в прицілі»: дія працює, тільки поки натиснута потрібна кнопка (наприклад L2)

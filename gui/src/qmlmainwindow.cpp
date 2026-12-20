@@ -9572,11 +9572,14 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
     for (const KeyHintTrack &t : key_hint_tracks) {
         if ((t.hits < 2 && !t.sure) || !session)
             continue;
-        QStringList keys;
+        // для кожної кнопки підказки — група клавіш, будь-якою з яких її можна натиснути
+        QVariantList keys;
+        QStringList last;
         for (const QString &b : t.buttons) {
-            const QString k = session->KeyHintFor(b);
-            if (!k.isEmpty() && (keys.isEmpty() || keys.last() != k))
-                keys << k;
+            const QStringList k = session->KeyHintsFor(b);
+            if (!k.isEmpty() && k != last)
+                keys << QVariant(k);
+            last = k;
         }
         if (keys.isEmpty())
             continue;

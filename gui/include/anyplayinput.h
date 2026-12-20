@@ -95,8 +95,8 @@ class AnyPlayInput : public QObject
 		void ApplyTo(ChiakiControllerState *state) const;
 
 		QString CurrentProfileId() const { return current_profile; }
-		// «Підказки клавіш»: клавіша, що зараз натискає кнопку геймпада (CROSS, MOON, L2…), або ""
-		QString KeyForButton(const QString &button) const;
+		// «Підказки клавіш»: усі клавіші, що зараз натискають кнопку геймпада (CROSS, MOON, L2…); порожньо — нема
+		QStringList KeysForButton(const QString &button) const;
 		QString CurrentProfileName() const;
 		// Назва режиму або коротка підказка про перемикання — показується на екрані на мить
 		QString StatusText() const { return hint.isEmpty() ? CurrentProfileName() : hint; }

@@ -341,6 +341,7 @@ Item {
             Text {
                 width: parent.width
                 text: { fr.tick; return row.asking ? qsTr("натисни «Так, прибрати», щоб видалити з друзів")
+                    : row.f.playing && row.f.game ? (row.f.until ? qsTr("грає в %1, до %2").arg(row.f.game).arg(fr.untilText(row.f.until)) : qsTr("грає в %1").arg(row.f.game))   // 191: у яку гру
                     : row.f.playing ? (row.f.until ? qsTr("грає зараз, до %1").arg(fr.untilText(row.f.until)) : qsTr("грає зараз"))
                     : (row.f.username ? row.f.username + ", " : "") + qsTr("не грає"); }
                 elide: Text.ElideRight

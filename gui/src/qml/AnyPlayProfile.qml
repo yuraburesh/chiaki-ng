@@ -23,11 +23,27 @@ GridLayout {
         nameField.text = p.name || "";
         loginField.text = p.login || "";
     }
-    onPChanged: if (!nameField.activeFocus && !loginField.activeFocus) syncFields()
+    onPChanged: {
+        syncPrivacy();
+        if (!nameField.activeFocus && !loginField.activeFocus) syncFields();
+    }
+    // 191: перемикачі «Що бачать друзі» міняються одразу під пальцем (не чекаючи сервера); якщо зберегти не вдалось,
+    // повертаються назад до того, що каже сервер
+    function syncPrivacy() {
+        swOnline.checked = !p.hideOnline;
+        swGame.checked = !p.hideGame;
+    }
+    function setPrivacy(key, show) {
+        if (!cloud) return;
+        if (key === "hideOnline") swOnline.checked = show; else swGame.checked = show;
+        var v = {};
+        v[key] = !show;
+        cloud.saveProfile(v);
+    }
     Component.onCompleted: { syncFields(); if (cloud) cloud.loadProfile(); }
     Connections {
         target: prof.cloud
-        function onAuthError(text) { prof.toast(text); }
+        function onAuthError(text) { prof.syncPrivacy(); prof.toast(text); }
     }
 
     ApCard {
@@ -123,9 +139,12 @@ GridLayout {
                     Layout.fillWidth: true
                     spacing: 2
                     ApText { text: qsTr("Показувати, що я онлайн"); Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    ApText { role: "small"; text: qsTr("Вимкнено: друзі бачать тебе не в мережі"); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    ApText {   // 191: підпис про те, що зараз увімкнено (а не завжди «Вимкнено: …»)
+                        role: "small"; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                        text: swOnline.checked ? qsTr("Друзі бачать, коли ти в мережі") : qsTr("Вимкнено: друзі бачать тебе не в мережі")
+                    }
                 }
-                ApSwitch { checked: !prof.p.hideOnline; onToggled: (on) => prof.cloud.saveProfile({ hideOnline: !on }) }
+                ApSwitch { id: swOnline; checked: !prof.p.hideOnline; onToggled: (on) => prof.setPrivacy("hideOnline", on) }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -134,9 +153,12 @@ GridLayout {
                     Layout.fillWidth: true
                     spacing: 2
                     ApText { text: qsTr("Показувати, що я граю"); Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    ApText { role: "small"; text: qsTr("Вимкнено: не видно, що ти зараз у грі"); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    ApText {
+                        role: "small"; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                        text: swGame.checked ? qsTr("Друзі бачать, що ти граєш і в яку гру") : qsTr("Вимкнено: друзі не бачать, що ти зараз у грі")
+                    }
                 }
-                ApSwitch { checked: !prof.p.hideGame; onToggled: (on) => prof.cloud.saveProfile({ hideGame: !on }) }
+                ApSwitch { id: swGame; checked: !prof.p.hideGame; onToggled: (on) => prof.setPrivacy("hideGame", on) }
             }
         }
         ApCard {

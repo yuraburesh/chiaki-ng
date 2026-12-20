@@ -1603,5 +1603,10 @@
 "Перевір інтернет і натисни на номер версії ще раз.": "Revisa tu internet y vuelve a pulsar el número de versión.",
 "Перезапустити": "Reiniciar",
 "Не вдалося перезапустити AnyPlay. Закрий і відкрий програму сам: оновлення почне діяти.": "No se pudo reiniciar AnyPlay. Cierra y abre la aplicación tú mismo y la actualización se aplicará.",
-"Відкриваю карту…": "Abriendo el mapa…"
+"Відкриваю карту…": "Abriendo el mapa…",
+"Друзі бачать, коли ти в мережі": "Tus amigos ven cuándo estás en línea",
+"Друзі бачать, що ти граєш і в яку гру": "Tus amigos ven que juegas y a qué juego",
+"Вимкнено: друзі не бачать, що ти зараз у грі": "Desactivado: tus amigos no ven que estás jugando",
+"грає в %1": "juega a %1",
+"грає в %1, до %2": "juega a %1, hasta las %2"
 }

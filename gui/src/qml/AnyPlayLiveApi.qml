@@ -347,7 +347,7 @@ QtObject {
         property var friends: [
             { id: 7, name: "Андрій", username: "@andrii_ps", playing: false, live: null },
             { id: 8, name: "Оля", username: "@olia_vc", playing: false, live: null },
-            { id: 10, name: "Максим", username: "@max_gta", playing: true, until: t0 + 2 * 3600 + 600, live: { code: "ZX7Q2M", webLink: "https://anyplay.example/app/watch.html?r=ZX7Q2M" } },
+            { id: 10, name: "Максим", username: "@max_gta", playing: true, game: "GTA VI", until: t0 + 2 * 3600 + 600, live: { code: "ZX7Q2M", webLink: "https://anyplay.example/app/watch.html?r=ZX7Q2M" } },
             { id: 11, name: "Ірина", username: "", playing: false, live: null }]
         property var friendRequests: ds === "incoming" || ds === "off" ? [{ id: 12, name: "Тарас", username: "@taras_99" }] : []
         property var friendInvite: ({ link: "https://t.me/play_any_bot?start=f_K7Q2M", code: "K7Q2M", bot: "@play_any_bot" })

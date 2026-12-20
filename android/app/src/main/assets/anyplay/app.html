@@ -1318,7 +1318,7 @@ function renderProfile(){
   // 184: підпис під перемикачем — про те, що зараз увімкнено (а не завжди «Вимкнено: …»)
   const sw = (key, on, title, subOn, subOff) => '<div class="row"><div>' + title + '<span class="s" data-on="' + esc(subOn) + '" data-off="' + esc(subOff) + '">' + (on ? subOn : subOff) + '</span></div><button type="button" class="sw' + (on ? ' on' : '') + '" data-pf="' + key + '" role="switch" aria-checked="' + on + '" aria-label="' + title + '"><i></i></button></div>';
   $('pfPriv').innerHTML = sw('hideOnline', !p.hideOnline, T('Показувати, що я онлайн'), T('Друзі бачать, коли ти в мережі'), T('Вимкнено: друзі бачать тебе не в мережі'))
-    + sw('hideGame', !p.hideGame, T('Показувати, що я граю'), T('Друзі бачать, що ти зараз у грі'), T('Вимкнено: друзі не бачать, що ти зараз у грі'));
+    + sw('hideGame', !p.hideGame, T('Показувати, що я граю'), T('Друзі бачать, що ти граєш і в яку гру'), T('Вимкнено: друзі не бачать, що ти зараз у грі'));
   $('pfAcc').innerHTML = accs.map(a => '<button type="button" class="acc' + (a.current ? ' cur' : '') + '" data-acc="' + esc(a.id) + '"><span class="av' + (a.current ? ' cur' : '') + '">' + avInner(a.avatar, a.name) + '</span>'
       + '<span class="n">' + esc(a.name || '?') + (a.login ? '<small>@' + esc(a.login) + '</small>' : '') + '</span><span class="t">' + (a.current ? T('зараз') : T('Перейти')) + '</span></button>').join('')
     + T('<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="addAccount">+ Додати акаунт</button><button type="button" class="btn ghost" id="pfOut">Вийти з цього акаунта</button></div>');
@@ -2696,7 +2696,7 @@ function handBox(){
 function friendRow(f){
   const open = fOpen === f.id, nm = esc(f.name);
   let h = '<div class="row" data-fr="' + f.id + '"><span><span class="t">' + nm + (f.username ? '<small>@' + esc(f.username) + '</small>' : '') + '</span>'
-    + '<span class="s">' + (f.live ? T('дивись разом і говори голосом') : f.playing ? T('зараз грає') : T('не грає')) + '</span></span><span class="fr-chips">' + fStatus(f) + '</span></div>';
+    + '<span class="s">' + (f.live ? T('дивись разом і говори голосом') : f.playing && f.game ? T('грає в {0}', esc(f.game)) : f.playing ? T('зараз грає') : T('не грає')) + '</span></span><span class="fr-chips">' + fStatus(f) + '</span></div>';
   if(!open) return h;
   h += '<div class="fr-acts">';
   if(fConfirm === 'hand:' + f.id)

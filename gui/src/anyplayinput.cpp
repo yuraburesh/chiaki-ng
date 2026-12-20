@@ -540,7 +540,7 @@ QStringList AnyPlayInput::KeysForButton(const QString &button) const
 {
 	// значки стіків у підказках гри («ПРОКРУТКА (R)»): правий стік — миша, лівий — клавіші руху з поточного режиму
 	if(button == QLatin1String("RSTICK"))   // прокрутка в телефоні, риболовля: коліщатко (тачпад — двома пальцями)
-		return {QStringLiteral("Wheel")};
+		return {QStringLiteral("Wheel"), QStringLiteral("Trackpad")};
 	if(button == QLatin1String("LSTICK"))
 	{
 		QString dir[4];   // вгору, вліво, вниз, вправо
@@ -1806,7 +1806,7 @@ QString AnyPlayInput::DisplayName(const QString &key)
 {
 	static const QHash<QString, QString> names = {
 		{"MouseLeft", QT_TR_NOOP("ЛКМ")}, {"MouseRight", QT_TR_NOOP("ПКМ")}, {"MouseMiddle", QT_TR_NOOP("СКМ")},
-		{"Mouse", QT_TR_NOOP("Миша")}, {"Wheel", QT_TR_NOOP("Колесо")}, {"Mouse4", QT_TR_NOOP("Миша 4")}, {"Mouse5", QT_TR_NOOP("Миша 5")},
+		{"Mouse", QT_TR_NOOP("Миша")}, {"Wheel", QT_TR_NOOP("Коліщатко миші")}, {"Trackpad", QT_TR_NOOP("Трекпад")}, {"Mouse4", QT_TR_NOOP("Миша 4")}, {"Mouse5", QT_TR_NOOP("Миша 5")},
 		{"WheelUp", QT_TR_NOOP("Колесо↑")}, {"WheelDown", QT_TR_NOOP("Колесо↓")},
 		{"Space", QT_TR_NOOP("Пробіл")},
 		{"Up", "↑"}, {"Down", "↓"}, {"Left", "←"}, {"Right", "→"},

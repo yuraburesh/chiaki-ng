@@ -90,7 +90,7 @@ ColumnLayout {
     ColumnLayout {
         visible: auth.mode !== ""
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: Math.min(auth.width, 380)
+        Layout.preferredWidth: Math.min(auth.width, 480)
         Layout.topMargin: 4
         spacing: 10
         ApText {
@@ -171,8 +171,12 @@ ColumnLayout {
                 : qsTr("Увійти")
             onClicked: auth.submit()
         }
-        Flow {
-            Layout.alignment: Qt.AlignHCenter
+        Item {   // дві малі кнопки в один ряд по центру (раніше Flow ставив їх стовпчиком і форма не вміщалась у 800 px)
+            Layout.fillWidth: true
+            implicitHeight: linkRow.height
+            Row {
+            id: linkRow
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing: 18
             ApButton {
                 visible: auth.mode === "password" || auth.mode === "register"
@@ -188,6 +192,7 @@ ColumnLayout {
                 onClicked: auth.cloud.emailStart(auth.emailSent)
             }
             ApButton { ghost: true; small: true; text: qsTr("Інший спосіб"); onClicked: auth.reset() }
+            }
         }
     }
 }

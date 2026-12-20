@@ -139,6 +139,7 @@ struct AnyPlayVehicleRules
 	int64_t no_effects_warn_ms = 60000;  // стільки гри без жодного ефекту курків — підказати, що автоматика не працюватиме
 	int64_t prompt_hold_ms = 1500;       // 180: гра показала підказку з L2/R2 (міні-гра) — стільки після неї транспорт не вмикаємо
 	int64_t prompt_revert_ms = 8000;     // ... а якщо автоматика ввімкнула транспорт не раніше стількох — повертаємо «пішки»
+	int64_t activity_hold_ms = 1000;     // 20.12: риболовля (стік по колу, ‹L›) — стільки після підказки транспорт не вмикаємо
 };
 
 // GTA V на PS5: «сів» = опір на обох педалях; зброя пішки (R2 «зброя») ніколи не вмикає транспорт
@@ -196,6 +197,8 @@ struct AnyPlayVehicleDetector
 	int64_t exit_at = -1;          // коли автоматика востаннє вивела «пішки» (-1: ні)
 	int64_t prompt_until = -1;     // 180: до цієї миті гра показує підказку з L2/R2 (міні-гра), -1: нема
 	bool prompt_noted = false;     // у журналі вже сказано про цю підказку
+	int64_t activity_until = -1;   // 20.12: до цієї миті гра показує стік по колу чи ‹L› (риболовля): «Транспорт» не вмикаємо
+	bool activity_noted = false;
 	int64_t auto_enter_at = -1;    // коли автоматика востаннє ввімкнула «Транспорт» (-1: ні або вже вийшли)
 	uint8_t rumble_l = 0, rumble_r = 0;
 	std::string log;               // причина останнього рішення чи події для журналу; викликач забирає і чистить
@@ -296,6 +299,21 @@ struct AnyPlayVehicleDetector
 	bool PromptNow(int64_t now) const
 	{
 		return prompt_until >= 0 && now < prompt_until;
+	}
+
+	// 20.12 (Юрій: «коли рибачу, перекидає на транспорт»): гра показує «СМАТЫВАТЬ (R по колу)», «ВЫВАЖИВАТЬ (‹L›)» —
+	// риболовля, курки напружені від вудки. Поки видно (і ще 1 с), «Транспорт» сам не вмикається. М'якше за L2/R2:
+	// не скасовує вікно після △ і не блокує посадку після того, як підказка зникла (відмичка на дверях теж крутить стік).
+	// «ВЗЯТЬ (L2)» на риболовлі — звичайна підказка L2: вона й повертає «пішки», якщо транспорт уже ввімкнувся.
+	void ActivityPrompt(int64_t now)
+	{
+		if(activity_until < 0 || now >= activity_until)
+			activity_noted = false;
+		activity_until = now + rules.activity_hold_ms;
+	}
+	bool ActivityNow(int64_t now) const
+	{
+		return activity_until >= 0 && now < activity_until;
 	}
 
 	// Гравець перемкнув сам (U, F1–F3, вкладка): приймаємо і кілька секунд не сперечаємось
@@ -546,6 +564,15 @@ struct AnyPlayVehicleDetector
 					block_enter = true;
 				return 0;
 			}
+		}
+		if(!in_vehicle && ActivityNow(now))
+		{
+			if(!activity_noted)
+			{
+				activity_noted = true;
+				Note("гра просить крутити стік (риболовля): транспорт не вмикаю (" + TrigText() + ")");
+			}
+			return 0;
 		}
 		if(!in_vehicle)
 		{

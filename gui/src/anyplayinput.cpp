@@ -541,8 +541,30 @@ QStringList AnyPlayInput::KeysForButton(const QString &button) const
 	// значки стіків у підказках гри («ПРОКРУТКА (R)»): правий стік — миша, лівий — клавіші руху з поточного режиму
 	if(button == QLatin1String("RSTICK"))   // прокрутка в телефоні, риболовля: коліщатко (тачпад — двома пальцями)
 		return {QStringLiteral("Wheel"), QStringLiteral("Trackpad")};
-	if(button == QLatin1String("LSTICK"))
+	// риболовля: «СМАТЫВАТЬ (R по колу)» — клавіші, що крутять правий стік (спершу за годинниковою)
+	if(button == QLatin1String("RSTICK_ROT") || button == QLatin1String("LSTICK_ROT"))
 	{
+		const bool right = button.startsWith(QLatin1Char('R'));
+		QStringList cw, ccw;
+		for(const auto &p : profiles)
+		{
+			if(p.id != current_profile && p.id != QLatin1String("global"))
+				continue;
+			for(const auto &b : p.bindings)
+			{
+				const int spin = right ? b.spin_r : b.spin_l;
+				if(b.key.isEmpty() || b.kind != APBinding::Kind::Spin || !spin)
+					continue;
+				QStringList &list = spin > 0 ? cw : ccw;
+				if(!list.contains(b.key))
+					list << b.key;
+			}
+		}
+		return (cw + ccw).mid(0, 3);
+	}
+	if(button == QLatin1String("LSTICK") || button == QLatin1String("LSTICK_LR"))
+	{
+		const bool lr = button == QLatin1String("LSTICK_LR");   // ‹L›: лише вліво-вправо
 		QString dir[4];   // вгору, вліво, вниз, вправо
 		for(const auto &p : profiles)
 		{
@@ -558,7 +580,7 @@ QStringList AnyPlayInput::KeysForButton(const QString &button) const
 					dir[d] = b.key;
 			}
 		}
-		if(dir[0] == QLatin1String("W") && dir[1] == QLatin1String("A") && dir[2] == QLatin1String("S") && dir[3] == QLatin1String("D"))
+		if(!lr && dir[0] == QLatin1String("W") && dir[1] == QLatin1String("A") && dir[2] == QLatin1String("S") && dir[3] == QLatin1String("D"))
 			return {QStringLiteral("WASD")};
 		if(!dir[1].isEmpty() && !dir[3].isEmpty())   // у транспорті лівий стік — кермо
 			return {dir[1] + QLatin1Char('/') + dir[3]};
@@ -1347,6 +1369,14 @@ void AnyPlayInput::NoteTriggerPrompt()
 	if(!auto_vehicle || preview)
 		return;
 	vehicle.TriggerPrompt(clock.elapsed());
+	TickVehicle();
+}
+
+void AnyPlayInput::NoteActivityPrompt()
+{
+	if(!auto_vehicle || preview)
+		return;
+	vehicle.ActivityPrompt(clock.elapsed());
 	TickVehicle();
 }
 

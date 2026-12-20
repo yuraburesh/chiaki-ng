@@ -192,6 +192,7 @@ struct Masks
 	int count = 0;
 	uint8_t tpl[kTemplateCount][kGrid * kGrid];
 	bool face[kTemplateCount];   // ✕ ○ □ △ і стіки — бувають у виді B
+	bool faint[kTemplateCount];  // «тримай» (L2_HOLD…): символ ледь сірий на білому — сітка за вищим порогом
 	Masks()
 	{
 		for(int j = 0; j < kGrid; j++)
@@ -206,8 +207,10 @@ struct Masks
 			for(int n = 0; n < kGrid * kGrid; n++)
 				tpl[t][n] = kTemplates[t].rows[n] == '#' ? 1 : 0;
 			const std::string name = kTemplates[t].name;
+			const auto ends = [&](const char *suf) { const std::string x(suf); return name.size() > x.size() && name.compare(name.size() - x.size(), x.size(), x) == 0; };
+			faint[t] = ends("_HOLD");
 			face[t] = name == "CROSS" || name == "MOON" || name == "BOX" || name == "PYRAMID" ||
-			          name == "LSTICK" || name == "RSTICK";
+			          name == "LSTICK" || name == "RSTICK" || faint[t] || ends("_ROT");
 		}
 	}
 };
@@ -225,15 +228,21 @@ void Classify(const Image &img, const Candidate &c, int *index, float *score, fl
 	float best[kTemplateCount] = {};
 	uint8_t p[kGrid * kGrid];
 	float top = -1;
-	const float half = GridHalf(c), thr = WhiteLevel(c);
+	const float half = GridHalf(c);
+	// вид B: звичайний поріг (чорний символ) і високий (ледь сірий символ значків «тримай» на риболовлі)
+	const int passes = c.style == 1 ? 2 : 1;
+	for(int pass = 0; pass < passes; pass++)
 	for(int dx = -1; dx <= 1; dx++)
 		for(int dy = -1; dy <= 1; dy++)
 			for(int dr = -1; dr <= 1; dr++)
 			{
+				const float thr = pass == 0 ? WhiteLevel(c) : std::max(40.0f, c.level * 0.9f);
 				Patch(img, c.x + dx, c.y + dy, half * (1.0f + dr * 0.04f), thr, p);
 				for(int t = 0; t < kTemplateCount; t++)
 				{
 					if(c.style == 1 && !m.face[t])
+						continue;
+					if(m.faint[t] != (pass == 1))
 						continue;
 					int same = 0;
 					for(int n = 0; n < kGrid * kGrid; n++)
@@ -354,10 +363,15 @@ std::vector<APHintRow> AnyPlayKeyHintScanner::Scan(const uint8_t *lum, int w, in
 		Classify(img, c, &index, &score, &margin, unknown ? &grid : nullptr);
 		const float outer = c.style == 0 ? c.r + 2.5f : c.r + 1.0f;   // зовнішній край значка
 		const bool strong = score >= kAccept && margin >= kMargin;
-		if(strong || (score >= kWeakAccept && margin >= kWeakMargin))
+		// значки «тримай» розпізнаються за ледь сірим символом: слабкий збіг з ними — це просто білий круг, не значок
+		if(strong || (score >= kWeakAccept && margin >= kWeakMargin && !GetMasks().faint[index]))
 		{
 			APHintGlyph g;
 			g.button = kTemplates[index].name;
+			if(g.button == "L2_HOLD")
+				g.button = "L2";            // «тримай L2» для клавіш і автоматики те саме, що L2
+			else if(g.button == "LSTICK_HOLD")
+				g.button = "LSTICK_LR";     // ‹L›: лівий стік вліво-вправо (виважувати рибу)
 			g.x = c.x; g.y = c.y; g.r = outer; g.score = score; g.weak = !strong;
 			// той самий значок, знайдений обома видами, — лишаємо кращий
 			bool dup = false;

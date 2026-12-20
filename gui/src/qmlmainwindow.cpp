@@ -5927,6 +5927,16 @@ void QmlMainWindow::update()
         render_scheduled = true;
     }
 
+    // 190.2: розмір інтерфейсу завжди дорівнює вікну (після перемикання робочих столів на Mac він міг лишитись старим)
+    if (quick_item && quick_window && isExposed() && width() > 0 && height() > 0
+        && (quick_window->size() != size() || quick_item->size() != QSizeF(size()))) {
+        qCInfo(chiakiGui).nospace() << "[anyplay-ui] інтерфейс " << quick_window->width() << "x" << quick_window->height()
+            << " замість " << width() << "x" << height() << ", вирівнюю";
+        quick_item->setSize(size());
+        quick_window->resize(size());
+        quick_need_sync.storeRelaxed(1);
+    }
+
     if (quick_need_sync.fetchAndStoreRelaxed(0) != 0) {
         quick_render->polishItems();
         // QQuickRenderControl::sync() reads the QML items, so the GUI thread has to wait
@@ -8588,6 +8598,13 @@ bool QmlMainWindow::event(QEvent *event)
             settings->SetStreamGeometry(geometry());
         if (isExposed())
             updateSwapchain();
+        else if (quick_item && quick_window) {
+            // 190.2: Mac міняє розмір повноекранного вікна, поки воно на іншому робочому столі (не показане).
+            // Swapchain тоді перестворюється без нас, а інтерфейс лишався зі старим розміром: меню вужче й зсунуте.
+            quick_item->setSize(size());
+            quick_window->resize(size());
+            armQuickNeedSync("resize_hidden");
+        }
         updateStatsOverlayGeometry();
         recenterMouseLookCursor();
         break;

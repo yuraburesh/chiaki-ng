@@ -152,7 +152,7 @@ Item {
                     color: ap.faint
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
-                    text: mp.web && mp.web.loading ? qsTr("завантажую…") : mp.compact ? (mp.quickHint ? qsTr("З гри одразу: %1. Клацніть по карті, щоб керувати.").arg(mp.quickHint) : qsTr("Клацніть по карті, щоб керувати нею. Esc: назад до списку.")) : mp.inGame ? qsTr("Гра на приставці йде далі. Esc: назад у меню.") : qsTr("Esc: назад у меню.")
+                    text: mp.web && mp.web.loading ? qsTr("завантажую…") : mp.compact ? (mp.quickHint ? qsTr("З гри одразу: %1. Клацни по карті, щоб керувати.").arg(mp.quickHint) : qsTr("Клацни по карті, щоб керувати нею. Esc: назад до списку.")) : mp.inGame ? qsTr("Гра на приставці йде далі. Esc: назад у меню.") : qsTr("Esc: назад у меню.")
                 }
             }
             Row {

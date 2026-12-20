@@ -32,6 +32,10 @@ set(SOURCE_FILES
 	src/anyplaykeyhints.cpp
 	include/anyplaybthaptics.h
 	src/anyplaybthaptics.cpp
+	include/anyplaymaplocator.h
+	src/anyplaymaplocator.cpp
+	include/anyplayroute.h
+	src/anyplayroute.cpp
 	include/anyplaycloud.h
 	src/anyplaycloud.cpp
 	include/anyplayi18n.h

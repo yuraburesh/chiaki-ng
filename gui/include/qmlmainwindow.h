@@ -3,6 +3,8 @@
 #include "streamsession.h"
 #include "settings.h"
 
+#include <QPointer>
+
 #include <QMutex>
 #include <QTimer>
 #include <QAtomicInteger>
@@ -234,6 +236,11 @@ public:
     // (ліворуч від тексту підказки), y — середина рядка, h — висота значка; усе в частках вікна (0..1).
     Q_INVOKABLE void setKeyHintsActive(bool on);
     QVariantList keyHints() const { return key_hints; }
+    // 191 «Маршрут у грі»: місце з нашої карти GTA VI (x, y у координатах сайту) — програма сама ставить мітку
+    // на карті гри (AnyPlayRoute). Хід і результат — сигнал routeStatus.
+    Q_INVOKABLE void anyplayRoute(double x, double y, const QString &name, const QString &server);
+    Q_INVOKABLE void cancelAnyplayRoute();
+    Q_INVOKABLE bool anyplayRouteBusy() const;
     void armVerbosePlaceboQuietWindow();
     bool startupWarmupFrameActive() const { return startup_warmup_frame_active; }
 
@@ -259,6 +266,7 @@ signals:
     void videoPresetChanged();
     void menuRequested();
     void mapRequested();   // 191: швидка карта GTA VI (клавіша Y або Create + △)
+    void routeStatus(const QString &text, bool done);   // 191: «Маршрут у грі»
     void directStreamChanged();
     void queueDepthAverageChanged();
     void pendingFrameAgeChanged();
@@ -533,6 +541,10 @@ private:
     QList<KeyHintTrack> key_hint_tracks;                      // лише головний потік
     QVariantList key_hints;                                   // лише головний потік
     QSet<QString> key_hint_unknown_logged;                    // лише головний потік
+    // 191 «Маршрут у грі»: той самий знімок кадру (висота 1080) віддається AnyPlayRoute
+    class AnyPlayRoute *route = nullptr;
+    QPointer<StreamSession> route_session;                    // гра, у якій маршрут почали
+    QAtomicInteger<int> route_frame_request = 0;              // 1 — маршрут просить кадр, 2 — знімок для нього вже йде
 
     std::atomic<double> queue_depth_average{0.0};
     QAtomicInteger<int> queue_depth_cached = 0;

@@ -908,6 +908,12 @@ Item {
                 else panel.itemFor(panel.page).forceActiveFocus(Qt.TabFocusReason);
             }
             onWantFull: panel.openOverlay("map")
+            // 191 «Маршрут у грі»: назад у гру, далі програма сама ставить мітку на карті гри (хід — у підказці над грою)
+            onRouteRequested: (x, y, name) => {
+                panel.closeOverlay(true);
+                panel.resume();
+                if (!panel.demo) Chiaki.window.anyplayRoute(x, y, name, server);
+            }
         }
         onLoaded: { syncBox(); if (full) item.forceActiveFocus(); }
     }

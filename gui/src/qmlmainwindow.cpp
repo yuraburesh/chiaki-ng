@@ -7,6 +7,7 @@
 #include "streamsession.h"
 #include "anyplayinput.h"
 #include "anyplaykeyhints.h"
+#include "anyplayroute.h"
 
 #include <qpa/qplatformnativeinterface.h>
 
@@ -5641,6 +5642,9 @@ renderer_backend_ready:
         resetStartupSettle();
         preview_gpu_broken.storeRelease(0);   // К12: у новій грі знову пробуємо спершу через відеокарту
         key_hint_broken.storeRelease(0);      // «Підказки клавіш»: так само
+        if (route && route->Busy())
+            route->Cancel(tr("Маршрут скасовано: гру закрито."));
+        route_frame_request.storeRelease(0);
         if (!key_hint_tracks.isEmpty() || !key_hints.isEmpty()) {
             key_hint_tracks.clear();
             key_hints.clear();
@@ -9260,6 +9264,57 @@ void QmlMainWindow::destroyKeyHintResources()
     key_hint_download_pending = false;
 }
 
+// ── 191 «Маршрут у грі» ─────────────────────────────────────────────────────────────────────────────────────
+// AnyPlayRoute сам тисне кнопки (StreamSession::SetRouteState) і просить кадри: кадр знімається тим самим шляхом,
+// що й для «Підказок клавіш» (route_frame_request + key_hint_request), навіть коли підказки вимкнено.
+
+void QmlMainWindow::anyplayRoute(double x, double y, const QString &name, const QString &server)
+{
+    if (!session) {
+        emit routeStatus(tr("Маршрут працює лише під час гри."), true);
+        return;
+    }
+    if (!route) {
+        route = new AnyPlayRoute(this);
+        route->user_busy = [this]() { return session && session->PhysicalInputBusy(); };
+        // кнопки йдуть лише в ту гру, де маршрут почали (гру могли закрити посеред маршруту)
+        connect(route, &AnyPlayRoute::Pad, this, [this](const ChiakiControllerState &st) {
+            if (session && session == route_session)
+                session->SetRouteState(st);
+        });
+        connect(route, &AnyPlayRoute::Released, this, [this]() {
+            if (session && session == route_session && !route->Busy())
+                session->EndRoute();
+        });
+        connect(route, &AnyPlayRoute::WantFrame, this, [this]() {
+            if (!session || key_hint_broken.loadAcquire() != 0)
+                return;   // кадру не буде: маршрут сам зупиниться за кілька секунд
+            route_frame_request.storeRelease(1);
+            key_hint_request.storeRelease(1);
+        });
+        connect(route, &AnyPlayRoute::Status, this, [this](const QString &text, bool done) {
+            if (done)
+                route_frame_request.storeRelease(0);
+            emit routeStatus(text, done);
+        });
+    }
+    if (route->Busy())
+        return;
+    route_session = session;
+    route->Start(x, y, name, server);
+}
+
+void QmlMainWindow::cancelAnyplayRoute()
+{
+    if (route && route->Busy())
+        route->Cancel(tr("Маршрут скасовано."));
+}
+
+bool QmlMainWindow::anyplayRouteBusy() const
+{
+    return route && route->Busy();
+}
+
 void QmlMainWindow::renderKeyHintsIfRequested(const struct pl_frame *source, const struct pl_frame *target_window)
 {
     pl_gpu gpu = placeboGpu();
@@ -9274,6 +9329,7 @@ void QmlMainWindow::renderKeyHintsIfRequested(const struct pl_frame *source, con
     if (key_hint_request.loadAcquire() == 0 || !source || source->num_planes <= 0)
         return;
     key_hint_request.storeRelease(0);
+    route_frame_request.testAndSetOrdered(1, 2);   // 191: цей знімок — уже після прохання маршруту
     auto fail = [this](const char *step) {
         if (key_hint_broken.fetchAndStoreOrdered(1) == 0)
             qCWarning(chiakiGui) << "[anyplay-hints] off for this game, GPU step failed:" << step;
@@ -9375,8 +9431,17 @@ void QmlMainWindow::pollKeyHintDownload()
             qCWarning(chiakiGui) << "[anyplay-hints] off for this game, GPU step failed: pl_buf_read";
         return;
     }
-    const double vx0 = key_hint_video[0], vy0 = key_hint_video[1], vx1 = key_hint_video[2], vy1 = key_hint_video[3];
     QPointer<QmlMainWindow> self(this);
+    if (route_frame_request.testAndSetOrdered(2, 0)) {
+        // 191 «Маршрут у грі»: кадр потрібен маршруту (копія, бо rgba далі йде розпізнаванню підказок)
+        QImage frame(rgba->data(), w, h, w * 4, QImage::Format_RGBA8888);
+        frame = frame.copy();
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, frame]() {
+            if (self && self->route)
+                self->route->OnFrame(frame);
+        }, Qt::QueuedConnection);
+    }
+    const double vx0 = key_hint_video[0], vy0 = key_hint_video[1], vx1 = key_hint_video[2], vy1 = key_hint_video[3];
     QThreadPool::globalInstance()->start([self, rgba, w, h, vx0, vy0, vx1, vy1]() {
         std::vector<uint8_t> lum;
         AnyPlayKeyHintScanner::Luma(rgba->data(), w, h, w * 4, &lum);

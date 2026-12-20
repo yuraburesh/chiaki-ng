@@ -568,6 +568,7 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	}
 	// AnyPlay 113: Create (Share) 1 с на геймпаді відкриває меню AnyPlay
 	chiaki_controller_state_set_idle(&menu_tap_state);
+	chiaki_controller_state_set_idle(&route_state);
 	menu_hold_timer.setSingleShot(true);
 	menu_hold_timer.setInterval(1000);
 	connect(&menu_hold_timer, &QTimer::timeout, this, [this]() {
@@ -1829,10 +1830,28 @@ void StreamSession::DpadSendFeedbackState()
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
+	// 191 «Маршрут у грі»: програма веде курсор карти гри сама; рух клієнта в цей час зупиняє маршрут (AnyPlayRoute)
+	if(route_active)
+	{
+		chiaki_controller_state_set_idle(&state);
+		state = route_state;
+	}
 	// AnyPlay 116: «Передати керування» — поки керує друг, на приставку йде його стан (PS гравця забирає керування)
 	if(AnyPlayLive *live = AnyPlayLive::instance())
 		live->filterControllerState(&state);
 	chiaki_session_set_controller_state(&session, &state);
+}
+
+bool StreamSession::PhysicalInputBusy() const
+{
+	auto busy = [](const ChiakiControllerState &st) {
+		return st.buttons != 0 || st.l2_state > 40 || st.r2_state > 40 || qAbs(int(st.left_x)) > 9000 || qAbs(int(st.left_y)) > 9000 ||
+		       qAbs(int(st.right_x)) > 9000 || qAbs(int(st.right_y)) > 9000;
+	};
+	for(auto controller : controllers)
+		if(busy(controller->GetState()))
+			return true;
+	return keyboard_state.buttons != 0 || keyboard_state.l2_state > 40 || keyboard_state.r2_state > 40;
 }
 
 void StreamSession::SendFeedbackState()
@@ -1897,6 +1916,12 @@ void StreamSession::SendFeedbackState()
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
+	// 191 «Маршрут у грі»: програма веде курсор карти гри сама; рух клієнта в цей час зупиняє маршрут (AnyPlayRoute)
+	if(route_active)
+	{
+		chiaki_controller_state_set_idle(&state);
+		state = route_state;
+	}
 	// AnyPlay 116: «Передати керування» — поки керує друг, на приставку йде його стан (PS гравця забирає керування)
 	if(AnyPlayLive *live = AnyPlayLive::instance())
 		live->filterControllerState(&state);

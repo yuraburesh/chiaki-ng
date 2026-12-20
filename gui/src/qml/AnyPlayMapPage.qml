@@ -31,6 +31,10 @@ Item {
     property bool compact: false
     signal wantFull()
     signal backToGame()
+    // 191 «Маршрут у грі»: у картці місця натиснули «Маршрут у грі» (□) — x, y у координатах карти сайту
+    signal routeRequested(real x, real y, string name)
+    // поки маршрут налаштовується на справжній грі — лише власнику; потім відкрити всім (швидким оновленням)
+    readonly property bool routeOn: inGame && !!cloud && cloud.admin === true
     property string quickHint: ""   // 191: як відкрити карту одразу з гри (у меню паузи: «Y або Create + △»)
     AnyPlayStyle { id: ap }
 
@@ -84,7 +88,7 @@ Item {
     property string control: ""   // текст скрипта керування (з сервера або запасний)
     function loadControl(done) {
         const lang = Chiaki.i18n ? String(Chiaki.i18n.language) : "uk";
-        const head = "var __apLang='" + lang.replace(/[^a-z]/g, "") + "', __apServer='" + server.replace(/[^A-Za-z0-9:\/._-]/g, "") + "';\n";
+        const head = "var __apLang='" + lang.replace(/[^a-z]/g, "") + "', __apServer='" + server.replace(/[^A-Za-z0-9:\/._-]/g, "") + "'" + (routeOn ? ", __apRoute=1" : "") + ";\n";
         const fromQrc = () => {
             const q = new XMLHttpRequest();
             q.onreadystatechange = () => { if (q.readyState === XMLHttpRequest.DONE) { mp.control = head + (q.responseText || ""); done(); } };
@@ -223,7 +227,7 @@ Item {
                     }
                     onJavaScriptConsoleMessage: (level, message, line, source) => {
                         const m = String(message);
-                        if (m === 'anyplay:back' || m === 'anyplay:game') v.pageSaid(m.substring(8));
+                        if (m === 'anyplay:back' || m === 'anyplay:game' || m.indexOf('anyplay:route:') === 0) v.pageSaid(m.substring(8));
                     }
                     function addControl() {
                         if (!v.controlCode) return;
@@ -309,7 +313,15 @@ Item {
                 // мова сторінки, щоб сайт не пропонував перейти на англійську
                 const lang = Chiaki.i18n ? String(Chiaki.i18n.language) : "uk";
                 try { mp.web.profile.httpAcceptLanguage = lang === "uk" ? "uk,ru;q=0.9" : lang + ",en;q=0.8"; } catch (e) {}
-                mp.web.pageSaid.connect((w) => { if (w === 'back') mp.backToMenu(); else if (w === 'game') mp.backToGame(); });
+                mp.web.pageSaid.connect((w) => {
+                    if (w === 'back') mp.backToMenu();
+                    else if (w === 'game') mp.backToGame();
+                    else if (w.indexOf('route:') === 0 && mp.routeOn) {
+                        let r = null;
+                        try { r = JSON.parse(w.substring(6)); } catch (e) {}
+                        if (r && isFinite(r.x) && isFinite(r.y)) mp.routeRequested(Number(r.x), Number(r.y), String(r.n || "").substring(0, 80));
+                    }
+                });
                 // звичайний Chrome замість «QtWebEngine» у назві браузера: інакше Google не пускає увійти у вбудованому вікні
                 // 178: Google не пускає увійти у вбудованому браузері («браузер небезпечний»), тож профіль карти назвається
                 // Firefox (так робить qutebrowser на тому ж рушії). Лише один раз, до першої сторінки: зміна назви браузера

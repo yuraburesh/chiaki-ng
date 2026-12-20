@@ -455,11 +455,14 @@ class StreamSession : public QObject
 		bool GetGamepadMode() const { return gamepad_mode; }
 		// 180: на екрані підказка гри з L2/R2 (міні-гра) — автоматика транспорту не вмикає «Транспорт»
 		void NoteTriggerPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteTriggerPrompt(); }
-		// «Підказки клавіш»: назва клавіші для кнопки геймпада в поточному режимі («ПКМ», «E»), "" — нема
-		QString KeyHintFor(const QString &button) const
+		// «Підказки клавіш»: назви всіх клавіш для кнопки геймпада в поточному режимі («Ctrl», «Backspace»), порожньо — нема
+		QStringList KeyHintsFor(const QString &button) const
 		{
-			const QString key = anyplay ? anyplay->KeyForButton(button) : QString();
-			return key.isEmpty() ? QString() : AnyPlayInput::DisplayName(key);
+			QStringList names;
+			if(anyplay)
+				for(const QString &key : anyplay->KeysForButton(button))
+					names << AnyPlayInput::DisplayName(key);
+			return names;
 		}
 		QVariantMap GetAnyplayMinigame() const { return anyplay && !gamepad_mode ? anyplay->MinigameState() : QVariantMap(); }
 		bool AnyPlayControlsActive() const { return anyplay != nullptr; }

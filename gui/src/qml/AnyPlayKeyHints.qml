@@ -41,7 +41,7 @@ Item {
         for (let i = 0; i < list.length; i++) {
             const base = list[i].buttons.join("+");
             seen[base] = (seen[base] || 0) + 1;
-            rows.push({ uid: base + "#" + seen[base], hx: list[i].x, hy: list[i].y, hh: list[i].h, keysText: list[i].keys.join("\n") });
+            rows.push({ uid: base + "#" + seen[base], hx: list[i].x, hy: list[i].y, hh: list[i].h, keysText: list[i].keys.map(g => [].concat(g).join("\t")).join("\n") });
         }
         for (let i = hintModel.count - 1; i >= 0; i--)
             if (!rows.some(r => r.uid === hintModel.get(i).uid))
@@ -70,17 +70,22 @@ Item {
             required property string keysText
             // висота клавіші — як значок гри, щоб читалось однаково
             readonly property real capH: Math.max(20, Math.round(hh * root.height))
-            readonly property var keys: keysText.split("\n")
+            // групи: для кожної кнопки гри — усі клавіші, якими її можна натиснути («CTRL / BACKSPACE»)
+            readonly property var groups: keysText.split("\n").map(g => g.split("\t"))
             // один розмір літер і одна ширина клавіш у рядку: «ПКМ» і «ЛКМ» поруч однакові
             readonly property int fontPx: Math.round(capH * 0.52)
             FontMetrics { id: fm; font.family: ap.display; font.weight: Font.Bold; font.pixelSize: hintRow.fontPx }
+            function needW(k) { return Math.max(capH, Math.round(fm.advanceWidth(k.toUpperCase()) + capH * 0.62)); }
+            // короткі клавіші (ПКМ, CTRL, H) — однієї ширини; довга (BACKSPACE) — своєї, щоб інші не роздувались
             readonly property real capW: {
-                let w = 0;
-                for (const k of keys)
-                    w = Math.max(w, fm.advanceWidth(k.toUpperCase()));
-                return Math.max(capH, Math.round(w + capH * 0.62));
+                let w = capH;
+                for (const g of groups)
+                    for (const k of g)
+                        if (needW(k) <= capH * 2.4)
+                            w = Math.max(w, needW(k));
+                return w;
             }
-            spacing: Math.round(capH * 0.22)
+            spacing: Math.round(capH * 0.45)   // між групами (різні кнопки гри) — ширше, ніж між клавішами однієї кнопки
             x: Math.round(hx * root.width - width - capH * 0.4)
             y: Math.round(hy * root.height - capH / 2)
             Behavior on x { NumberAnimation { duration: 90 } }
@@ -90,27 +95,50 @@ Item {
             Behavior on opacity { NumberAnimation { duration: 120 } }
 
             Repeater {
-                model: hintRow.keys
-                // 20.12: у стилі значків гри — біла клавіша в чорній обвідці, чорні великі літери,
-                // висота точно як у значка кнопки PS поруч
-                Rectangle {
-                    required property string modelData
-                    height: hintRow.capH
-                    width: hintRow.capW
-                    radius: Math.round(height * 0.3)
-                    color: "#f4f4f4"
-                    border.width: Math.max(2, Math.round(height * 0.1))
-                    border.color: "#0b0b0b"
-                    Text {
-                        id: keyText
-                        anchors.centerIn: parent
-                        anchors.verticalCenterOffset: -Math.round(parent.height * 0.02)
-                        text: modelData
-                        color: "#0b0b0b"
-                        font.family: ap.display
-                        font.weight: Font.Bold
-                        font.capitalization: Font.AllUppercase
-                        font.pixelSize: hintRow.fontPx
+                model: hintRow.groups
+                Row {
+                    id: group
+                    required property var modelData
+                    spacing: Math.round(hintRow.capH * 0.16)
+                    Repeater {
+                        model: group.modelData
+                        Row {
+                            id: alt
+                            required property string modelData
+                            required property int index
+                            spacing: group.spacing
+                            Text {   // «або» між клавішами однієї кнопки, як текст підказки гри
+                                visible: alt.index > 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "/"
+                                color: "white"
+                                style: Text.Outline
+                                styleColor: "black"
+                                font.family: ap.display
+                                font.weight: Font.Bold
+                                font.pixelSize: hintRow.fontPx
+                            }
+                            // 20.12: у стилі значків гри — біла клавіша в чорній обвідці, чорні великі літери,
+                            // висота точно як у значка кнопки PS поруч, однакова ширина в рядку
+                            Rectangle {
+                                height: hintRow.capH
+                                width: Math.max(hintRow.capW, hintRow.needW(alt.modelData))
+                                radius: Math.round(height * 0.3)
+                                color: "#f4f4f4"
+                                border.width: Math.max(2, Math.round(height * 0.1))
+                                border.color: "#0b0b0b"
+                                Text {
+                                    anchors.centerIn: parent
+                                    anchors.verticalCenterOffset: -Math.round(parent.height * 0.02)
+                                    text: alt.modelData
+                                    color: "#0b0b0b"
+                                    font.family: ap.display
+                                    font.weight: Font.Bold
+                                    font.capitalization: Font.AllUppercase
+                                    font.pixelSize: hintRow.fontPx
+                                }
+                            }
+                        }
                     }
                 }
             }

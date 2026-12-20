@@ -9,6 +9,7 @@ Rectangle {
     property string kind: ""
     property bool key: false
     property url icon: ""                // квадратний логотип гри зліва (якщо є)
+    property int textSize: 13
     AnyPlayStyle { id: ap }
 
     implicitWidth: row.implicitWidth + (key ? 14 : 20)
@@ -48,7 +49,7 @@ Rectangle {
             text: c.text
             font.family: ap.body
             font.weight: Font.DemiBold
-            font.pixelSize: c.key ? (c.text === "`" ? 16 : 12) : 13   // клавіша ` дрібна, тож трохи більша
+            font.pixelSize: c.key ? (c.text === "`" ? 16 : 12) : c.textSize   // клавіша ` дрібна, тож трохи більша
             color: c.kind === "ok" ? ap.ok : c.kind === "wait" ? ap.gold : c.kind === "live" ? ap.cyan : c.kind === "bad" ? ap.bad : ap.ink
         }
     }

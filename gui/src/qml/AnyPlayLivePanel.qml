@@ -27,10 +27,30 @@ FocusScope {
     implicitHeight: col.implicitHeight
     readonly property real w: Math.min(width, 1400)
     readonly property bool wide: w >= 760
-    readonly property real colW: wide ? Math.floor((w - 28) / 2) : w
+    readonly property real gap: 28
+    readonly property real colW: wide ? Math.floor((w - gap) / 2) : w
+    // 190.1: в ефірі глядачам (ім'я і три кнопки) ширша колонка, посиланню вужча
+    readonly property real leftW: Math.floor((w - gap) * 0.62)
+    readonly property real rightW: w - gap - leftW
+    readonly property real setupL: Math.floor((w - gap) * 0.56)   // «Хто бачить»: три кнопки в рядок
+    readonly property real qrSize: w >= 1000 ? 124 : 100
+    readonly property real vbW: w >= 1000 ? 132 : 118          // ширина кнопок у рядку глядача
+    // стовпчик «Без камери» лише тоді, коли хоч хтось з глядачів має камеру (інакше більше місця імені)
+    readonly property bool camCol: !!api && api.canCams && api.viewers.some(v => v.cam === true || v.camBlocked === true)
+    readonly property int viewersShown: 4
+    property bool allViewers: false
+    // розміри тексту на цій сторінці: трохи більші за типові, бо меню читають здалеку (Юрій 20.12: «дуже маленький»)
+    readonly property int fsBody: 17
+    readonly property int fsSub: 15
+    readonly property int fsCap: 14
+    readonly property int fsLead: 18
+    // звук гри до старту (кнопка «Почати трансляцію» бере його); в ефірі — одразу в api
+    property bool startAudio: api ? api.gameAudio : true
+    function toggleAudio() { if (api && api.on) api.setGameAudio(!api.gameAudio); else startAudio = !startAudio; }
     readonly property Item firstControl: api && api.friendControls ? takeBtn : lp
 
     readonly property var sections: [{ id: "live", text: qsTr("Трансляція") },
+                                     { id: "setup", text: qsTr("Налаштування") },
                                      { id: "chat", text: qsTr("Голос і чат"), badge: api ? api.unread : 0 },
                                      { id: "help", text: qsTr("Допомога друга") }]
 
@@ -227,6 +247,8 @@ FocusScope {
                 }
 
                 // ═════ ТРАНСЛЯЦІЯ ═════
+                // 190.1: усе на один екран без прокрутки (Юрій 20.12): угорі стан і кнопки ведучого в один рядок,
+                // нижче дві колонки (глядачі | посилання й запрошення). Хто бачить і правила — у вкладці «Налаштування».
                 ColumnLayout {
                     visible: lp.section === "live"
                     Layout.fillWidth: true
@@ -243,6 +265,7 @@ FocusScope {
                         visible: !!lp.api && !lp.api.supported
                         Layout.fillWidth: true; Layout.maximumWidth: 760
                         Layout.topMargin: 10
+                        size: lp.fsSub
                         role: "small"
                         text: qsTr("Голосовий чат і «Допомога друга» працюють разом з трансляцією, тож у цій збірці їх теж немає. Друзі, подарунки й перегляд трансляцій друзів доступні в головному вікні на вкладці «Друзі».")
                     }
@@ -252,222 +275,319 @@ FocusScope {
                         visible: !!lp.api && lp.api.supported && !lp.api.on
                         Layout.fillWidth: true
                         columns: lp.wide ? 2 : 1
-                        columnSpacing: 28
+                        columnSpacing: lp.gap
                         rowSpacing: 14
                         ColumnLayout {
                             Layout.preferredWidth: lp.colW
                             Layout.maximumWidth: lp.colW
                             Layout.alignment: Qt.AlignTop
-                            spacing: 8
+                            spacing: 10
                             ApText {
                                 Layout.fillWidth: true
+                                size: lp.fsLead
                                 role: "lead"
-                                text: qsTr("Друзі дивляться твою гру в браузері на будь-якому пристрої — телефоні, комп'ютері чи телевізорі, без програми й Telegram. До %1 глядачів.").arg(lp.api ? lp.api.maxViewers : 5)
+                                text: qsTr("Друзі дивляться твою гру в браузері на будь-якому пристрої: телефоні, комп'ютері чи телевізорі, без програми й Telegram. До %1 глядачів.").arg(lp.api ? lp.api.maxViewers : 5)
                             }
                             ApText {
                                 Layout.fillWidth: true
+                                size: lp.fsSub
                                 role: "small"
-                                text: qsTr("Твоїй грі це не заважає: програма нічого не перекодовує, а пересилає глядачам ті самі кадри й звук, що приходять з приставки, тож вони бачать гру в тій самій якості, що й ти.")
+                                text: qsTr("Твоїй грі це не заважає: програма пересилає глядачам ті самі кадри й звук, що приходять з приставки, без перекодування.")
                             }
-                            // 159: замість переліку можливостей (вони є у вкладках вище) — вибір, хто бачить; без нього
-                            // (стара збірка без setAudience) — перелік, як раніше
-                            Audience {}
-                            Rules {}
+                            ApText {
+                                visible: !!lp.api && lp.api.canAudience
+                                Layout.fillWidth: true
+                                size: lp.fsSub
+                                role: "small"
+                                text: qsTr("Хто бачить ефір, чи можна глядачам говорити, писати й вмикати камери: вкладка «Налаштування».")
+                            }
                             Feature { visible: !lp.api || !lp.api.canAudience; Layout.topMargin: 6; title: qsTr("Відео твоєї гри"); sub: qsTr("та сама якість і кадри, що в тебе; звук гри — за бажанням") }
                             Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Голос, як у Discord"); sub: qsTr("ти говориш, друзі коментують і підказують") }
-                            Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Чат"); sub: qsTr("повідомлення з'являються в чорній смузі під картинкою й не закривають гру") }
-                            Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Допомога друга"); sub: qsTr("друг може пройти складну місію за тебе"); hairline: false }
+                            Feature { visible: !lp.api || !lp.api.canAudience; title: qsTr("Чат"); sub: qsTr("повідомлення з'являються в чорній смузі під картинкою й не закривають гру"); hairline: false }
                         }
                         ColumnLayout {
                             Layout.preferredWidth: lp.colW
                             Layout.maximumWidth: lp.colW
                             Layout.alignment: Qt.AlignTop
                             spacing: 0
-                            ApText { role: "cap"; text: qsTr("Що піде глядачам"); Layout.bottomMargin: 6 }
+                            Cap { text: qsTr("Що піде глядачам") }
                             ApText {
                                 Layout.fillWidth: true
-                                role: "body"
+                                size: lp.fsBody
                                 text: lp.api && lp.api.gameText ? qsTr("Гра зараз: %1").arg(lp.api.gameText) : qsTr("Гра зараз: чекаю на картинку…")
                             }
                             ApText {
                                 visible: !!lp.api && lp.api.needKbps > 0
                                 Layout.fillWidth: true
-                                Layout.topMargin: 4
+                                Layout.topMargin: 6
+                                size: lp.fsSub
                                 role: "small"
-                                text: lp.api ? qsTr("Трансляція відправляє стільки ж даних, скільки ти отримуєш від гри. Потрібна швидкість відправлення від %1 Мбіт/с.").arg(lp.api.mbps(lp.api.needKbps))
+                                text: lp.api ? qsTr("Потрібна швидкість відправлення від %1 Мбіт/с.").arg(lp.api.mbps(lp.api.needKbps))
                                                + (lp.api.uplinkKbps > 0 ? " " + qsTr("Остання перевірка: %1 Мбіт/с.").arg(lp.api.mbps(lp.api.uplinkKbps)) : "") : ""
                             }
-                            ApText {
-                                visible: !!lp.api && lp.api.browserNote !== ""
-                                Layout.fillWidth: true
-                                Layout.topMargin: 4
-                                role: "small"
-                                text: lp.api ? lp.api.browserNote : ""
-                            }
-                            ApOpt {
-                                Layout.topMargin: 8
-                                radio: false
-                                text: qsTr("Звук гри")
-                                sub: startQ.audio ? qsTr("глядачі чують гру і твій голос") : qsTr("глядачі чують лише твій голос")
-                                checked: startQ.audio
-                                onClicked: startQ.audio = !startQ.audio
-                                ApSwitch { activeFocusOnTab: false; checked: startQ.audio; onToggled: startQ.audio = !startQ.audio }
-                            }
-                            CompatOpt {}
+                            SoundOpt { Layout.topMargin: 10 }
                             ApButton {
                                 id: startBtn
-                                Layout.topMargin: 14
+                                Layout.topMargin: 16
+                                Layout.fillWidth: true
+                                solo: true
                                 enabled: !!lp.api && lp.api.featLive
                                 focusPolicy: Qt.StrongFocus
                                 text: lp.api && lp.api.state === "error" ? qsTr("Спробувати ще раз") : qsTr("Почати трансляцію")
-                                onClicked: lp.api.start(startQ.audio)
+                                onClicked: lp.api.start(lp.startAudio)
                             }
                             ApText {   // не вийшло (наприклад, бракує вихідного інтернету): чесна причина й що робити
                                 visible: !!lp.api && lp.api.state === "error" && lp.api.reason !== ""
                                 Layout.fillWidth: true
                                 Layout.topMargin: 10
+                                size: lp.fsSub
                                 role: "small"; color: ap.gold
                                 text: lp.api ? lp.api.reason : ""
                             }
                             ApText {
                                 visible: !!lp.api && lp.api.featLive && lp.api.state !== "error"
                                 Layout.fillWidth: true
-                                Layout.topMargin: 8
+                                Layout.topMargin: 10
+                                size: lp.fsSub
                                 role: "small"
-                                text: qsTr("Перед стартом програма кілька секунд перевіряє швидкість відправлення. Якщо її бракує, програма скаже про це одразу, а не зупинятиме ефір посеред гри.")
+                                text: qsTr("Перед стартом програма кілька секунд перевіряє швидкість відправлення і, якщо її бракує, скаже про це одразу.")
                             }
                             ApText {   // власник вимкнув трансляції в CRM або ще не вписав ключі
                                 visible: !!lp.api && !lp.api.featLive
                                 Layout.fillWidth: true
-                                Layout.topMargin: 8
+                                Layout.topMargin: 10
+                                size: lp.fsSub
                                 role: "small"; color: ap.gold
                                 text: qsTr("Трансляції зараз вимкнені: їх вмикає власник AnyPlay.")
                             }
-                            QtObject { id: startQ; property bool audio: lp.api ? lp.api.gameAudio : true }
                         }
                     }
 
-                    // увімкнено: стан, глядачі, посилання, налаштування
-                    RowLayout {
+                    // ── увімкнено: стан ──
+                    Flow {
                         visible: !!lp.api && lp.api.on
                         Layout.fillWidth: true
-                        Layout.bottomMargin: 10
+                        Layout.bottomMargin: 12
                         spacing: 8
-                        ApChip {
+                        Chip {
                             kind: !lp.api ? "" : lp.api.state === "reconnecting" ? "wait" : lp.api.state === "on" ? "live" : ""
-                            text: !lp.api ? "" : lp.api.state === "reconnecting" ? qsTr("Чекаю на зв'язок")
+                            text: !lp.api ? "" : lp.api.paused ? qsTr("Пауза") : lp.api.state === "reconnecting" ? qsTr("Чекаю на зв'язок")
                                 : lp.api.state === "checking" ? qsTr("Перевіряю інтернет…")
                                 : lp.api.state === "starting" ? qsTr("Підключаю…") : qsTr("В ефірі")
                         }
-                        ApChip {
+                        Chip {
                             visible: !!lp.api && lp.api.sendText !== ""
                             kind: lp.api && lp.api.viewersLag ? "wait" : ""
                             text: lp.api ? lp.api.sendText : ""
                         }
-                        ApChip {
+                        Chip {
                             text: lp.api ? qsTr("%1 з %2 %3").arg(lp.api.viewers.length).arg(lp.api.maxViewers).arg(lp.tr2(lp.api.maxViewers)) : ""
                         }
-                        Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
+                        Chip {
+                            visible: !!lp.api && lp.api.canPause
+                            text: lp.api ? "❤️ " + qsTr("%1 %2, усього %3").arg(lp.api.count(lp.api.likes)).arg(lp.api.likesWord(lp.api.likes)).arg(lp.api.count(lp.api.ownerLikes)) : ""
+                        }
                     }
                     ApText {
                         visible: !!lp.api && lp.api.on && (lp.api.reason !== "" || lp.api.viewersLag)
                         Layout.fillWidth: true; Layout.maximumWidth: 900
-                        Layout.bottomMargin: 10
+                        Layout.bottomMargin: 12
+                        size: lp.fsSub
                         role: "small"
                         color: ap.gold
                         text: !lp.api ? "" : lp.api.reason !== "" ? lp.api.reason
                             : qsTr("Швидкості відправлення не вистачає, тож у глядачів картинка часом завмирає на мить. На твою гру це не впливає, ефір не зупиняється.")
                     }
+
+                    // ── увімкнено: кнопки ведучого в один рядок, однакової ширини ──
+                    GridLayout {
+                        id: hostBar
+                        visible: !!lp.api && lp.api.on
+                        readonly property bool camBtn: !!lp.api && lp.api.canCams && !!lp.cloud && lp.cloud.webEngine === true
+                        readonly property int n: 1 + ((!!lp.api && lp.api.canPause) ? 1 : 0) + ((!!lp.api && lp.api.recordSupported) ? 1 : 0) + (camBtn ? 1 : 0)
+                        readonly property int cols: lp.w >= 640 ? n : 2
+                        readonly property real cellW: Math.floor((lp.w - (cols - 1) * 10) / cols)
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: 18
+                        columns: cols
+                        columnSpacing: 10
+                        rowSpacing: 10
+                        ApButton {
+                            visible: !!lp.api && lp.api.canPause
+                            Layout.preferredWidth: hostBar.cellW
+                            small: true; ghost: !(lp.api && lp.api.paused)
+                            focusPolicy: Qt.StrongFocus
+                            text: lp.api && lp.api.paused ? qsTr("Продовжити ефір") : qsTr("Пауза ефіру")
+                            onClicked: { const on = !lp.api.paused; lp.api.setPaused(on);
+                                         lp.say(on ? qsTr("Ефір на паузі: глядачі бачать «Пауза», гру й голос не чути.") : qsTr("Ефір продовжується.")); }
+                        }
+                        ApButton {
+                            visible: !!lp.api && lp.api.recordSupported
+                            Layout.preferredWidth: hostBar.cellW
+                            small: true; ghost: !(lp.api && lp.api.recording)
+                            danger: !!lp.api && lp.api.recording
+                            focusPolicy: Qt.StrongFocus
+                            text: lp.api && lp.api.recording ? qsTr("Стоп запис %1").arg(lp.api.clock(lp.api.recordSeconds)) : qsTr("Записати гру")
+                            onClicked: { if (lp.api.recording) { lp.api.stopRecording(); lp.say(qsTr("Запис збережено в теці «Фільми», AnyPlay.")); }
+                                         else { lp.api.startRecording(); lp.say(qsTr("Запис іде у файл на цьому комп'ютері (тека «Фільми», AnyPlay).")); } }
+                        }
+                        ApButton {
+                            visible: hostBar.camBtn
+                            Layout.preferredWidth: hostBar.cellW
+                            small: true; ghost: !lp.camOn
+                            focusPolicy: Qt.StrongFocus
+                            text: lp.camOn ? qsTr("Вимкнути камеру") : qsTr("Моя камера")
+                            onClicked: { lp.setCamOn(!lp.camOn);
+                                         lp.say(lp.camOn ? qsTr("Камера ввімкнена: твоє обличчя в кружечку бачать глядачі, кружечок у грі можна перетягнути.") : qsTr("Камеру вимкнено.")); }
+                        }
+                        ApButton {
+                            Layout.preferredWidth: hostBar.cellW
+                            small: true; danger: true
+                            focusPolicy: Qt.StrongFocus
+                            text: qsTr("Зупинити ефір")
+                            onClicked: { lp.api.stop(); lp.say(qsTr("Трансляцію зупинено. Глядачі побачать, що ефір закінчився.")); }
+                        }
+                    }
+
+                    RowLayout {   // запис щойно зупинили: де файл
+                        visible: !!lp.api && lp.api.on && !lp.api.recording && lp.api.recordFile !== ""
+                        Layout.fillWidth: true
+                        Layout.topMargin: -6
+                        Layout.bottomMargin: 14
+                        spacing: 12
+                        ApText { size: lp.fsSub; role: "small"; text: qsTr("Запис збережено в теці «Фільми», AnyPlay.") }
+                        ApButton { small: true; ghost: true; solo: true; focusPolicy: Qt.StrongFocus; text: qsTr("Показати в теці"); onClicked: lp.api.showRecording() }
+                        Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
+                    }
+
+                    // ── увімкнено: ліворуч глядачі, праворуч посилання й запрошення ──
                     GridLayout {
                         visible: !!lp.api && lp.api.on
                         Layout.fillWidth: true
                         columns: lp.wide ? 2 : 1
-                        columnSpacing: 28
-                        rowSpacing: 14
-                        // ліворуч: глядачі й посилання
+                        columnSpacing: lp.gap
+                        rowSpacing: 18
                         ColumnLayout {
-                            Layout.preferredWidth: lp.colW
-                            Layout.maximumWidth: lp.colW
+                            Layout.preferredWidth: lp.wide ? lp.leftW : lp.w
+                            Layout.maximumWidth: Layout.preferredWidth
                             Layout.alignment: Qt.AlignTop
                             spacing: 0
-                            ApText { role: "cap"; text: qsTr("Глядачі") }
+                            Cap { text: qsTr("Глядачі") }
                             ApText {
                                 visible: !!lp.api && lp.api.viewers.length === 0
                                 Layout.fillWidth: true
-                                Layout.topMargin: 6
+                                size: lp.fsSub
                                 role: "small"
-                                text: qsTr("Поки нікого. Надішли посилання нижче.")
+                                text: qsTr("Поки нікого. Надішли посилання праворуч.")
                             }
                             Repeater {
-                                model: lp.api ? lp.api.viewers : []
+                                model: lp.api ? (lp.allViewers ? lp.api.viewers : lp.api.viewers.slice(0, lp.viewersShown)) : []
                                 ViewerRow { required property var modelData; v: modelData }
                             }
-                            ApText { role: "cap"; text: qsTr("Посилання для всіх"); Layout.topMargin: 16; Layout.bottomMargin: 6 }
+                            ApButton {
+                                visible: !!lp.api && lp.api.viewers.length > lp.viewersShown
+                                Layout.topMargin: 8
+                                small: true; ghost: true; solo: true
+                                focusPolicy: Qt.StrongFocus
+                                text: lp.allViewers ? qsTr("Згорнути") : qsTr("Ще %1").arg(lp.api ? lp.api.viewers.length - lp.viewersShown : 0)
+                                onClicked: lp.allViewers = !lp.allViewers
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.preferredWidth: lp.wide ? lp.rightW : lp.w
+                            Layout.maximumWidth: Layout.preferredWidth
+                            Layout.alignment: Qt.AlignTop
+                            spacing: 0
+                            Cap { text: qsTr("Посилання для всіх") }
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: 10
+                                spacing: 14
                                 // QR для телефона чи телевізора: сервер картинки не дає, малюємо самі з посилання для браузера
                                 AnyPlayQr {
                                     visible: !!lp.api && lp.api.qr === "" && valid
-                                    Layout.preferredWidth: 112; Layout.preferredHeight: 112
+                                    Layout.preferredWidth: lp.qrSize; Layout.preferredHeight: lp.qrSize
                                     Layout.alignment: Qt.AlignTop
                                     text: lp.api ? lp.api.qrText : ""
                                 }
                                 Rectangle {
                                     visible: !!lp.api && lp.api.qr !== ""
-                                    Layout.preferredWidth: 112; Layout.preferredHeight: 112
+                                    Layout.preferredWidth: lp.qrSize; Layout.preferredHeight: lp.qrSize
+                                    Layout.alignment: Qt.AlignTop
                                     radius: ap.radiusSmall
                                     color: "#ffffff"
                                     Image { anchors.fill: parent; anchors.margins: 5; source: parent.visible ? lp.api.qr : ""; fillMode: Image.PreserveAspectFit; smooth: false; asynchronous: true }
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 6
+                                    Layout.alignment: Qt.AlignTop
+                                    spacing: 8
+                                    Text {   // код кімнати: друг може ввести його на сторінці трансляції чи в боті
+                                        visible: !!lp.api && lp.api.code !== ""
+                                        text: qsTr("код %1").arg(lp.api ? lp.api.code : "")
+                                        font.family: ap.display; font.weight: Font.Medium; font.pixelSize: 20; font.letterSpacing: 3
+                                        color: ap.gold
+                                    }
                                     Text {
                                         Layout.fillWidth: true
                                         text: lp.api ? lp.api.qrText.replace(/^https?:\/\//, "") : ""
                                         elide: Text.ElideMiddle
-                                        font.family: ap.body; font.pixelSize: ap.fsSub
+                                        font.family: ap.body; font.pixelSize: lp.fsSub
                                         color: ap.mute
                                     }
-                                    Text {   // код кімнати: друг може ввести його на сторінці трансляції чи в боті
-                                        visible: !!lp.api && lp.api.code !== ""
-                                        text: qsTr("код %1").arg(lp.api ? lp.api.code : "")
-                                        font.family: ap.display; font.weight: Font.Medium; font.pixelSize: 17; font.letterSpacing: 3
-                                        color: ap.gold
-                                    }
-                                    ApButton {
-                                        small: true
-                                        focusPolicy: Qt.StrongFocus
-                                        text: qsTr("Копіювати посилання")
-                                        onClicked: { lp.api.copyWebLink(); lp.say(qsTr("Посилання скопійовано. Воно відкривається в будь-якому браузері: на телефоні, комп'ютері чи телевізорі, без програми й без входу.")); }
+                                    ApText {
+                                        Layout.fillWidth: true
+                                        size: lp.fsSub
+                                        role: "small"
+                                        text: qsTr("Відкривається в будь-якому браузері, без програми й Telegram.")
                                     }
                                 }
                             }
-                            ApText {
+                            GridLayout {   // копіювати, Telegram і запрошення друзям: однакові кнопки сіткою по 2
+                                id: shareGrid
+                                readonly property real cellW: Math.floor((parent.width - 10) / 2)
                                 Layout.fillWidth: true
-                                Layout.topMargin: 8
-                                role: "small"
-                                text: qsTr("Посилання чи QR відкриваються в будь-якому браузері. Глядачеві досить ввести ім'я — ні програма, ні Telegram не потрібні.")
-                            }
-                            Flow {
-                                Layout.fillWidth: true
-                                Layout.topMargin: 8
-                                spacing: 8
+                                Layout.topMargin: 14
+                                columns: 2
+                                columnSpacing: 10
+                                rowSpacing: 10
                                 ApButton {
+                                    Layout.preferredWidth: shareGrid.cellW
+                                    small: true
+                                    focusPolicy: Qt.StrongFocus
+                                    text: qsTr("Копіювати")
+                                    onClicked: { lp.api.copyWebLink(); lp.say(qsTr("Посилання скопійовано. Воно відкривається в будь-якому браузері: на телефоні, комп'ютері чи телевізорі, без програми й без входу.")); }
+                                }
+                                ApButton {
+                                    Layout.preferredWidth: shareGrid.cellW
                                     small: true; ghost: true
                                     focusPolicy: Qt.StrongFocus
-                                    text: qsTr("Надіслати в Telegram")
+                                    text: qsTr("У Telegram")
                                     onClicked: {
                                         lp.cloud.openExternal("https://t.me/share/url?url=" + encodeURIComponent(lp.api.watchUrl)
                                                               + "&text=" + encodeURIComponent(qsTr("Дивись, як я граю в AnyPlay")));
                                         lp.say(qsTr("Telegram відкрито: обери друга. Гра тут триває."));
                                     }
                                 }
+                            }
+                            Cap {
+                                visible: inviteRep.count > 0
+                                Layout.topMargin: 18
+                                text: qsTr("Запросити друзів")
+                            }
+                            GridLayout {
+                                id: inviteGrid
+                                readonly property real cellW: Math.floor((parent.width - 10) / 2)
+                                visible: inviteRep.count > 0
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: 10
+                                rowSpacing: 10
                                 Repeater {   // друзям — запрошення в бот, з кнопкою «Дивитись»
-                                    model: lp.api && lp.api.canInvite ? lp.notWatching() : []
+                                    id: inviteRep
+                                    model: lp.api && lp.api.canInvite ? lp.notWatching().slice(0, 6) : []
                                     ApButton {
                                         required property var modelData
+                                        Layout.preferredWidth: inviteGrid.cellW
                                         small: true; ghost: true
                                         focusPolicy: Qt.StrongFocus
                                         text: "+ " + modelData.name
@@ -476,51 +596,38 @@ FocusScope {
                                 }
                             }
                         }
-                        // праворуч: що бачать глядачі
-                        ColumnLayout {
-                            Layout.preferredWidth: lp.colW
-                            Layout.maximumWidth: lp.colW
-                            Layout.alignment: Qt.AlignTop
-                            spacing: 0
-                            ApText { role: "cap"; text: qsTr("Що бачать глядачі"); Layout.bottomMargin: 6 }
-                            ApText {
-                                Layout.fillWidth: true
-                                role: "body"
-                                text: lp.api && lp.api.gameText ? qsTr("Гру як у тебе: %1").arg(lp.api.gameText) : qsTr("Гру як у тебе")
-                            }
-                            ApText {
-                                visible: !!lp.api && lp.api.browserNote !== ""
-                                Layout.fillWidth: true
-                                Layout.topMargin: 4
-                                role: "small"
-                                text: lp.api ? lp.api.browserNote : ""
-                            }
-                            HostTools {}
-                            Audience { compact: true }
-                            Rules { compact: true }
-                            ApOpt {
-                                Layout.topMargin: 8
-                                radio: false
-                                text: qsTr("Звук гри")
-                                sub: lp.api && lp.api.gameAudio ? qsTr("глядачі чують гру і твій голос") : qsTr("глядачі чують лише твій голос")
-                                checked: !!lp.api && lp.api.gameAudio
-                                onClicked: lp.api.setGameAudio(!lp.api.gameAudio)
-                                ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.gameAudio; onToggled: lp.api.setGameAudio(!lp.api.gameAudio) }
-                            }
-                            CompatOpt {}
-                            ApText {
-                                Layout.fillWidth: true
-                                Layout.topMargin: 10
-                                role: "small"
-                                text: qsTr("Ефір іде, доки ти його не зупиниш. Якщо зникне інтернет, глядачі зачекають, а трансляція повернеться сама.")
-                            }
-                            ApButton {
-                                Layout.topMargin: 14
-                                danger: true
-                                focusPolicy: Qt.StrongFocus
-                                text: qsTr("Зупинити трансляцію")
-                                onClicked: { lp.api.stop(); lp.say(qsTr("Трансляцію зупинено. Глядачі побачать, що ефір закінчився.")); }
-                            }
+                    }
+                }
+
+                // ═════ НАЛАШТУВАННЯ ЕФІРУ: хто бачить, що можуть глядачі, звук і формат відео ═════
+                GridLayout {
+                    visible: lp.section === "setup"
+                    Layout.fillWidth: true
+                    columns: lp.wide ? 2 : 1
+                    columnSpacing: lp.gap
+                    rowSpacing: 18
+                    ColumnLayout {
+                        Layout.preferredWidth: lp.wide ? lp.setupL : lp.w
+                        Layout.maximumWidth: Layout.preferredWidth
+                        Layout.alignment: Qt.AlignTop
+                        spacing: 0
+                        Audience {}
+                        Cap { visible: !!lp.api && lp.api.canAudience; Layout.topMargin: 18; text: qsTr("Звук і відео") }
+                        SoundOpt {}
+                        CompatOpt {}
+                    }
+                    ColumnLayout {
+                        Layout.preferredWidth: lp.wide ? lp.w - lp.gap - lp.setupL : lp.w
+                        Layout.maximumWidth: Layout.preferredWidth
+                        Layout.alignment: Qt.AlignTop
+                        spacing: 0
+                        Rules {}
+                        ApText {
+                            visible: !!lp.api && !lp.api.canRules && !lp.api.canAudience
+                            Layout.fillWidth: true
+                            size: lp.fsSub
+                            role: "small"
+                            text: qsTr("Інших налаштувань у цій версії немає.")
                         }
                     }
                 }
@@ -538,11 +645,11 @@ FocusScope {
                         Layout.maximumWidth: lp.colW
                         Layout.alignment: Qt.AlignTop
                         spacing: 6
-                        ApText { role: "cap"; text: qsTr("Чат") }
+                        Cap { text: qsTr("Чат") }
                         ApText {
                             visible: !!lp.api && lp.api.chat.length === 0
                             Layout.fillWidth: true
-                            role: "small"
+                            role: "small"; size: lp.fsSub
                             text: lp.api && lp.api.on ? qsTr("Тут пишуть глядачі. Під час гри їхні повідомлення видно в чорній смузі під картинкою.")
                                                       : qsTr("Чат з'явиться, коли почнеш трансляцію.")
                         }
@@ -582,8 +689,9 @@ FocusScope {
                         Layout.maximumWidth: lp.colW
                         Layout.alignment: Qt.AlignTop
                         spacing: 0
-                        ApText { role: "cap"; text: qsTr("Голос"); Layout.bottomMargin: 4 }
+                        Cap { text: qsTr("Голос") }
                         ApOpt {
+                            textSize: lp.fsBody; subSize: lp.fsSub
                             radio: false
                             enabled: !!lp.api && lp.api.micReady
                             text: qsTr("Мікрофон для глядачів")
@@ -602,6 +710,7 @@ FocusScope {
                             onMoved: (v) => lp.api.setMicVolume(v)
                         }
                         ApOpt {
+                            textSize: lp.fsBody; subSize: lp.fsSub
                             radio: false
                             text: qsTr("Голоси глядачів")
                             sub: lp.api && lp.api.voices ? qsTr("чути у твоїх навушниках поверх гри") : qsTr("вимкнено: глядачі тебе чують, а ти їх — ні")
@@ -616,6 +725,7 @@ FocusScope {
                             onMoved: (v) => lp.api.setVoicesVolume(v)
                         }
                         ApOpt {
+                            textSize: lp.fsBody; subSize: lp.fsSub
                             radio: false
                             text: qsTr("Чат під час гри")
                             sub: lp.chatInGame ? qsTr("нові повідомлення видно кілька секунд у чорній смузі, потім згортаються")
@@ -635,7 +745,7 @@ FocusScope {
                     ApText {
                         Layout.fillWidth: true; Layout.maximumWidth: 900
                         Layout.bottomMargin: 12
-                        role: "hint"
+                        role: "hint"; size: lp.fsBody
                         text: qsTr("Друг може пройти складну місію за тебе, навіть без власної броні. Час броні не змінюється, керування завжди повертається до тебе, а бронь закінчується для всіх одночасно.")
                     }
                     GridLayout {
@@ -652,7 +762,7 @@ FocusScope {
                             ApText {
                                 visible: lp.helpers().length === 0
                                 Layout.fillWidth: true
-                                role: "small"; color: ap.gold
+                                role: "small"; size: lp.fsSub; color: ap.gold
                                 text: lp.api && lp.api.on ? qsTr("Друг має дивитись трансляцію: запроси його в розділі «Трансляція». Керування даємо лише друзям, не гостям за посиланням.")
                                                           : qsTr("Спершу почни трансляцію і запроси друга: передати керування можна, лише коли він дивиться.")
                             }
@@ -662,6 +772,7 @@ FocusScope {
                                     required property var modelData
                                     title: modelData.name
                                     subtitle: lp.api.friendControls && lp.api.controlBy === modelData.name ? qsTr("керує зараз") : qsTr("дивиться")
+                                    titleSize: lp.fsBody; subSize: lp.fsSub
                                     hairline: true
                                     ApButton {
                                         small: true
@@ -685,7 +796,7 @@ FocusScope {
                             ApText {
                                 visible: !!lp.api && lp.api.handoff === "preparing" && lp.confirmId === null
                                 Layout.fillWidth: true
-                                role: "small"; color: ap.cyan
+                                role: "small"; size: lp.fsSub; color: ap.cyan
                                 text: qsTr("Готуємо приставку, грати буде %1. Гра тут зупиниться за кілька секунд.").arg(lp.api ? lp.api.handoffTo : "")
                             }
                             ApButton {
@@ -698,7 +809,7 @@ FocusScope {
                             ApText {
                                 visible: !!lp.api && lp.api.handoff === "" && lp.handoffTo().length === 0
                                 Layout.fillWidth: true
-                                role: "small"; color: ap.gold
+                                role: "small"; size: lp.fsSub; color: ap.gold
                                 text: qsTr("Друг має дивитись твою трансляцію: почни її і запроси друга в розділі «Трансляція».")
                             }
                             Repeater {
@@ -710,6 +821,7 @@ FocusScope {
                                     title: modelData.name
                                     subtitle: asking ? qsTr("натисни ще раз, щоб передати") : qsTr("дивиться трансляцію")
                                     subColor: asking ? ap.gold : ap.faint
+                                    titleSize: lp.fsBody; subSize: lp.fsSub
                                     hairline: true
                                     ApButton {
                                         small: true
@@ -735,41 +847,87 @@ FocusScope {
                     opacity: lp.note !== "" ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: ap.tPage } }
                     wrapMode: Text.WordWrap
-                    font.family: ap.body; font.pixelSize: ap.fsSub; font.weight: Font.Medium
+                    font.family: ap.body; font.pixelSize: lp.fsSub; font.weight: Font.Medium
                     color: ap.ok
                 }
             }
         }
     }
 
-    // ── глядач: ім'я, хто говорить, без звуку, прибрати ──
-    component ViewerRow: ApRow {
+    // ── підпис розділу (великими літерами), однаковий відступ скрізь ──
+    component Cap: ApText {
+        role: "cap"
+        size: lp.fsCap
+        Layout.bottomMargin: 8
+    }
+    // ── фішка стану трохи більша, ніж типова (читається з дивана) ──
+    component Chip: ApChip {
+        textSize: lp.fsSub
+        implicitHeight: 30
+    }
+
+    // ── глядач: ім'я й стан ліворуч, праворуч три кнопки однакової ширини, у всіх рядках на тих самих місцях ──
+    component ViewerRow: Item {
+        id: vrow
         property var v: ({})
-        title: v.name || ""
-        subtitle: (v.role === "helper" ? qsTr("керує твоєю грою") : v.speaking ? qsTr("говорить") : v.friend === true ? qsTr("друг, дивиться")
-                   : v.friend === false ? qsTr("дивиться за посиланням") : qsTr("дивиться"))
-                  + (v.muted ? qsTr(", без звуку") : "") + (v.cam === true ? qsTr(", камера") : "")
-        subColor: v.role === "helper" ? ap.cyan : v.speaking ? ap.ok : ap.faint
-        ApButton {
-            visible: lp.api.canMute
-            small: true; ghost: true
-            focusPolicy: Qt.StrongFocus
-            text: v.muted ? qsTr("Чути") : qsTr("Без звуку")
-            onClicked: lp.api.muteViewer(v.id, !v.muted)
+        Layout.fillWidth: true
+        implicitHeight: Math.max(54, names.implicitHeight + 16)
+        readonly property bool camSlot: lp.camCol
+        readonly property bool camOk: camSlot && (v.cam === true || v.camBlocked === true)
+        Column {
+            id: names
+            anchors { left: parent.left; right: btns.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            spacing: 3
+            Text {
+                width: parent.width
+                text: vrow.v.name || ""
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.family: ap.body; font.weight: Font.Medium; font.pixelSize: lp.fsBody
+                color: ap.ink
+            }
+            Text {
+                width: parent.width
+                text: (vrow.v.role === "helper" ? qsTr("керує твоєю грою") : vrow.v.speaking ? qsTr("говорить") : vrow.v.friend === true ? qsTr("друг")
+                       : vrow.v.friend === false ? qsTr("за посиланням") : qsTr("дивиться"))
+                      + (vrow.v.muted ? qsTr(", без звуку") : "")
+                elide: Text.ElideRight
+                font.family: ap.body; font.pixelSize: lp.fsSub
+                color: vrow.v.role === "helper" ? ap.cyan : vrow.v.speaking ? ap.ok : ap.faint
+            }
         }
-        ApButton {
-            visible: !!lp.api && lp.api.canCams && (v.cam === true || v.camBlocked === true)
-            small: true; ghost: true
-            focusPolicy: Qt.StrongFocus
-            text: v.camBlocked ? qsTr("Дозволити камеру") : qsTr("Вимкнути камеру")
-            onClicked: lp.api.blockCam(v.id, !v.camBlocked)
+        Row {
+            id: btns
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            spacing: 8
+            ApButton {
+                visible: !!lp.api && lp.api.canMute
+                width: lp.vbW; solo: true
+                small: true; ghost: true
+                focusPolicy: Qt.StrongFocus
+                text: vrow.v.muted ? qsTr("Чути") : qsTr("Без звуку")
+                onClicked: lp.api.muteViewer(vrow.v.id, !vrow.v.muted)
+            }
+            ApButton {   // місце для камери є в кожному рядку, щоб кнопки стояли рівними стовпчиками
+                visible: vrow.camSlot
+                opacity: vrow.camOk ? 1 : 0
+                enabled: vrow.camOk
+                width: lp.vbW; solo: true
+                small: true; ghost: true
+                focusPolicy: Qt.StrongFocus
+                text: vrow.v.camBlocked ? qsTr("Дати камеру") : qsTr("Без камери")
+                onClicked: lp.api.blockCam(vrow.v.id, !vrow.v.camBlocked)
+            }
+            ApButton {
+                width: lp.vbW; solo: true
+                small: true; ghost: true
+                focusPolicy: Qt.StrongFocus
+                text: qsTr("Прибрати")
+                onClicked: { lp.api.removeViewer(vrow.v.id); lp.say(qsTr("%1 більше не дивиться").arg(vrow.v.name)); }
+            }
         }
-        ApButton {
-            small: true; ghost: true
-            focusPolicy: Qt.StrongFocus
-            text: qsTr("Прибрати")
-            onClicked: { lp.api.removeViewer(v.id); lp.say(qsTr("%1 більше не дивиться").arg(v.name)); }
-        }
+        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: ap.hair }
     }
 
     // ── повідомлення чату: ім'я кольором акценту, текст; свої праворуч, системні — блідим рядком ──
@@ -783,7 +941,7 @@ FocusScope {
             width: parent.width
             text: cb.m.text || ""
             wrapMode: Text.WordWrap
-            font.family: ap.body; font.pixelSize: 12; font.italic: true
+            font.family: ap.body; font.pixelSize: 13; font.italic: true
             color: ap.faint
         }
         Rectangle {
@@ -805,7 +963,7 @@ FocusScope {
                     id: nameT
                     visible: !cb.m.mine
                     text: (cb.m.name || "") + (cb.m.ts ? "  " + lp.timeOf(cb.m.ts) : "")
-                    font.family: ap.body; font.pixelSize: 12; font.weight: Font.DemiBold
+                    font.family: ap.body; font.pixelSize: 13; font.weight: Font.DemiBold
                     color: ap.accentA
                 }
                 Image {   // 14.12: картинка від глядача (знімок екрана з наводкою)
@@ -823,7 +981,7 @@ FocusScope {
                     width: Math.min(implicitWidth, bubble.maxW - 24)
                     text: cb.m.text || ""
                     wrapMode: Text.Wrap
-                    font.family: ap.body; font.pixelSize: ap.fsSub + 1
+                    font.family: ap.body; font.pixelSize: lp.fsSub + 1
                     color: ap.ink
                 }
             }
@@ -842,7 +1000,7 @@ FocusScope {
         Layout.topMargin: 2
         Layout.bottomMargin: 6
         spacing: 12
-        ApText { role: "small"; text: vr.label }
+        ApText { role: "small"; size: lp.fsSub; text: vr.label }
         Slider {
             id: vs
             Layout.fillWidth: true
@@ -871,21 +1029,33 @@ FocusScope {
         ApChip { text: Math.round(vs.value) + "%" }
     }
 
-    // ── «Відео для всіх браузерів»: гра в H.264, щоб відео відкривалось будь-де (діє з наступного підключення гри) ──
+    // ── звук гри для глядачів: до ефіру — для старту, в ефірі — одразу ──
+    component SoundOpt: ApOpt {
+        id: so
+        radio: false
+        textSize: lp.fsBody; subSize: lp.fsSub
+        readonly property bool on: lp.api && lp.api.on ? lp.api.gameAudio : lp.startAudio
+        text: qsTr("Звук гри")
+        sub: on ? qsTr("глядачі чують гру і твій голос") : qsTr("глядачі чують лише твій голос")
+        checked: on
+        onClicked: lp.toggleAudio()
+        ApSwitch { activeFocusOnTab: false; checked: so.on; onToggled: lp.toggleAudio() }
+    }
+
     // ── 159: хто бачить трансляцію: усі друзі, вибрані друзі або всі з посиланням ──
     // Друзям, яким видно ефір, він сам з'являється в програмі (вкладка «Друзі», «Дивитись») і приходить повідомленням у боті.
+    // 190.1: три варіанти — кнопки однакової ширини в один рядок, друзі — сіткою по 3.
     component Audience: ColumnLayout {
         id: au
         visible: !!lp.api && lp.api.canAudience
         Layout.fillWidth: true
-        Layout.topMargin: 8
         spacing: 0
         readonly property string acc: lp.api ? lp.api.access : "friends"
         readonly property var ids: lp.api ? lp.api.allowedFriends : []
         // «вибрані» — коли список не порожній, або людина щойно обрала цей варіант (ще нікого не позначила)
         property bool picking: false
-        property bool compact: false     // в ефірі: три вибори кнопками в один рядок (місця менше)
         readonly property bool chosen: acc === "friends" && (ids.length > 0 || picking)
+        readonly property real cellW: Math.floor((width - 20) / 3)
         function has(id) { for (let i = 0; i < ids.length; i++) if (Number(ids[i]) === Number(id)) return true; return false; }
         function toggle(id) {
             const out = [];
@@ -894,44 +1064,39 @@ FocusScope {
             lp.api.setAudience("friends", out);
             if (!out.length) picking = true;
         }
-        ApText { role: "cap"; text: qsTr("Хто бачить"); Layout.topMargin: 6; Layout.bottomMargin: 4 }
-        Flow {
-            visible: au.compact
+        Cap { text: qsTr("Хто бачить") }
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 8
-            ApButton { small: true; ghost: !(au.acc === "friends" && !au.chosen); focusPolicy: Qt.StrongFocus; text: qsTr("Усі друзі")
+            columns: 3
+            columnSpacing: 10
+            ApButton { Layout.preferredWidth: au.cellW; small: true; ghost: !(au.acc === "friends" && !au.chosen); focusPolicy: Qt.StrongFocus; text: qsTr("Усі друзі")
                        onClicked: { au.picking = false; lp.api.setAudience("friends", []); } }
-            ApButton { small: true; ghost: !au.chosen; focusPolicy: Qt.StrongFocus; text: qsTr("Вибрані друзі")
+            ApButton { Layout.preferredWidth: au.cellW; small: true; ghost: !au.chosen; focusPolicy: Qt.StrongFocus; text: qsTr("Вибрані")
                        onClicked: { au.picking = true; if (au.acc !== "friends") lp.api.setAudience("friends", au.ids); } }
-            ApButton { small: true; ghost: au.acc !== "link"; focusPolicy: Qt.StrongFocus; text: qsTr("За посиланням")
+            ApButton { Layout.preferredWidth: au.cellW; small: true; ghost: au.acc !== "link"; focusPolicy: Qt.StrongFocus; text: qsTr("Посилання")
                        onClicked: { au.picking = false; lp.api.setAudience("link", []); } }
         }
-        ApOpt {
-            visible: !au.compact
-            text: qsTr("Усі друзі")
-            sub: qsTr("ефір з'явиться в них у програмі, а сповіщення прийде в боті")
-            checked: au.acc === "friends" && !au.chosen
-            onClicked: { au.picking = false; lp.api.setAudience("friends", []); }
+        ApText {
+            Layout.fillWidth: true
+            Layout.topMargin: 10
+            size: lp.fsSub
+            role: "small"
+            text: au.acc === "link" ? qsTr("Бачить кожен, у кого є посилання: воно відкривається в будь-якому браузері.")
+                : au.chosen ? qsTr("Познач, кому показувати ефір:")
+                : qsTr("Ефір з'явиться в усіх друзів у програмі, а сповіщення прийде в боті.")
         }
-        ApOpt {
-            visible: !au.compact
-            text: qsTr("Вибрані друзі")
-            sub: au.chosen && au.ids.length ? qsTr("бачать: %1").arg(au.ids.map(x => lp.api.nameOf(Number(x))).filter(n => n).join(", "))
-                                            : qsTr("познач, кому показувати")
-            checked: au.chosen
-            onClicked: { au.picking = true; if (au.acc !== "friends") lp.api.setAudience("friends", au.ids); }
-        }
-        Flow {
+        GridLayout {
             visible: au.chosen
             Layout.fillWidth: true
-            Layout.leftMargin: au.compact ? 0 : 12
-            Layout.topMargin: au.compact ? 8 : 4
-            Layout.bottomMargin: 6
-            spacing: 8
+            Layout.topMargin: 10
+            columns: 3
+            columnSpacing: 10
+            rowSpacing: 10
             Repeater {
                 model: au.chosen && lp.api ? lp.api.friends : []
                 ApButton {
                     required property var modelData
+                    Layout.preferredWidth: au.cellW
                     small: true
                     ghost: !au.has(modelData.id)
                     focusPolicy: Qt.StrongFocus
@@ -939,18 +1104,14 @@ FocusScope {
                     onClicked: au.toggle(modelData.id)
                 }
             }
-            ApText {
-                visible: !!lp.api && lp.api.friends.length === 0
-                role: "small"
-                text: qsTr("Друзів ще немає: додай їх у головному вікні, вкладка «Друзі».")
-            }
         }
-        ApOpt {
-            visible: !au.compact
-            text: qsTr("Усі, в кого є посилання")
-            sub: qsTr("відкривається в будь-якому браузері, навіть без програми")
-            checked: au.acc === "link"
-            onClicked: { au.picking = false; lp.api.setAudience("link", []); }
+        ApText {
+            visible: au.chosen && !!lp.api && lp.api.friends.length === 0
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            size: lp.fsSub
+            role: "small"
+            text: qsTr("Друзів ще немає: додай їх у головному вікні, вкладка «Друзі».")
         }
     }
 
@@ -959,33 +1120,32 @@ FocusScope {
     component Rules: ColumnLayout {
         id: ru
         visible: !!lp.api && lp.api.canRules
-        property bool compact: false
         Layout.fillWidth: true
-        Layout.topMargin: 6
         spacing: 0
-        ApText { role: "cap"; text: qsTr("Глядачі"); Layout.topMargin: 6; Layout.bottomMargin: 4 }
+        Cap { text: qsTr("Що можуть глядачі") }
         ApOpt {
             radio: false
+            textSize: lp.fsBody; subSize: lp.fsSub
             text: qsTr("Для всіх у AnyPlay")
-            sub: ru.compact ? "" : lp.api && lp.api.publicLive
-                ? qsTr("ефір бачать на головній усі, хто відкрив AnyPlay, і можуть приєднатись")
-                : qsTr("вимкнено: бачать лише ті, кого ти обрав вище")
+            sub: lp.api && lp.api.publicLive ? qsTr("ефір бачать на головній усі в AnyPlay") : qsTr("вимкнено: лише ті, кого ти обрав")
             checked: !!lp.api && lp.api.publicLive
             onClicked: lp.api.setPublicLive(!lp.api.publicLive)
             ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.publicLive; onToggled: lp.api.setPublicLive(!lp.api.publicLive) }
         }
         ApOpt {
             radio: false
-            text: qsTr("Глядачі можуть говорити")
-            sub: ru.compact ? "" : lp.api && lp.api.allowMic ? qsTr("глядачі вмикають мікрофон і говорять з тобою") : qsTr("вимкнено: чути лише тебе")
+            textSize: lp.fsBody; subSize: lp.fsSub
+            text: qsTr("Говорити")
+            sub: lp.api && lp.api.allowMic ? qsTr("глядачі вмикають мікрофон і говорять з тобою") : qsTr("вимкнено: чути лише тебе")
             checked: !!lp.api && lp.api.allowMic
             onClicked: lp.api.setAllowMic(!lp.api.allowMic)
             ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.allowMic; onToggled: lp.api.setAllowMic(!lp.api.allowMic) }
         }
         ApOpt {
             radio: false
-            text: qsTr("Глядачі можуть писати в чат")
-            sub: ru.compact ? "" : lp.api && lp.api.allowChat ? qsTr("повідомлення й картинки від глядачів") : qsTr("вимкнено: пишеш лише ти")
+            textSize: lp.fsBody; subSize: lp.fsSub
+            text: qsTr("Писати в чат")
+            sub: lp.api && lp.api.allowChat ? qsTr("повідомлення й картинки від глядачів") : qsTr("вимкнено: пишеш лише ти")
             checked: !!lp.api && lp.api.allowChat
             onClicked: lp.api.setAllowChat(!lp.api.allowChat)
             ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.allowChat; onToggled: lp.api.setAllowChat(!lp.api.allowChat) }
@@ -993,78 +1153,23 @@ FocusScope {
         ApOpt {
             visible: !!lp.api && lp.api.canCams
             radio: false
-            text: qsTr("Глядачі можуть вмикати камери")
-            sub: ru.compact ? "" : lp.api && lp.api.allowCam ? qsTr("обличчя друзів у маленьких кружечках поверх гри") : qsTr("вимкнено: камера лише в тебе")
+            textSize: lp.fsBody; subSize: lp.fsSub
+            text: qsTr("Вмикати камери")
+            sub: lp.api && lp.api.allowCam ? qsTr("обличчя друзів у кружечках поверх гри") : qsTr("вимкнено: камера лише в тебе")
             checked: !!lp.api && lp.api.allowCam
             onClicked: lp.api.setAllowCam(!lp.api.allowCam)
             ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.allowCam; onToggled: lp.api.setAllowCam(!lp.api.allowCam) }
         }
     }
 
-    // ── 190: ведучий: лайки, пауза, запис гри у файл, своя камера ──
-    component HostTools: ColumnLayout {
-        id: ht
-        visible: !!lp.api && (lp.api.canPause || lp.api.recordSupported || lp.api.canCams)
-        Layout.fillWidth: true
-        Layout.topMargin: 12
-        spacing: 8
-        ApText { role: "cap"; text: qsTr("Ведучий") }
-        Text {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            textFormat: Text.StyledText
-            font.family: ap.body; font.pixelSize: ap.fsSub
-            color: ap.mute
-            text: !lp.api ? "" : lp.api.likes > 0
-                ? lp.api.emojiTag("❤️", 16) + " " + qsTr("<b>%1</b> %2 у цьому ефірі, усього %3").arg(lp.api.count(lp.api.likes)).arg(lp.api.likesWord(lp.api.likes)).arg(lp.api.count(lp.api.ownerLikes))
-                : qsTr("Глядачі ставлять лайки подвійним тапом по відео. Усього в тебе: %1").arg(lp.api.count(lp.api.ownerLikes))
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            ApButton {
-                visible: !!lp.api && lp.api.canPause
-                Layout.fillWidth: true
-                small: true; ghost: !(lp.api && lp.api.paused)
-                focusPolicy: Qt.StrongFocus
-                text: lp.api && lp.api.paused ? qsTr("Продовжити ефір") : qsTr("Пауза ефіру")
-                onClicked: { const on = !lp.api.paused; lp.api.setPaused(on);
-                             lp.say(on ? qsTr("Ефір на паузі: глядачі бачать «Пауза», гру й голос не чути.") : qsTr("Ефір продовжується.")); }
-            }
-            ApButton {
-                visible: !!lp.api && lp.api.recordSupported
-                Layout.fillWidth: true
-                small: true; ghost: !(lp.api && lp.api.recording)
-                danger: !!lp.api && lp.api.recording
-                focusPolicy: Qt.StrongFocus
-                text: lp.api && lp.api.recording ? qsTr("Зупинити запис %1").arg(lp.api.clock(lp.api.recordSeconds)) : qsTr("Записати гру")
-                onClicked: { if (lp.api.recording) lp.api.stopRecording(); else { lp.api.startRecording(); lp.say(qsTr("Запис іде у файл на цьому комп'ютері (тека «Фільми», AnyPlay).")); } }
-            }
-        }
-        ApButton {
-            visible: !!lp.api && !lp.api.recording && lp.api.recordFile !== ""
-            small: true; ghost: true
-            focusPolicy: Qt.StrongFocus
-            text: qsTr("Показати запис у теці")
-            onClicked: lp.api.showRecording()
-        }
-        ApOpt {
-            visible: !!lp.api && lp.api.canCams && lp.cloud && lp.cloud.webEngine === true
-            radio: false
-            text: qsTr("Моя камера")
-            sub: lp.camOn ? qsTr("твоє обличчя в кружечку бачать глядачі; кружечок у грі можна перетягнути") : qsTr("вимкнено")
-            checked: lp.camOn
-            onClicked: lp.setCamOn(!lp.camOn)
-            ApSwitch { activeFocusOnTab: false; checked: lp.camOn; onToggled: lp.setCamOn(!lp.camOn) }
-        }
-    }
-
+    // ── «Відео для всіх браузерів»: гра в H.264, щоб відео відкривалось будь-де (діє з наступного підключення гри) ──
     component CompatOpt: ColumnLayout {
         visible: !!lp.api && lp.api.canCompat
         Layout.fillWidth: true
         spacing: 0
         ApOpt {
             radio: false
+            textSize: lp.fsBody; subSize: lp.fsSub
             text: qsTr("Відео для всіх браузерів")
             sub: lp.api && lp.api.compatVideo
                 ? qsTr("гра йде у форматі H.264: відео відкривається будь-де, але в тебе картинка трохи менш чітка за тієї самої швидкості")
@@ -1108,7 +1213,7 @@ FocusScope {
         Layout.alignment: Qt.AlignTop
         padding: 18
         spacing: 8
-        ApText { Layout.fillWidth: true; role: "body"; text: hc.lead }
-        ApText { Layout.fillWidth: true; role: "small"; text: hc.hint }
+        ApText { Layout.fillWidth: true; role: "body"; size: lp.fsBody - 1; text: hc.lead }
+        ApText { Layout.fillWidth: true; role: "small"; size: lp.fsSub - 1; text: hc.hint }
     }
 }

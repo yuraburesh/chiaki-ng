@@ -9483,6 +9483,9 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
     for (const KeyHintTrack &t : key_hint_tracks) {
         if ((t.hits < 2 && !t.sure) || !session)
             continue;
+        // 20.12: гра просить прокрутити правим стіком (телефон, риболовля) — коліщатко й тачпад ведуть стік
+        if (t.buttons.contains(QStringLiteral("RSTICK")))
+            session->NoteScrollPrompt();
         // для кожної кнопки підказки — група клавіш, будь-якою з яких її можна натиснути
         QVariantList keys;
         QStringList last;

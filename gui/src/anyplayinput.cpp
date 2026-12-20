@@ -32,6 +32,8 @@ namespace {
 
 constexpr int TurboIntervalMs = 55;  // старий формат «turbo»: кнопка натискається ~9 разів на секунду
 constexpr int SpinTickMs = 16;       // обертання стіка: оновлення ~60 разів на секунду, коло плавне
+constexpr int ScrollTapMs = 120;     // 20.12: крок прокрутки в телефоні гри — правий стік на стільки
+constexpr int ScrollPromptMs = 1500; // ... поки гра показує підказку з правим стіком і ще стільки після неї
 constexpr int TapMs = 90;            // коротке натискання (коліщатко): досить довге, щоб гра його помітила
 
 const QString OverrideGroupBase = QStringLiteral("anyplay_keys");
@@ -537,8 +539,8 @@ const APBinding *AnyPlayInput::Find(const QString &name) const
 QStringList AnyPlayInput::KeysForButton(const QString &button) const
 {
 	// значки стіків у підказках гри («ПРОКРУТКА (R)»): правий стік — миша, лівий — клавіші руху з поточного режиму
-	if(button == QLatin1String("RSTICK"))
-		return {QStringLiteral("Mouse")};
+	if(button == QLatin1String("RSTICK"))   // прокрутка в телефоні, риболовля: коліщатко (тачпад — двома пальцями)
+		return {QStringLiteral("Wheel")};
 	if(button == QLatin1String("LSTICK"))
 	{
 		QString dir[4];   // вгору, вліво, вниз, вправо
@@ -1348,6 +1350,28 @@ void AnyPlayInput::NoteTriggerPrompt()
 	TickVehicle();
 }
 
+void AnyPlayInput::NoteScrollPrompt()
+{
+	if(preview)
+		return;
+	scroll_prompt_until = clock.elapsed() + ScrollPromptMs;
+}
+
+bool AnyPlayInput::ScrollPromptActive() const
+{
+	// злам машини теж показує стіки, але там коліщатко веде точку дотику (Tap)
+	return !hotwire_active && scroll_prompt_until >= 0 && clock.elapsed() < scroll_prompt_until;
+}
+
+bool AnyPlayInput::ScrollStick(int dir)
+{
+	APStep step;
+	step.ry = dir > 0 ? -1.0f : 1.0f;   // стік вгору — список вгору
+	AddTap(step, ScrollTapMs);
+	emit Changed();
+	return true;
+}
+
 void AnyPlayInput::TickVehicle()
 {
 	if(!auto_vehicle || preview)
@@ -1765,7 +1789,7 @@ QString AnyPlayInput::DisplayName(const QString &key)
 {
 	static const QHash<QString, QString> names = {
 		{"MouseLeft", QT_TR_NOOP("ЛКМ")}, {"MouseRight", QT_TR_NOOP("ПКМ")}, {"MouseMiddle", QT_TR_NOOP("СКМ")},
-		{"Mouse", QT_TR_NOOP("Миша")}, {"Mouse4", QT_TR_NOOP("Миша 4")}, {"Mouse5", QT_TR_NOOP("Миша 5")},
+		{"Mouse", QT_TR_NOOP("Миша")}, {"Wheel", QT_TR_NOOP("Колесо")}, {"Mouse4", QT_TR_NOOP("Миша 4")}, {"Mouse5", QT_TR_NOOP("Миша 5")},
 		{"WheelUp", QT_TR_NOOP("Колесо↑")}, {"WheelDown", QT_TR_NOOP("Колесо↓")},
 		{"Space", QT_TR_NOOP("Пробіл")},
 		{"Up", "↑"}, {"Down", "↓"}, {"Left", "←"}, {"Right", "→"},

@@ -837,6 +837,21 @@ void Controller::SetDualSenseRumble(uint8_t left, uint8_t right)
 #endif
 }
 
+void Controller::RestoreAudioHaptics()
+{
+#ifdef CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER
+	if(!controller || (!is_dualsense && !is_dualsense_edge))
+		return;
+	// Без бітів 0x01/0x02 у ucEnableBits1 джойстик виходить з режиму «моторів» (і моторну вібрацію зупиняє),
+	// і знову грає тактильний звук з PS5. Так само робить SDL, коли вібрацію вимикають.
+	DS5EffectsState_t state;
+	SDL_zero(state);
+	state.rgucUnknown1[4] = manager->GetDualSenseIntensity();
+	state.ucEnableBits2 |= 0x40;
+	SDL_GameControllerSendEffect(controller, &state, sizeof(state));
+#endif
+}
+
 void Controller::SetRumble(uint8_t left, uint8_t right)
 {
 #ifdef CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER

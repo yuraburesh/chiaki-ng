@@ -30,6 +30,8 @@ set(SOURCE_FILES
 	src/anyplayinput.cpp
 	include/anyplaykeyhints.h
 	src/anyplaykeyhints.cpp
+	include/anyplaybthaptics.h
+	src/anyplaybthaptics.cpp
 	include/anyplaycloud.h
 	src/anyplaycloud.cpp
 	include/anyplayi18n.h

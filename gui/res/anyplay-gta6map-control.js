@@ -5,7 +5,9 @@
    <script src="…/control.js?lang=uk&host=mobile&api=…"> у рамку, якій сторінка меню дала ім'я anyplay|мова|сервер.
    Повідомлення програмі: console.log("anyplay:back") — назад у меню паузи, "anyplay:game" — одразу в гру.
    191: джойстик як на карті в самій GTA (приціл посередині, ✕ — місце і «Знайдено»); програма на комп'ютері передає
-   стан джойстика сама (window.__anyplayPad), бо вбудований браузер Qt джойстика не бачить. */
+   стан джойстика сама (window.__anyplayPad), бо вбудований браузер Qt джойстика не бачить.
+   191 «Маршрут у грі»: коли програма задала var __apRoute, у картці місця є кнопка (і □ на джойстику) — console.log
+   "anyplay:route:{x,y,n}", і програма сама ставить мітку на карті в грі. */
 (function () {
   'use strict';
   // лише на самій карті: на сторінках входу (Google тощо) нічого не чіпаємо, інакше вхід ламається
@@ -16,25 +18,25 @@
   var LANG = (me && me.searchParams.get('lang')) || window.__apLang || 'uk';
   var HOST = (me && me.searchParams.get('host')) || 'desktop';
   var TX = {
-    uk: { mk: 'відкрити місце, ще раз: «Знайдено»', fOn: 'Позначено як знайдене', fOff: 'Позначку «Знайдено» знято', ls: 'Лівий стік', rs: 'Правий стік', pad: 'Джойстик', keys: 'Клавіатура', cur: 'курсор', pan: 'рухати карту', zoom: 'збільшити, зменшити', click: 'натиснути', back: 'назад у меню',
+    uk: { rt: 'Маршрут у грі', rtGo: 'Ставлю мітку в грі…', sq: 'пошук, у картці: маршрут у грі', mk: 'відкрити місце, ще раз: «Знайдено»', fOn: 'Позначено як знайдене', fOff: 'Позначку «Знайдено» знято', ls: 'Лівий стік', rs: 'Правий стік', pad: 'Джойстик', keys: 'Клавіатура', cur: 'курсор', pan: 'рухати карту', zoom: 'збільшити, зменшити', click: 'натиснути', back: 'назад у меню',
       menu: 'список категорій', search: 'пошук', help: 'підказка', game: 'у гру', wheel: 'коліщатко або тачпад теж працюють',
       lang: 'мова сайту', auto: 'автопереклад', orig: 'Показати оригінал без перекладу', trn: 'Перекладати автоматично', langT: 'Мова сайту', hb: 'Підказки', close: 'Закрити', tp: 'Тачпад', pinch: 'щипок або коліщатко: зум', dpad: 'Хрестовина', helpT: 'показати або сховати підказки', hl: 'ці підказки' },
-    ru: { mk: 'открыть место, ещё раз: «Найдено»', fOn: 'Отмечено как найденное', fOff: 'Отметка «Найдено» снята', ls: 'Левый стик', rs: 'Правый стик', pad: 'Джойстик', keys: 'Клавиатура', cur: 'курсор', pan: 'двигать карту', zoom: 'приблизить, отдалить', click: 'нажать', back: 'назад в меню',
+    ru: { rt: 'Маршрут в игре', rtGo: 'Ставлю метку в игре…', sq: 'поиск, в карточке: маршрут в игре', mk: 'открыть место, ещё раз: «Найдено»', fOn: 'Отмечено как найденное', fOff: 'Отметка «Найдено» снята', ls: 'Левый стик', rs: 'Правый стик', pad: 'Джойстик', keys: 'Клавиатура', cur: 'курсор', pan: 'двигать карту', zoom: 'приблизить, отдалить', click: 'нажать', back: 'назад в меню',
       menu: 'список категорий', search: 'поиск', help: 'подсказка', game: 'в игру', wheel: 'колесо мыши и тачпад тоже работают',
       lang: 'язык сайта', auto: 'автоперевод', orig: 'Показать оригинал без перевода', trn: 'Переводить автоматически', langT: 'Язык сайта', hb: 'Подсказки', close: 'Закрыть', tp: 'Тачпад', pinch: 'щипок или колесо: зум', dpad: 'Крестовина', helpT: 'показать или скрыть подсказки', hl: 'эти подсказки' },
-    pl: { mk: 'otwórz miejsce, jeszcze raz: znalezione', fOn: 'Oznaczono jako znalezione', fOff: 'Usunięto oznaczenie', ls: 'Lewa gałka', rs: 'Prawa gałka', pad: 'Pad', keys: 'Klawiatura', cur: 'kursor', pan: 'przesuń mapę', zoom: 'przybliż, oddal', click: 'kliknij', back: 'wróć do menu',
+    pl: { rt: 'Trasa w grze', rtGo: 'Ustawiam znacznik w grze…', sq: 'szukaj, w karcie: trasa w grze', mk: 'otwórz miejsce, jeszcze raz: znalezione', fOn: 'Oznaczono jako znalezione', fOff: 'Usunięto oznaczenie', ls: 'Lewa gałka', rs: 'Prawa gałka', pad: 'Pad', keys: 'Klawiatura', cur: 'kursor', pan: 'przesuń mapę', zoom: 'przybliż, oddal', click: 'kliknij', back: 'wróć do menu',
       menu: 'lista kategorii', search: 'szukaj', help: 'pomoc', game: 'do gry', wheel: 'kółko myszy i touchpad też działają',
       lang: 'język strony', auto: 'tłumaczenie automatyczne', orig: 'Pokaż oryginał bez tłumaczenia', trn: 'Tłumacz automatycznie', langT: 'Język strony', hb: 'Podpowiedzi', close: 'Zamknij', tp: 'Touchpad', pinch: 'szczypanie lub kółko: zoom', dpad: 'Krzyżak', helpT: 'pokaż lub ukryj podpowiedzi', hl: 'te podpowiedzi' },
-    en: { mk: 'open place, again: mark found', fOn: 'Marked as found', fOff: 'Found mark removed', ls: 'Left stick', rs: 'Right stick', pad: 'Gamepad', keys: 'Keyboard', cur: 'cursor', pan: 'move the map', zoom: 'zoom in, out', click: 'click', back: 'back to menu',
+    en: { rt: 'Route in game', rtGo: 'Setting the waypoint in the game…', sq: 'search, in a card: route in game', mk: 'open place, again: mark found', fOn: 'Marked as found', fOff: 'Found mark removed', ls: 'Left stick', rs: 'Right stick', pad: 'Gamepad', keys: 'Keyboard', cur: 'cursor', pan: 'move the map', zoom: 'zoom in, out', click: 'click', back: 'back to menu',
       menu: 'category list', search: 'search', help: 'help', game: 'to the game', wheel: 'mouse wheel and touchpad work too',
       lang: 'site language', auto: 'auto-translated', orig: 'Show the original', trn: 'Translate automatically', langT: 'Site language', hb: 'Hints', close: 'Close', tp: 'Touchpad', pinch: 'pinch or wheel: zoom', dpad: 'D-pad', helpT: 'show or hide hints', hl: 'these hints' },
-    de: { mk: 'Ort öffnen, nochmal: gefunden', fOn: 'Als gefunden markiert', fOff: 'Markierung entfernt', ls: 'Linker Stick', rs: 'Rechter Stick', pad: 'Gamepad', keys: 'Tastatur', cur: 'Cursor', pan: 'Karte bewegen', zoom: 'zoomen', click: 'klicken', back: 'zurück zum Menü',
+    de: { rt: 'Route im Spiel', rtGo: 'Setze den Wegpunkt im Spiel…', sq: 'Suche, in der Karte: Route im Spiel', mk: 'Ort öffnen, nochmal: gefunden', fOn: 'Als gefunden markiert', fOff: 'Markierung entfernt', ls: 'Linker Stick', rs: 'Rechter Stick', pad: 'Gamepad', keys: 'Tastatur', cur: 'Cursor', pan: 'Karte bewegen', zoom: 'zoomen', click: 'klicken', back: 'zurück zum Menü',
       menu: 'Kategorienliste', search: 'Suche', help: 'Hilfe', game: 'zum Spiel', wheel: 'Mausrad und Touchpad gehen auch',
       lang: 'Sprache der Seite', auto: 'automatisch übersetzt', orig: 'Original anzeigen', trn: 'Automatisch übersetzen', langT: 'Sprache der Seite', hb: 'Hilfe', close: 'Schließen', tp: 'Touchpad', pinch: 'Zwei Finger oder Rad: Zoom', dpad: 'Steuerkreuz', helpT: 'Hilfe zeigen oder ausblenden', hl: 'diese Hilfe' },
-    es: { mk: 'abrir lugar, otra vez: encontrado', fOn: 'Marcado como encontrado', fOff: 'Marca quitada', ls: 'Stick izq.', rs: 'Stick der.', pad: 'Mando', keys: 'Teclado', cur: 'cursor', pan: 'mover el mapa', zoom: 'acercar, alejar', click: 'pulsar', back: 'volver al menú',
+    es: { rt: 'Ruta en el juego', rtGo: 'Poniendo el punto en el juego…', sq: 'buscar, en la ficha: ruta en el juego', mk: 'abrir lugar, otra vez: encontrado', fOn: 'Marcado como encontrado', fOff: 'Marca quitada', ls: 'Stick izq.', rs: 'Stick der.', pad: 'Mando', keys: 'Teclado', cur: 'cursor', pan: 'mover el mapa', zoom: 'acercar, alejar', click: 'pulsar', back: 'volver al menú',
       menu: 'lista de categorías', search: 'buscar', help: 'ayuda', game: 'al juego', wheel: 'la rueda y el touchpad también funcionan',
       lang: 'idioma del sitio', auto: 'traducción automática', orig: 'Mostrar el original', trn: 'Traducir automáticamente', langT: 'Idioma del sitio', hb: 'Ayuda', close: 'Cerrar', tp: 'Touchpad', pinch: 'pellizco o rueda: zoom', dpad: 'Cruceta', helpT: 'mostrar u ocultar la ayuda', hl: 'esta ayuda' },
-    pt: { mk: 'abrir local, de novo: encontrado', fOn: 'Marcado como encontrado', fOff: 'Marcação removida', ls: 'Analógico esq.', rs: 'Analógico dir.', pad: 'Controle', keys: 'Teclado', cur: 'cursor', pan: 'mover o mapa', zoom: 'aproximar, afastar', click: 'clicar', back: 'voltar ao menu',
+    pt: { rt: 'Rota no jogo', rtGo: 'Marcando o ponto no jogo…', sq: 'buscar, no cartão: rota no jogo', mk: 'abrir local, de novo: encontrado', fOn: 'Marcado como encontrado', fOff: 'Marcação removida', ls: 'Analógico esq.', rs: 'Analógico dir.', pad: 'Controle', keys: 'Teclado', cur: 'cursor', pan: 'mover o mapa', zoom: 'aproximar, afastar', click: 'clicar', back: 'voltar ao menu',
       menu: 'lista de categorias', search: 'buscar', help: 'ajuda', game: 'ao jogo', wheel: 'roda do mouse e touchpad também funcionam',
       lang: 'idioma do site', auto: 'tradução automática', orig: 'Mostrar o original', trn: 'Traduzir automaticamente', langT: 'Idioma do site', hb: 'Dicas', close: 'Fechar', tp: 'Touchpad', pinch: 'pinça ou roda: zoom', dpad: 'Direcional', helpT: 'mostrar ou ocultar dicas', hl: 'estas dicas' }
   };
@@ -65,6 +67,9 @@
     + 'background:#1b1230f2;color:#f5f3f7;border:1px solid #ffffff40;font:600 14px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;white-space:nowrap;'
     + 'box-shadow:0 6px 20px #000a;opacity:0;transition:opacity .2s}#ap-toast.on{opacity:1}#ap-toast.ok{border-color:#2e9d5b;color:#7ee2a3}'
     + '.ap-foc{outline:3px solid #8fe3ff!important;outline-offset:2px}'
+    + '.ap-route{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:9px 12px;border-radius:10px;'
+    + 'border:1px solid #ff4f8b;background:#ff4f8b22;color:#fff;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer}'
+    + '.ap-route:hover{background:#ff4f8b44}.ap-route kbd{font:600 12px/1 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#111}'
     + '#ap-help{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:2147483645;background:#1b1230f2;color:#f5f3f7;'
     + 'border:1px solid #ffffff40;border-radius:14px;padding:14px 18px 16px;font:500 13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'box-shadow:0 8px 30px #000a;width:min(94vw,760px);box-sizing:border-box;transition:opacity .25s;opacity:0;pointer-events:none}'
@@ -278,7 +283,7 @@
     };
     var rows = kind === 'pad'
       ? [it([T.ls], T.pan), it([T.dpad], T.pan), it(['R2', 'L2'], T.zoom), it(['✕'], T.mk), it([T.rs], T.cur),
-         it(['○'], T.back), it(['△'], T.menu), it(['□'], T.search), it(['Options'], T.game), it(['Share'], T.lang)]
+         it(['○'], T.back), it(['△'], T.menu), it(['□'], window.__apRoute ? T.sq : T.search), it(['Options'], T.game), it(['Share'], T.lang)]
       : [it(['W A S D', '← ↑ → ↓'], T.pan), it(['+', '−'], T.zoom), it(['M'], T.menu), it(['/', 'F'], T.search),
          it(['L'], T.lang), it(['H'], T.hl), it(['Esc'], T.back), it([T.tp], T.pinch)];
     help.innerHTML = '<div class="hd"><b>' + (kind === 'pad' ? T.pad : T.keys) + '</b><button type="button" title="' + T.close + '">✕</button></div>'
@@ -592,6 +597,27 @@
     var a = aim(); toast.style.left = a[0] + 'px'; toast.style.top = (innerHeight - 120) + 'px';   // унизу над картою: не закриває картку місця
     clearTimeout(toastT); toastT = setTimeout(function () { toast.className = ''; }, 1600);
   }
+  // 191 «Маршрут у грі» (лише програма на комп'ютері, var __apRoute): місце з відкритої картки → програма сама ставить
+  // мітку на карті гри. Координати — позиція картки на карті (проєкція сайту), назва — з картки.
+  function routeGo() {
+    var pp = popup(), map = getMap(); if (!pp || !map) return false;
+    var pos = null;
+    try { map.getOverlays().forEach(function (o) { var e = o.getElement(); if (e && e.contains(pp) && o.getPosition()) pos = o.getPosition(); }); } catch (e) {}
+    if (!pos) return false;
+    var nm = pp.querySelector('.leonida-popup-name');
+    say('route:' + JSON.stringify({ x: Math.round(pos[0] * 10) / 10, y: Math.round(pos[1] * 10) / 10, n: nm ? nm.textContent.trim().slice(0, 80) : '' }));
+    note(T.rtGo, true);
+    return true;
+  }
+  setInterval(function () {   // кнопка в картці місця
+    if (!window.__apRoute) return;
+    var pp = popup(); if (!pp || pp.querySelector('.ap-route')) return;
+    var body = pp.querySelector('.leonida-popup-body') || pp;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'ap-route';
+    b.innerHTML = '<kbd>□</kbd><span></span>'; b.lastChild.textContent = T.rt;
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); routeGo(); });
+    body.appendChild(b);
+  }, 300);
   function cross() {   // ✕
     var el = document.elementFromPoint(cx, cy), inPop = !!(el && el.closest('.leonida-popup'));
     if (free && !inPop && !onMap(cx, cy)) { clickAt(cx, cy); return; }               // курсор на списку чи кнопці сайту
@@ -710,7 +736,7 @@
         if (down(0)) cross();
         if (down(1)) escape();
         if (down(3)) toggleMenu();
-        if (down(2)) focusSearch();
+        if (down(2)) { if (!(window.__apRoute && popup() && routeGo())) focusSearch(); }
         if (down(9)) say('game');
       }
       prev[p] = now2;

@@ -275,6 +275,8 @@ class StreamSession : public QObject
 		bool menu_pyramid_before = false;   // △ уже тримали, коли натиснули Create: це не комбінація
 		QTimer menu_hold_timer;
 		ChiakiControllerState menu_tap_state;
+		ChiakiControllerState route_state;
+		bool route_active = false;
 		void UpdateMenuButton(uint32_t buttons);
 		bool cmd_pending = false;   // Cmd is down and not sent yet: it may be the start of Cmd+O
 		bool cmd_forwarded = false; // Cmd press was sent to the game, so its release must be sent too
@@ -467,6 +469,11 @@ class StreamSession : public QObject
 		QVariantMap GetAnyplayMinigame() const { return anyplay && !gamepad_mode ? anyplay->MinigameState() : QVariantMap(); }
 		bool AnyPlayControlsActive() const { return anyplay != nullptr; }
 		bool AnyPlayKeyFree(const QString &name) const { return !anyplay || !anyplay->KeyUsed(name); }
+		// 191 «Маршрут у грі»: поки програма сама веде курсор на карті гри, на приставку йде лише її стан
+		void SetRouteState(const ChiakiControllerState &state) { route_state = state; route_active = true; SendFeedbackState(); }
+		void EndRoute() { if(!route_active) return; route_active = false; chiaki_controller_state_set_idle(&route_state); SendFeedbackState(); }
+		// клієнт сам щось тисне (кнопки, стіки, курки, клавіші) — маршрут не бореться з ним, а зупиняється
+		bool PhysicalInputBusy() const;
 		ChiakiControllerState mouse_state;
 		qreal mouse_accum_x = 0;
 		qreal mouse_accum_y = 0;

@@ -120,6 +120,8 @@ Item {
         id: menuController
         property bool closing: false
         property bool open: false
+        // 191: меню відкрили посеред «Маршруту в грі» — маршрут зупиняється, щоб не тиснути кнопки в грі під меню
+        onOpenChanged: if (open && Chiaki.window.anyplayRouteBusy()) Chiaki.window.cancelAnyplayRoute()
 
         property real lastToggleTime: 0
         function toggle() {
@@ -1600,6 +1602,10 @@ Item {
                 view.anyplayMenuPage = anyplayEndBanner.shown ? "extend" : "";
             menuController.toggle();
             Chiaki.window.requestOverlayUpdate();
+        }
+        // 191 «Маршрут у грі»: хід і результат над грою
+        function onRouteStatus(text, done) {
+            anyplayHud.show(qsTr("Маршрут"), text, done ? 5000 : 20000);
         }
         // 191: клавіша Y або Create + △ — одразу карта GTA VI на весь екран; ще раз (геймпадом) — назад у гру
         function onMapRequested() {

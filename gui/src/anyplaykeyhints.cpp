@@ -23,6 +23,9 @@ constexpr int kNeed = 18;          // скільки з 24 напрямків м
 constexpr float kInner = 0.80f;    // сітка символу — квадрат зі стороною 2 * 0,8 радіуса кільця
 constexpr float kAccept = 0.88f;
 constexpr float kMargin = 0.03f;
+// слабкий збіг (кадр стиснутий, значок на пів дороги в анімації): сам підказку не показує, лише втримує її від блимання
+constexpr float kWeakAccept = 0.80f;
+constexpr float kWeakMargin = 0.02f;
 
 struct Template { const char *name; int real; const char *rows; };
 const Template kTemplates[] = {
@@ -100,7 +103,7 @@ int RingScore(const uint8_t *c, const RingTable &t)
 	return var < 26.0 * 26.0 ? ok : 0;
 }
 
-// вид B (підказки біля предметів посеред екрана): світлий круг у тонкій чорній обвідці, всередині чорний символ
+// вид B (більшість підказок GTA VI: внизу праворуч і біля предметів): світлий круг у тонкій чорній обвідці, усередині чорний символ
 int DiscScore(const uint8_t *c, const RingTable &t, int *level)
 {
 	int ok = 0, bad = 0;
@@ -112,7 +115,8 @@ int DiscScore(const uint8_t *c, const RingTable &t, int *level)
 		const int in = std::max(c[o[1]], c[o[2]]);
 		const int ou = std::max(std::max(c[o[7]], c[o[8]]), c[o[9]]);
 		inner[n] = in;
-		if(v <= 90 && in - v >= 35 && ou - v >= 15)
+		// зовні — світліше (видно обвідку) або теж темно (темне тло, обвідка зливається з ним)
+		if(v <= 90 && in - v >= 35 && (ou - v >= 15 || ou <= 100))
 			ok++;
 		else if(++bad > kAngles - kNeed || (n < 4 && bad > 1) || (n < 8 && bad > 3))
 			return 0;   // швидка відмова: більшість точок кадру відпадає на 2–3 напрямках
@@ -169,7 +173,7 @@ void Refine(const Image &img, Candidate *c)
 }
 
 // напівсторона сітки символу і поріг білого для кожного виду
-float GridHalf(const Candidate &c) { return c.style == 0 ? c.r * kInner : (c.r - 2.0f) / 0.95f; }
+float GridHalf(const Candidate &c) { return c.style == 0 ? c.r * kInner : c.r; }
 float WhiteLevel(const Candidate &c) { return c.style == 0 ? 160.0f : std::max(40.0f, c.level * 0.6f); }
 
 void Patch(const Image &img, float cx, float cy, float half, float thr, uint8_t out[kGrid * kGrid])
@@ -187,7 +191,7 @@ struct Masks
 	bool inside[kGrid * kGrid];
 	int count = 0;
 	uint8_t tpl[kTemplateCount][kGrid * kGrid];
-	bool face[kTemplateCount];   // ✕ ○ □ △ — бувають і у виді B
+	bool face[kTemplateCount];   // ✕ ○ □ △ і стіки — бувають у виді B
 	Masks()
 	{
 		for(int j = 0; j < kGrid; j++)
@@ -202,7 +206,8 @@ struct Masks
 			for(int n = 0; n < kGrid * kGrid; n++)
 				tpl[t][n] = kTemplates[t].rows[n] == '#' ? 1 : 0;
 			const std::string name = kTemplates[t].name;
-			face[t] = name == "CROSS" || name == "MOON" || name == "BOX" || name == "PYRAMID";
+			face[t] = name == "CROSS" || name == "MOON" || name == "BOX" || name == "PYRAMID" ||
+			          name == "LSTICK" || name == "RSTICK";
 		}
 	}
 };
@@ -348,23 +353,24 @@ std::vector<APHintRow> AnyPlayKeyHintScanner::Scan(const uint8_t *lum, int w, in
 		std::string grid;
 		Classify(img, c, &index, &score, &margin, unknown ? &grid : nullptr);
 		const float outer = c.style == 0 ? c.r + 2.5f : c.r + 1.0f;   // зовнішній край значка
-		if(score >= kAccept && margin >= kMargin)
+		const bool strong = score >= kAccept && margin >= kMargin;
+		if(strong || (score >= kWeakAccept && margin >= kWeakMargin))
 		{
 			APHintGlyph g;
 			g.button = kTemplates[index].name;
-			g.x = c.x; g.y = c.y; g.r = outer; g.score = score;
+			g.x = c.x; g.y = c.y; g.r = outer; g.score = score; g.weak = !strong;
 			// той самий значок, знайдений обома видами, — лишаємо кращий
 			bool dup = false;
 			for(APHintGlyph &o : glyphs)
 				if(std::fabs(o.x - g.x) < o.r && std::fabs(o.y - g.y) < o.r)
 				{
 					dup = true;
-					if(g.score > o.score) o = g;
+					if(g.weak < o.weak || (g.weak == o.weak && g.score > o.score)) o = g;
 				}
 			if(!dup)
 				glyphs.push_back(g);
 		}
-		else if(unknown && score >= 0.7f)
+		if(!strong && unknown && score >= 0.7f)
 		{
 			APHintUnknown u;
 			u.x = c.x; u.y = c.y; u.r = outer;
@@ -378,7 +384,7 @@ std::vector<APHintRow> AnyPlayKeyHintScanner::Scan(const uint8_t *lum, int w, in
 	if(unknown)   // невідомий лише там, де нічого не розпізнали
 		unknown->erase(std::remove_if(unknown->begin(), unknown->end(), [&](const APHintUnknown &u) {
 			for(const APHintGlyph &g : glyphs)
-				if(std::fabs(g.x - u.x) < g.r && std::fabs(g.y - u.y) < g.r)
+				if(!g.weak && std::fabs(g.x - u.x) < g.r && std::fabs(g.y - u.y) < g.r)
 					return true;
 			return false;
 		}), unknown->end());
@@ -403,7 +409,7 @@ std::vector<APHintRow> AnyPlayKeyHintScanner::Scan(const uint8_t *lum, int w, in
 			}
 		}
 		float ys = 0, rs = 0;
-		for(const APHintGlyph &g : row.glyphs) { ys += g.y; rs += g.r; }
+		for(const APHintGlyph &g : row.glyphs) { ys += g.y; rs += g.r; row.weak = row.weak || g.weak; }
 		row.y = ys / row.glyphs.size();
 		row.r = rs / row.glyphs.size();
 		const float left = row.glyphs.front().x - row.glyphs.front().r * 1.15f;

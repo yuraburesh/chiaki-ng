@@ -12,10 +12,11 @@
 
 struct APHintGlyph
 {
-	std::string button;   // CROSS, MOON, BOX, PYRAMID, L1, R1, L2, R2
+	std::string button;   // CROSS, MOON, BOX, PYRAMID, L1, R1, L2, R2, LSTICK, RSTICK
 	float x = 0, y = 0;   // центр значка (пікселі шматка)
 	float r = 0;          // радіус сірого кільця
 	float score = 0;      // збіг зі зразком 0..1
+	bool weak = false;    // збіг слабший за звичайний: такий значок лише втримує вже показану підказку
 };
 
 struct APHintRow
@@ -23,6 +24,7 @@ struct APHintRow
 	std::vector<APHintGlyph> glyphs;   // зліва направо
 	float text_left = 0;   // де починається текст підказки ліворуч від значків (або лівий край значків, якщо тексту нема)
 	float y = 0, r = 0;    // середина рядка й радіус значків
+	bool weak = false;     // є слабкий значок (див. APHintGlyph::weak)
 };
 
 struct APHintUnknown

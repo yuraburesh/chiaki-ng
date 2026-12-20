@@ -535,6 +535,32 @@ const APBinding *AnyPlayInput::Find(const QString &name) const
 // лише прості дії «тримай» рівно з цією кнопкою (без «лише в прицілі» і без стіків). "" — такої клавіші нема.
 QString AnyPlayInput::KeyForButton(const QString &button) const
 {
+	// значки стіків у підказках гри («ПРОКРУТКА (R)»): правий стік — миша, лівий — клавіші руху з поточного режиму
+	if(button == QLatin1String("RSTICK"))
+		return QStringLiteral("Mouse");
+	if(button == QLatin1String("LSTICK"))
+	{
+		QString dir[4];   // вгору, вліво, вниз, вправо
+		for(const auto &p : profiles)
+		{
+			if(p.id != current_profile)
+				continue;
+			for(const auto &b : p.bindings)
+			{
+				if(b.key.isEmpty() || b.kind != APBinding::Kind::Hold || b.when || b.out.buttons || b.out.rx || b.out.ry)
+					continue;
+				const int d = b.out.ly < -0.5f && !b.out.lx ? 0 : b.out.lx < -0.5f && !b.out.ly ? 1
+				            : b.out.ly > 0.5f && !b.out.lx ? 2 : b.out.lx > 0.5f && !b.out.ly ? 3 : -1;
+				if(d >= 0 && dir[d].isEmpty())
+					dir[d] = b.key;
+			}
+		}
+		if(dir[0] == QLatin1String("W") && dir[1] == QLatin1String("A") && dir[2] == QLatin1String("S") && dir[3] == QLatin1String("D"))
+			return QStringLiteral("WASD");
+		if(!dir[1].isEmpty() && !dir[3].isEmpty())   // у транспорті лівий стік — кермо
+			return dir[1] + QLatin1Char('/') + dir[3];
+		return QString();
+	}
 	const uint32_t bit = ButtonFromName(button);
 	if(!bit)
 		return QString();
@@ -1752,7 +1778,7 @@ QString AnyPlayInput::DisplayName(const QString &key)
 {
 	static const QHash<QString, QString> names = {
 		{"MouseLeft", QT_TR_NOOP("ЛКМ")}, {"MouseRight", QT_TR_NOOP("ПКМ")}, {"MouseMiddle", QT_TR_NOOP("СКМ")},
-		{"Mouse4", QT_TR_NOOP("Миша 4")}, {"Mouse5", QT_TR_NOOP("Миша 5")},
+		{"Mouse", QT_TR_NOOP("Миша")}, {"Mouse4", QT_TR_NOOP("Миша 4")}, {"Mouse5", QT_TR_NOOP("Миша 5")},
 		{"WheelUp", QT_TR_NOOP("Колесо↑")}, {"WheelDown", QT_TR_NOOP("Колесо↓")},
 		{"Space", QT_TR_NOOP("Пробіл")},
 		{"Up", "↑"}, {"Down", "↓"}, {"Left", "←"}, {"Right", "→"},

@@ -140,7 +140,75 @@ Item {
     }
 
     function showStreamView() {
-        stack.replace(stack.get(0), streamViewComponent);
+        // 190.2: якщо попередня зміна сторінки ще йде, без анімації (накладені анімації StackView лишали «привида»)
+        if (stack.busy)
+            stack.replace(stack.get(0), streamViewComponent, {}, StackView.Immediate);
+        else
+            stack.replace(stack.get(0), streamViewComponent);
+    }
+
+    // 190.2: на Mac після перемикання робочих столів у грі було дві копії інтерфейсу: усі спливні написи двічі,
+    // а меню паузи вужче за екран і зсунуте. Друга копія — сторінка, яку StackView прибрав, але не сховав
+    // (стара гра зі старим розміром вікна), або сторінка/корінь, які не отримали новий розмір вікна.
+    // Тут ховаємо зайві сторінки й вирівнюємо розміри. Що саме знайшли — у журнал ([anyplay-ui]).
+    function anyplayFixStack(why) {
+        if (Chiaki.window && Chiaki.window.width > 0 && Chiaki.window.height > 0
+                && (Math.abs(root.width - Chiaki.window.width) > 1 || Math.abs(root.height - Chiaki.window.height) > 1)) {
+            console.warn("[anyplay-ui] " + why + ": розмір інтерфейсу " + root.width + "x" + root.height
+                         + " замість " + Chiaki.window.width + "x" + Chiaki.window.height + ", вирівнюю");
+            root.width = Chiaki.window.width;
+            root.height = Chiaki.window.height;
+        }
+        if (stack.busy)
+            return;
+        const cur = stack.currentItem;
+        let hid = false;
+        const lists = [stack.children, stack.contentItem ? stack.contentItem.children : []];
+        for (let l = 0; l < lists.length; ++l) {
+            for (let i = 0; i < lists[l].length; ++i) {
+                const c = lists[l][i];
+                if (!c || c === cur || c === stack.contentItem || c === stack.background || !c.visible)
+                    continue;
+                if (c.StackView.index >= 0)   // ще в стеку (під діалогом) — ним керує StackView
+                    continue;
+                console.warn("[anyplay-ui] " + why + ": ховаю зайву сторінку " + c + " " + c.width + "x" + c.height);
+                c.visible = false;
+                c.enabled = false;
+                c.focus = false;
+                hid = true;
+            }
+        }
+        if (cur && cur.StackView.status === StackView.Active
+                && (Math.abs(cur.width - stack.width) > 1 || Math.abs(cur.height - stack.height) > 1)) {
+            console.warn("[anyplay-ui] " + why + ": сторінка " + cur.width + "x" + cur.height
+                         + " замість " + stack.width + "x" + stack.height + ", вирівнюю");
+            cur.x = 0;
+            cur.y = 0;
+            cur.width = stack.width;
+            cur.height = stack.height;
+        }
+        if (hid && cur)
+            cur.forceActiveFocus();
+    }
+
+    Connections {
+        target: Chiaki.window
+        function onWidthChanged() { anyplayFixTimer.restart(); }
+        function onHeightChanged() { anyplayFixTimer.restart(); }
+        function onVisibilityChanged() { anyplayFixTimer.restart(); }
+        function onActiveChanged() { anyplayFixTimer.restart(); }
+    }
+    // після зміни вікна — трохи згодом, коли Mac закінчить перемикання; під час гри ще й раз на 2 с
+    Timer {
+        id: anyplayFixTimer
+        interval: 300
+        onTriggered: root.anyplayFixStack("вікно змінилось")
+    }
+    Timer {
+        interval: 2000
+        repeat: true
+        running: !!Chiaki.session
+        onTriggered: root.anyplayFixStack("перевірка")
     }
 
     function showPsnView() {
@@ -269,6 +337,7 @@ Item {
         hoverEnabled: false
         initialItem: mainViewComponent
         font.pixelSize: 20
+        onBusyChanged: if (!busy) root.anyplayFixStack("сторінку змінено")
 
         replaceEnter: Transition {
             PropertyAnimation {

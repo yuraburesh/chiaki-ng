@@ -1019,7 +1019,10 @@ bool StreamSession::HandleMouseWheelEvent(QWheelEvent *event)
 		if(qAbs(anyplay_wheel_accum) < 120)
 			return true;
 		anyplay_wheel_accum = 0;
-		// 20.12: гра просить прокрутити правим стіком (телефон, риболовля) — коліщатко й тачпад ведуть стік
+		// 20.12: риболовля «СМАТЫВАТЬ (R по колу)» — коліщатко й тачпад крутять правий стік по колу
+		if(anyplay->ReelPromptActive())
+			return anyplay->ReelStep();
+		// 20.12: гра просить прокрутити правим стіком (телефон) — коліщатко й тачпад ведуть стік
 		if(anyplay->ScrollPromptActive())
 			return anyplay->ScrollStick(delta > 0 ? 1 : -1);
 		return anyplay->Tap(delta > 0 ? QStringLiteral("WheelUp") : QStringLiteral("WheelDown"));

@@ -1610,7 +1610,8 @@ Item {
                 id: bottomBox
                 visible: root.big
                 width: page.cw
-                height: visible ? Math.round(40 * root.k) : 0
+                // кнопка «Змінити клавіші» у меню гри не стискається нижче свого розміру (текст вилазив за кнопку)
+                height: visible ? Math.max(Math.round(40 * root.k), armBtn.visible ? armBtn.implicitHeight + 8 : 0) : 0
                 radius: 10
                 color: root.armed ? "#147fe6ff" : "#0dffffff"
                 border.width: 1; border.color: root.armed ? "#807fe6ff" : "#2effffff"

@@ -9196,7 +9196,7 @@ void QmlMainWindow::setKeyHintsActive(bool on)
     key_hints_on = on;
     if (!key_hint_timer) {
         key_hint_timer = new QTimer(this);
-        key_hint_timer->setInterval(300);
+        key_hint_timer->setInterval(250);
         connect(key_hint_timer, &QTimer::timeout, this, &QmlMainWindow::keyHintScanTick);
     }
     if (on) {
@@ -9364,13 +9364,18 @@ void QmlMainWindow::pollKeyHintDownload()
         QVariantList rows;
         for (const APHintRow &r : found) {
             QStringList buttons;
-            for (const APHintGlyph &g : r.glyphs)
+            double min_score = 1;
+            for (const APHintGlyph &g : r.glyphs) {
                 buttons << QString::fromStdString(g.button);
+                min_score = qMin(min_score, double(g.score));
+            }
             QVariantMap row;
             row[QStringLiteral("buttons")] = buttons;
             row[QStringLiteral("x")] = wx(r.text_left);
             row[QStringLiteral("y")] = wy(r.y);
             row[QStringLiteral("h")] = (2.0 * r.r / h) * (vy1 - vy0);
+            row[QStringLiteral("weak")] = r.weak;
+            row[QStringLiteral("score")] = min_score;
             rows << row;
         }
         QStringList unknown_text;
@@ -9394,20 +9399,33 @@ void QmlMainWindow::pollKeyHintDownload()
     });
 }
 
-// Підказка з'являється, коли її знайдено двічі поспіль, і зникає після двох промахів: без блимання від
-// одного невдалого знімка і без випадкових підказок. Клавіші беруться з розкладки щоразу (режим міг змінитись).
+// Стійкість підказок (20.12: менше блимання й запізнення):
+// - дуже чіткий значок (збіг від 0,93) показується з першого знімка, звичайний — після двох;
+// - слабкий збіг (кадр стиснутий, значок в анімації) нову підказку не показує, лише втримує вже наявну;
+// - якщо в рядку знайшлась лише частина значків (R2 замість L2 R2), це та сама підказка, а не нова;
+// - підказка зникає після трьох промахів поспіль (~0,75 с), тож один невдалий знімок її не гасить.
+// Клавіші беруться з розкладки щоразу (режим міг змінитись).
 void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
 {
     // 180: гра просить L2/R2 («ПОДНЯТЬ (L2)(R2)» біля штанги) — міні-гра, автоматика транспорту не має вмикати «Транспорт»
     if (session) {
         bool triggers = false;
         for (const QVariant &v : rows) {
-            const QStringList b = v.toMap().value(QStringLiteral("buttons")).toStringList();
+            const QVariantMap row = v.toMap();
+            if (row.value(QStringLiteral("weak")).toBool())
+                continue;
+            const QStringList b = row.value(QStringLiteral("buttons")).toStringList();
             triggers |= b.contains(QStringLiteral("L2")) || b.contains(QStringLiteral("R2"));
         }
         if (triggers)
             session->NoteTriggerPrompt();
     }
+    auto subset = [](const QStringList &a, const QStringList &b) {   // усі кнопки a є в b
+        for (const QString &x : a)
+            if (!b.contains(x))
+                return false;
+        return true;
+    };
     QList<bool> matched(key_hint_tracks.size(), false);
     for (const QVariant &v : rows) {
         const QVariantMap row = v.toMap();
@@ -9416,13 +9434,29 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
         const double x = row.value(QStringLiteral("x")).toDouble();
         const double y = row.value(QStringLiteral("y")).toDouble();
         const double h = row.value(QStringLiteral("h")).toDouble();
+        const bool weak = row.value(QStringLiteral("weak")).toBool();
+        const bool sure = !weak && row.value(QStringLiteral("score")).toDouble() >= 0.93;
+        auto close_to = [&](const KeyHintTrack &t) { return qAbs(t.y - y) < qMax(0.02, t.h) && qAbs(t.x - x) < 0.08; };
         int found = -1;
-        for (int i = 0; i < key_hint_tracks.size() && found < 0; i++) {
-            const KeyHintTrack &t = key_hint_tracks[i];
-            if (!matched[i] && t.sig == sig && qAbs(t.y - y) < qMax(0.02, t.h) && qAbs(t.x - x) < 0.08)
+        for (int i = 0; i < key_hint_tracks.size() && found < 0; i++)
+            if (!matched[i] && key_hint_tracks[i].sig == sig && close_to(key_hint_tracks[i]))
                 found = i;
+        // частина значків того самого рядка або, навпаки, рядок доповнився
+        for (int i = 0; i < key_hint_tracks.size() && found < 0; i++) {
+            KeyHintTrack &t = key_hint_tracks[i];
+            if (matched[i] || !close_to(t))
+                continue;
+            if (subset(buttons, t.buttons)) {
+                found = i;
+            } else if (!weak && subset(t.buttons, buttons)) {
+                t.sig = sig;
+                t.buttons = buttons;
+                found = i;
+            }
         }
         if (found < 0) {
+            if (weak)
+                continue;   // слабкий збіг нову підказку не відкриває
             KeyHintTrack t;
             t.sig = sig;
             t.buttons = buttons;
@@ -9437,16 +9471,17 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
         t.x = x; t.y = y; t.h = h;
         t.hits++;
         t.misses = 0;
+        t.sure = t.sure || sure;
     }
     for (int i = key_hint_tracks.size() - 1; i >= 0; i--) {
         if (matched.value(i))
             continue;
-        if (++key_hint_tracks[i].misses >= 2)
+        if (++key_hint_tracks[i].misses >= 3)
             key_hint_tracks.removeAt(i);
     }
     QVariantList out;
     for (const KeyHintTrack &t : key_hint_tracks) {
-        if (t.hits < 2 || !session)
+        if ((t.hits < 2 && !t.sure) || !session)
             continue;
         QStringList keys;
         for (const QString &b : t.buttons) {

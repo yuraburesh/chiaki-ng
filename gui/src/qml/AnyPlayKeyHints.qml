@@ -26,55 +26,91 @@ Item {
     readonly property bool scan: gta6 && (enabledByUser || root.opts["auto_vehicle"] !== false)
         && !hidden && !!Chiaki.session && !Chiaki.session.gamepadMode && Chiaki.window.hasVideo
     onScanChanged: Chiaki.window.setKeyHintsActive(scan)
-    Component.onCompleted: Chiaki.window.setKeyHintsActive(scan)
+    Component.onCompleted: { Chiaki.window.setKeyHintsActive(scan); sync(); }
     Component.onDestruction: Chiaki.window.setKeyHintsActive(false)
 
     visible: scan && enabledByUser && Chiaki.window.keyHints.length > 0
 
+    // 20.12: рядки оновлюються на місці, а не створюються наново при кожному знімку — без блимання,
+    // підказка біля предмета плавно їде за камерою
+    ListModel { id: hintModel }
+    function sync() {
+        const list = root.visible ? Chiaki.window.keyHints : [];
+        const seen = {};
+        const rows = [];
+        for (let i = 0; i < list.length; i++) {
+            const base = list[i].buttons.join("+");
+            seen[base] = (seen[base] || 0) + 1;
+            rows.push({ uid: base + "#" + seen[base], hx: list[i].x, hy: list[i].y, hh: list[i].h, keysText: list[i].keys.join("\n") });
+        }
+        for (let i = hintModel.count - 1; i >= 0; i--)
+            if (!rows.some(r => r.uid === hintModel.get(i).uid))
+                hintModel.remove(i);
+        for (const r of rows) {
+            let at = -1;
+            for (let i = 0; i < hintModel.count && at < 0; i++)
+                if (hintModel.get(i).uid === r.uid)
+                    at = i;
+            if (at < 0)
+                hintModel.append(r);
+            else
+                hintModel.set(at, r);
+        }
+    }
+    Connections { target: Chiaki.window; function onKeyHintsChanged() { root.sync(); } }
+    onVisibleChanged: sync()
+
     Repeater {
-        model: root.visible ? Chiaki.window.keyHints : []
+        model: hintModel
         Row {
             id: hintRow
-            required property var modelData
+            required property real hx
+            required property real hy
+            required property real hh
+            required property string keysText
             // висота клавіші — як значок гри, щоб читалось однаково
-            readonly property real capH: Math.max(20, Math.round(modelData.h * root.height * 0.92))
-            spacing: Math.round(capH * 0.18)
-            x: Math.round(modelData.x * root.width - width - capH * 0.4)
-            y: Math.round(modelData.y * root.height - capH / 2)
+            readonly property real capH: Math.max(20, Math.round(hh * root.height))
+            readonly property var keys: keysText.split("\n")
+            // один розмір літер і одна ширина клавіш у рядку: «ПКМ» і «ЛКМ» поруч однакові
+            readonly property int fontPx: Math.round(capH * 0.52)
+            FontMetrics { id: fm; font.family: ap.display; font.weight: Font.Bold; font.pixelSize: hintRow.fontPx }
+            readonly property real capW: {
+                let w = 0;
+                for (const k of keys)
+                    w = Math.max(w, fm.advanceWidth(k.toUpperCase()));
+                return Math.max(capH, Math.round(w + capH * 0.62));
+            }
+            spacing: Math.round(capH * 0.22)
+            x: Math.round(hx * root.width - width - capH * 0.4)
+            y: Math.round(hy * root.height - capH / 2)
             Behavior on x { NumberAnimation { duration: 90 } }
             Behavior on y { NumberAnimation { duration: 90 } }
             opacity: 0
             Component.onCompleted: opacity = 1
-            Behavior on opacity { NumberAnimation { duration: 140 } }
+            Behavior on opacity { NumberAnimation { duration: 120 } }
 
             Repeater {
-                model: hintRow.modelData.keys
+                model: hintRow.keys
+                // 20.12: у стилі значків гри — біла клавіша в чорній обвідці, чорні великі літери,
+                // висота точно як у значка кнопки PS поруч
                 Rectangle {
                     required property string modelData
                     height: hintRow.capH
-                    width: Math.max(height, keyText.implicitWidth + height * 0.55)
-                    radius: Math.round(height * 0.24)
-                    color: "#e6120c1c"
-                    border.width: Math.max(1.5, height * 0.07)
-                    border.color: "#f2ffffff"
-                    Rectangle {   // рожево-помаранчева смужка знизу: видно, що це підказка AnyPlay, а не гри
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: parent.border.width + 1 }
-                        height: Math.max(2, Math.round(parent.height * 0.08))
-                        radius: height / 2
-                        gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: ap.accentA } GradientStop { position: 1; color: ap.accentB } }
-                    }
+                    width: hintRow.capW
+                    radius: Math.round(height * 0.3)
+                    color: "#f4f4f4"
+                    border.width: Math.max(2, Math.round(height * 0.1))
+                    border.color: "#0b0b0b"
                     Text {
                         id: keyText
                         anchors.centerIn: parent
-                        anchors.verticalCenterOffset: -Math.round(parent.height * 0.03)
+                        anchors.verticalCenterOffset: -Math.round(parent.height * 0.02)
                         text: modelData
-                        color: "white"
-                        style: Text.Outline
-                        styleColor: "black"
+                        color: "#0b0b0b"
                         font.family: ap.display
                         font.weight: Font.Bold
                         font.capitalization: Font.AllUppercase
-                        font.pixelSize: Math.round(hintRow.capH * (modelData.length > 3 ? 0.46 : 0.56))
+                        font.pixelSize: hintRow.fontPx
                     }
                 }
             }

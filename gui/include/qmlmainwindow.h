@@ -528,7 +528,7 @@ private:
     bool key_hint_inflight = false;                           // лише головний потік
     qint64 key_hint_asked_ms = 0;                             // лише головний потік
     QTimer *key_hint_timer = nullptr;
-    struct KeyHintTrack { QString sig; double x = 0, y = 0, h = 0; QStringList buttons; int hits = 0, misses = 0; };
+    struct KeyHintTrack { QString sig; double x = 0, y = 0, h = 0; QStringList buttons; int hits = 0, misses = 0; bool sure = false; };
     QList<KeyHintTrack> key_hint_tracks;                      // лише головний потік
     QVariantList key_hints;                                   // лише головний потік
     QSet<QString> key_hint_unknown_logged;                    // лише головний потік

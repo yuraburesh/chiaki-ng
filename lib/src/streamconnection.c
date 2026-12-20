@@ -93,6 +93,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_init(ChiakiStreamConnecti
 	stream_connection->video_receiver = NULL;
 	stream_connection->audio_receiver = NULL;
 	stream_connection->haptics_receiver = NULL;
+	memset(stream_connection->anyplay_audio_types_seen, 0, sizeof(stream_connection->anyplay_audio_types_seen));
 
 	err = chiaki_mutex_init(&stream_connection->feedback_sender_mutex, false);
 	if(err != CHIAKI_ERR_SUCCESS)
@@ -1233,6 +1234,20 @@ static ChiakiErrorCode stream_connection_send_disconnect(ChiakiStreamConnection 
 static void stream_connection_takion_av(ChiakiStreamConnection *stream_connection, ChiakiTakionAVPacket *packet)
 {
 	chiaki_gkcrypt_decrypt(stream_connection->gkcrypt_remote, packet->key_pos + CHIAKI_GKCRYPT_BLOCK_SIZE, packet->data, packet->data_size);
+
+	if(!packet->is_video)
+	{
+		// AnyPlay: кожен новий тип аудіо — один рядок у журнал. 0x02 — тактильний звук; якщо колись прийде
+		// інший (наприклад, звук для динаміка джойстика), побачимо його тут
+		const uint8_t t = packet->audio_type;
+		uint32_t *seen = &stream_connection->anyplay_audio_types_seen[t >> 5];
+		if(!(*seen & (1u << (t & 31))))
+		{
+			*seen |= 1u << (t & 31);
+			CHIAKI_LOGI(stream_connection->log, "[anyplay-audio] новий аудіопотік: тип 0x%02x, кодек %u, %zu байт",
+				(unsigned)t, (unsigned)packet->codec, packet->data_size);
+		}
+	}
 
 	if(packet->is_video)
 		chiaki_video_receiver_av_packet(stream_connection->video_receiver, packet);

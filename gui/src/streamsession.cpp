@@ -4,6 +4,7 @@
 #include <settings.h>
 #include <controllermanager.h>
 #include "anyplaylive.h"
+#include "anyplaybthaptics.h"
 
 #include <chiaki/base64.h>
 #include <chiaki/streamconnection.h>
@@ -857,6 +858,9 @@ StreamSession::~StreamSession()
 		SDL_CloseAudioDevice(haptics_output);
 		haptics_output = 0;
 	}
+	StopBtHaptics();
+	delete bt_haptics;
+	bt_haptics = nullptr;
 	if (haptics_resampler_buf)
 	{
 		free(haptics_resampler_buf);
@@ -1636,6 +1640,7 @@ void StreamSession::UpdateMenuButton(uint32_t buttons)
 void StreamSession::UpdateGamepads()
 {
 #if CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER
+	bool dualsense_removed = false;
 	for(auto controller_id : controllers.keys())
 	{
 		auto controller = controllers[controller_id];
@@ -1646,12 +1651,28 @@ void StreamSession::UpdateGamepads()
 			if (controller->IsDualSense() || controller->IsDualSenseEdge())
 			{
 				DisconnectHaptics();
+				// AnyPlay: Bluetooth-вібрацію теж зупиняємо; якщо лишився інший DualSense, вона перезапуститься нижче
+				StopBtHaptics();
+				dualsense_removed = true;
 			}
 			if (!controller->IsHandheld() && !controller->IsSteamVirtualUnmasked())
 			{
 				haptics_handheld++;
 			}
 			controller->Unref();
+		}
+	}
+
+	if(dualsense_removed)
+	{
+		for(auto controller : controllers)
+		{
+			if(controller->IsDualSense() || controller->IsDualSenseEdge())
+			{
+				const quint64 generation = ++bt_haptics_generation;
+				QTimer::singleShot(1500, this, [this, generation] { StartBtHaptics(generation); });
+				break;
+			}
 		}
 	}
 
@@ -1700,6 +1721,12 @@ void StreamSession::UpdateGamepads()
 				controller->SetDualsenseMic(muted);
 				if(this->haptics_output > 0)
 					continue;
+				// AnyPlay: через Bluetooth звукового пристрою немає — тактильний звук піде звітами HID (якщо
+				// джойстик під'єднано кабелем, звуковий пристрій відкриється раніше і це не знадобиться)
+				{
+					const quint64 generation = ++bt_haptics_generation;
+					QTimer::singleShot(1500, this, [this, generation] { StartBtHaptics(generation); });
+				}
 				// Connect haptics audio device with a delay to give the sound system time to set up
 				QTimer::singleShot(1000, this, &StreamSession::WaitHaptics);
 			}
@@ -2296,6 +2323,9 @@ void StreamSession::InitHaptics()
 	haptics_resampler_buf = (uint8_t*) calloc(haptics_cvt.len * haptics_cvt.len_mult, sizeof(uint8_t));
 	if(!haptics_resampler_buf)
 		CHIAKI_LOGE(log.GetChiakiLog(),"Haptics resampler buf could not be allocated");
+	// AnyPlay: створюємо тут, до початку потоку мережі (він читає вказівник у PushHapticsFrame)
+	if(!bt_haptics)
+		bt_haptics = new AnyPlayBtHaptics(log.GetChiakiLog());
 }
 
 void StreamSession::DisconnectHaptics()
@@ -2320,12 +2350,12 @@ void StreamSession::ConnectRumbleHaptics()
 	connect(rumble_haptics_timer, &QTimer::timeout, this, [this]{
 		bool changed = false;
 		uint32_t strength = 0;
+		// AnyPlay: найсильніший пакет, а не середнє — інакше коротке клацання (10 мс) розмивалось утричі
 		for(size_t i = 0; i < RUMBLE_HAPTICS_PACKETS_PER_RUMBLE; i++)
 		{
 			if(!rumble_haptics.isEmpty())
-				strength += rumble_haptics.dequeue();
+				strength = qMax<uint32_t>(strength, rumble_haptics.dequeue());
 		}
-		strength /= RUMBLE_HAPTICS_PACKETS_PER_RUMBLE;
 		QMetaObject::invokeMethod(this, [this, strength]() {
 			for(auto controller : controllers)
 			{
@@ -2351,6 +2381,37 @@ void StreamSession::QueueRumbleHaptics(uint16_t strength)
 	if(!rumble_haptics_connected)
 		return;
 	rumble_haptics.enqueue(strength);
+}
+
+void StreamSession::StartBtHaptics(quint64 generation)
+{
+	if(generation != bt_haptics_generation)
+		return;
+	// Кабель: вібрацію вже грає звуковий пристрій джойстика. Без буфера — функції DualSense вимкнені.
+	if(haptics_output > 0 || !haptics_resampler_buf)
+		return;
+	if(!bt_haptics)
+		bt_haptics = new AnyPlayBtHaptics(log.GetChiakiLog());
+	if(bt_haptics->IsActive())
+		return;
+	if(!bt_haptics->Start())
+	{
+		CHIAKI_LOGI(log.GetChiakiLog(), "[anyplay-haptics] DualSense через Bluetooth не знайдено, вібрація моторами");
+		return;
+	}
+	// Якщо до цього встигла попрацювати «моторна» вібрація, джойстик ще в її режимі — повертаємо котушки
+	for(auto controller : controllers)
+	{
+		if(controller->IsDualSense() || controller->IsDualSenseEdge())
+			controller->RestoreAudioHaptics();
+	}
+}
+
+void StreamSession::StopBtHaptics()
+{
+	bt_haptics_generation++;
+	if(bt_haptics)
+		bt_haptics->Stop();
 }
 
 void StreamSession::ConnectHaptics()
@@ -2391,6 +2452,7 @@ void StreamSession::ConnectHaptics()
 			continue;
 		}
 		SDL_PauseAudioDevice(haptics_output, 0);
+		StopBtHaptics();
 		CHIAKI_LOGI(log.GetChiakiLog(), "Haptics Audio Device '%s' opened with %d channels @ %d Hz, buffer size %u (driver=%s)", device_name, have.channels, have.freq, have.size, SDL_GetCurrentAudioDriver());
 		QMetaObject::invokeMethod(this, [this]() {
 			const uint8_t clear_effect[10] = { 0 };
@@ -2764,6 +2826,23 @@ void StreamSession::PushHapticsFrame(uint8_t *buf, size_t buf_size)
 		return;
 	}
 #endif
+	// AnyPlay: DualSense через Bluetooth — той самий тактильний звук, що й через кабель, лише звітами HID.
+	// Так доходять і найдрібніші клацання (гортання телефону), які «моторна» вібрація губила.
+	if(haptics_output == 0 && bt_haptics && bt_haptics->IsActive())
+	{
+		if(ps5_rumble_intensity < 0 || haptic_override < 0.01)
+			return;
+		int16_t frame[256];
+		const size_t total = buf_size / sizeof(int16_t);
+		for(size_t done = 0; done < total;)
+		{
+			const size_t n = qMin<size_t>(total - done, 256);
+			memcpy(frame, buf + done * sizeof(int16_t), n * sizeof(int16_t));
+			bt_haptics->Push(frame, n / 2, static_cast<float>(haptic_override));
+			done += n;
+		}
+		return;
+	}
 	if((rumble_haptics_intensity != RumbleHapticsIntensity::Off) && haptics_output == 0)
 	{
 		int16_t amplitudel = 0, amplituder = 0;
@@ -2973,7 +3052,14 @@ void StreamSession::Event(ChiakiEvent *event)
 #endif
 						continue;
 					if(controller->IsDualSense() || controller->IsDualSenseEdge())
-						controller->SetRumble(left, right);
+					{
+						// AnyPlay: кінець вібрації моторами — повертаємо джойстику тактильний звук, інакше він
+						// лишався в режимі моторів і дрібні клацання (меню, телефон) не відчувались
+						if(left == 0 && right == 0)
+							controller->RestoreAudioHaptics();
+						else
+							controller->SetRumble(left, right);
+					}
 					else
 						controller->SetRumble(left_adj, right_adj);
 				}

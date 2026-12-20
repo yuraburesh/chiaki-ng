@@ -38,6 +38,7 @@ typedef struct chiaki_takion_av_packet_t
 	bool uses_nalu_info_structs;
 	bool is_video;
 	bool is_haptics;
+	uint8_t audio_type; // AnyPlay: байт типу аудіо з пакета (0x02 — тактильний звук DualSense)
 	ChiakiSeqNum16 unit_index;
 	uint16_t units_in_frame_total; // source + units_in_frame_fec
 	uint16_t units_in_frame_fec;

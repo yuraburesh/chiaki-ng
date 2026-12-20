@@ -42,6 +42,8 @@ typedef struct chiaki_stream_connection_t
 	ChiakiAudioReceiver *audio_receiver;
 	ChiakiVideoReceiver *video_receiver;
 	ChiakiAudioReceiver *haptics_receiver;
+	// AnyPlay: які типи аудіопотоків уже бачили (для журналу: чи шле PS5 окремо звук динаміка джойстика)
+	uint32_t anyplay_audio_types_seen[8];
 	double packet_loss_max;
 	uint8_t motion_counter[4];
 	uint8_t led_state[3];

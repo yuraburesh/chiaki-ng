@@ -69,6 +69,8 @@ typedef struct haptic_packet_t
 class SdeckHapticsWorker;
 #endif
 
+class AnyPlayBtHaptics;
+
 	struct StreamSessionConnectInfo
 	{
 		Settings *settings;
@@ -346,6 +348,9 @@ class StreamSession : public QObject
 		size_t haptics_retry_attempt = 0;
 		SDL_AudioCVT haptics_cvt;
 		uint8_t *haptics_resampler_buf;
+		// AnyPlay: тактильний звук у DualSense через Bluetooth (дрібні клацання, як з приставки)
+		AnyPlayBtHaptics *bt_haptics = nullptr;
+		quint64 bt_haptics_generation = 0;
 		MicBuf mic_buf;
 		QMutex mic_ring_mutex;
 		QByteArray mic_ring_buf;
@@ -387,6 +392,8 @@ class StreamSession : public QObject
 		void Event(ChiakiEvent *event);
 		void DisconnectHaptics();
 		void ConnectHaptics();
+		void StartBtHaptics(quint64 generation);
+		void StopBtHaptics();
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
 		void ConnectSdeckHaptics();
 		void StopSdeckHaptics();

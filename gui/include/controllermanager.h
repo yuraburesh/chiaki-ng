@@ -133,6 +133,8 @@ class Controller : public QObject
 		void SetTriggerEffects(uint8_t type_left, const uint8_t *data_left, uint8_t type_right, const uint8_t *data_right);
 		void SetDualsenseMic(bool on);
 		void SetHapticRumble(uint16_t left, uint16_t right);
+		// AnyPlay: зупинити «моторну» вібрацію й повернути DualSense тактильний звук (котушки), не чіпаючи курків
+		void RestoreAudioHaptics();
 		void StartUpdatingMapping();
 		void IsUpdatingMappingButton(bool is_updating_mapping_button);
 		void EnableAnalogStickMapping(bool enabled);

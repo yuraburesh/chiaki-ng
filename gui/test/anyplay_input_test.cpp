@@ -871,6 +871,51 @@ static void test_gym()
 	}
 }
 
+// 20.12: риболовля — «СМАТЫВАТЬ (R по колу)», «ВЫВАЖИВАТЬ (‹L›)», курки напружені від вудки
+static void test_fishing()
+{
+	const AnyPlayVehicleRules gta6 = AnyPlayVehicleRulesGta6();
+	{
+		// риба клюнула: опір на курках, а на екрані стік по колу — транспорт не вмикається, поки видно
+		AnyPlayVehicleDetector d;
+		d.Reset(gta6, false, 0);
+		d.Interact(1000);   // △ біля води
+		d.TakeLog();
+		for(int64_t t = 2000; t <= 30000; t += 100)
+		{
+			if(t % 300 == 0)
+				d.ActivityPrompt(t);
+			if(t == 2500)
+				Feed(d, RES, RES, t);
+			CHECK(d.Tick(t) == 0 && !d.in_vehicle);
+		}
+		CHECK(LogHas(d, "риболовля"));
+		// рибу витягли: підказки й опір зникли — пішки
+		Feed(d, OFF, OFF, 30500);
+		CHECK(d.Tick(31000) == 0 && !d.in_vehicle);
+	}
+	{
+		// м'якше за L2/R2: після відмички (стік по колу) звичайна посадка в машину працює
+		AnyPlayVehicleDetector d;
+		d.Reset(gta6, false, 0);
+		d.Interact(1000);
+		d.ActivityPrompt(1500);
+		CHECK(d.Tick(2000) == 0);
+		Feed(d, RES, RES, 4000);   // сів через 2,5 с після відмички
+		CHECK(d.Tick(4100) == +1 && d.in_vehicle);
+	}
+	{
+		// у машині стік по колу на екрані режим не чіпає
+		AnyPlayVehicleDetector d;
+		d.Reset(gta6, false, 0);
+		d.Interact(1000);
+		Feed(d, RES, RES, 1500);
+		CHECK(d.Tick(1600) == +1);
+		d.ActivityPrompt(2000);
+		CHECK(d.Tick(2000) == 0 && d.in_vehicle);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	verbose = argc > 1 && std::string(argv[1]) == "-v";
@@ -882,6 +927,7 @@ int main(int argc, char **argv)
 	test_journal119();
 	test_input4();
 	test_gym();
+	test_fishing();
 	if(failures)
 	{
 		std::printf("%d з %d перевірок не пройшли\n", failures, checks);

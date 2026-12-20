@@ -9409,16 +9409,21 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
 {
     // 180: гра просить L2/R2 («ПОДНЯТЬ (L2)(R2)» біля штанги) — міні-гра, автоматика транспорту не має вмикати «Транспорт»
     if (session) {
-        bool triggers = false;
+        bool triggers = false, activity = false;
         for (const QVariant &v : rows) {
             const QVariantMap row = v.toMap();
             if (row.value(QStringLiteral("weak")).toBool())
                 continue;
             const QStringList b = row.value(QStringLiteral("buttons")).toStringList();
             triggers |= b.contains(QStringLiteral("L2")) || b.contains(QStringLiteral("R2"));
+            // 20.12: риболовля — «СМАТЫВАТЬ (R по колу)», «ВЫВАЖИВАТЬ (‹L›)»
+            activity |= b.contains(QStringLiteral("RSTICK_ROT")) || b.contains(QStringLiteral("LSTICK_ROT"))
+                || b.contains(QStringLiteral("LSTICK_LR"));
         }
         if (triggers)
             session->NoteTriggerPrompt();
+        if (activity)
+            session->NoteActivityPrompt();
     }
     auto subset = [](const QStringList &a, const QStringList &b) {   // усі кнопки a є в b
         for (const QString &x : a)

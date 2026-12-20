@@ -12,7 +12,7 @@
 
 struct APHintGlyph
 {
-	std::string button;   // CROSS, MOON, BOX, PYRAMID, L1, R1, L2, R2, LSTICK, RSTICK
+	std::string button;   // CROSS, MOON, BOX, PYRAMID, L1, R1, L2, R2, LSTICK, RSTICK, LSTICK_LR, RSTICK_ROT
 	float x = 0, y = 0;   // центр значка (пікселі шматка)
 	float r = 0;          // радіус сірого кільця
 	float score = 0;      // збіг зі зразком 0..1

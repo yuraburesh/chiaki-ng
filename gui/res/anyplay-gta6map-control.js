@@ -3,7 +3,9 @@
    коліщатко, клац) у сторінці. Лежить на сервері бота (/app/gta6map/control.js), тож правки не потребують нових збірок.
    Програма на комп'ютері вставляє текст скрипта (на початку var __apLang, __apServer); Android і iPhone вставляють
    <script src="…/control.js?lang=uk&host=mobile&api=…"> у рамку, якій сторінка меню дала ім'я anyplay|мова|сервер.
-   Повідомлення програмі: console.log("anyplay:back") — назад у меню паузи, "anyplay:game" — одразу в гру. */
+   Повідомлення програмі: console.log("anyplay:back") — назад у меню паузи, "anyplay:game" — одразу в гру.
+   191: джойстик як на карті в самій GTA (приціл посередині, ✕ — місце і «Знайдено»); програма на комп'ютері передає
+   стан джойстика сама (window.__anyplayPad), бо вбудований браузер Qt джойстика не бачить. */
 (function () {
   'use strict';
   // лише на самій карті: на сторінках входу (Google тощо) нічого не чіпаємо, інакше вхід ламається
@@ -14,25 +16,25 @@
   var LANG = (me && me.searchParams.get('lang')) || window.__apLang || 'uk';
   var HOST = (me && me.searchParams.get('host')) || 'desktop';
   var TX = {
-    uk: { ls: 'Лівий стік', rs: 'Правий стік', pad: 'Джойстик', keys: 'Клавіатура', cur: 'курсор', pan: 'рухати карту', zoom: 'збільшити, зменшити', click: 'натиснути', back: 'назад у меню',
+    uk: { mk: 'відкрити місце, ще раз: «Знайдено»', fOn: 'Позначено як знайдене', fOff: 'Позначку «Знайдено» знято', ls: 'Лівий стік', rs: 'Правий стік', pad: 'Джойстик', keys: 'Клавіатура', cur: 'курсор', pan: 'рухати карту', zoom: 'збільшити, зменшити', click: 'натиснути', back: 'назад у меню',
       menu: 'список категорій', search: 'пошук', help: 'підказка', game: 'у гру', wheel: 'коліщатко або тачпад теж працюють',
       lang: 'мова сайту', auto: 'автопереклад', orig: 'Показати оригінал без перекладу', trn: 'Перекладати автоматично', langT: 'Мова сайту', hb: 'Підказки', close: 'Закрити', tp: 'Тачпад', pinch: 'щипок або коліщатко: зум', dpad: 'Хрестовина', helpT: 'показати або сховати підказки', hl: 'ці підказки' },
-    ru: { ls: 'Левый стик', rs: 'Правый стик', pad: 'Джойстик', keys: 'Клавиатура', cur: 'курсор', pan: 'двигать карту', zoom: 'приблизить, отдалить', click: 'нажать', back: 'назад в меню',
+    ru: { mk: 'открыть место, ещё раз: «Найдено»', fOn: 'Отмечено как найденное', fOff: 'Отметка «Найдено» снята', ls: 'Левый стик', rs: 'Правый стик', pad: 'Джойстик', keys: 'Клавиатура', cur: 'курсор', pan: 'двигать карту', zoom: 'приблизить, отдалить', click: 'нажать', back: 'назад в меню',
       menu: 'список категорий', search: 'поиск', help: 'подсказка', game: 'в игру', wheel: 'колесо мыши и тачпад тоже работают',
       lang: 'язык сайта', auto: 'автоперевод', orig: 'Показать оригинал без перевода', trn: 'Переводить автоматически', langT: 'Язык сайта', hb: 'Подсказки', close: 'Закрыть', tp: 'Тачпад', pinch: 'щипок или колесо: зум', dpad: 'Крестовина', helpT: 'показать или скрыть подсказки', hl: 'эти подсказки' },
-    pl: { ls: 'Lewa gałka', rs: 'Prawa gałka', pad: 'Pad', keys: 'Klawiatura', cur: 'kursor', pan: 'przesuń mapę', zoom: 'przybliż, oddal', click: 'kliknij', back: 'wróć do menu',
+    pl: { mk: 'otwórz miejsce, jeszcze raz: znalezione', fOn: 'Oznaczono jako znalezione', fOff: 'Usunięto oznaczenie', ls: 'Lewa gałka', rs: 'Prawa gałka', pad: 'Pad', keys: 'Klawiatura', cur: 'kursor', pan: 'przesuń mapę', zoom: 'przybliż, oddal', click: 'kliknij', back: 'wróć do menu',
       menu: 'lista kategorii', search: 'szukaj', help: 'pomoc', game: 'do gry', wheel: 'kółko myszy i touchpad też działają',
       lang: 'język strony', auto: 'tłumaczenie automatyczne', orig: 'Pokaż oryginał bez tłumaczenia', trn: 'Tłumacz automatycznie', langT: 'Język strony', hb: 'Podpowiedzi', close: 'Zamknij', tp: 'Touchpad', pinch: 'szczypanie lub kółko: zoom', dpad: 'Krzyżak', helpT: 'pokaż lub ukryj podpowiedzi', hl: 'te podpowiedzi' },
-    en: { ls: 'Left stick', rs: 'Right stick', pad: 'Gamepad', keys: 'Keyboard', cur: 'cursor', pan: 'move the map', zoom: 'zoom in, out', click: 'click', back: 'back to menu',
+    en: { mk: 'open place, again: mark found', fOn: 'Marked as found', fOff: 'Found mark removed', ls: 'Left stick', rs: 'Right stick', pad: 'Gamepad', keys: 'Keyboard', cur: 'cursor', pan: 'move the map', zoom: 'zoom in, out', click: 'click', back: 'back to menu',
       menu: 'category list', search: 'search', help: 'help', game: 'to the game', wheel: 'mouse wheel and touchpad work too',
       lang: 'site language', auto: 'auto-translated', orig: 'Show the original', trn: 'Translate automatically', langT: 'Site language', hb: 'Hints', close: 'Close', tp: 'Touchpad', pinch: 'pinch or wheel: zoom', dpad: 'D-pad', helpT: 'show or hide hints', hl: 'these hints' },
-    de: { ls: 'Linker Stick', rs: 'Rechter Stick', pad: 'Gamepad', keys: 'Tastatur', cur: 'Cursor', pan: 'Karte bewegen', zoom: 'zoomen', click: 'klicken', back: 'zurück zum Menü',
+    de: { mk: 'Ort öffnen, nochmal: gefunden', fOn: 'Als gefunden markiert', fOff: 'Markierung entfernt', ls: 'Linker Stick', rs: 'Rechter Stick', pad: 'Gamepad', keys: 'Tastatur', cur: 'Cursor', pan: 'Karte bewegen', zoom: 'zoomen', click: 'klicken', back: 'zurück zum Menü',
       menu: 'Kategorienliste', search: 'Suche', help: 'Hilfe', game: 'zum Spiel', wheel: 'Mausrad und Touchpad gehen auch',
       lang: 'Sprache der Seite', auto: 'automatisch übersetzt', orig: 'Original anzeigen', trn: 'Automatisch übersetzen', langT: 'Sprache der Seite', hb: 'Hilfe', close: 'Schließen', tp: 'Touchpad', pinch: 'Zwei Finger oder Rad: Zoom', dpad: 'Steuerkreuz', helpT: 'Hilfe zeigen oder ausblenden', hl: 'diese Hilfe' },
-    es: { ls: 'Stick izq.', rs: 'Stick der.', pad: 'Mando', keys: 'Teclado', cur: 'cursor', pan: 'mover el mapa', zoom: 'acercar, alejar', click: 'pulsar', back: 'volver al menú',
+    es: { mk: 'abrir lugar, otra vez: encontrado', fOn: 'Marcado como encontrado', fOff: 'Marca quitada', ls: 'Stick izq.', rs: 'Stick der.', pad: 'Mando', keys: 'Teclado', cur: 'cursor', pan: 'mover el mapa', zoom: 'acercar, alejar', click: 'pulsar', back: 'volver al menú',
       menu: 'lista de categorías', search: 'buscar', help: 'ayuda', game: 'al juego', wheel: 'la rueda y el touchpad también funcionan',
       lang: 'idioma del sitio', auto: 'traducción automática', orig: 'Mostrar el original', trn: 'Traducir automáticamente', langT: 'Idioma del sitio', hb: 'Ayuda', close: 'Cerrar', tp: 'Touchpad', pinch: 'pellizco o rueda: zoom', dpad: 'Cruceta', helpT: 'mostrar u ocultar la ayuda', hl: 'esta ayuda' },
-    pt: { ls: 'Analógico esq.', rs: 'Analógico dir.', pad: 'Controle', keys: 'Teclado', cur: 'cursor', pan: 'mover o mapa', zoom: 'aproximar, afastar', click: 'clicar', back: 'voltar ao menu',
+    pt: { mk: 'abrir local, de novo: encontrado', fOn: 'Marcado como encontrado', fOff: 'Marcação removida', ls: 'Analógico esq.', rs: 'Analógico dir.', pad: 'Controle', keys: 'Teclado', cur: 'cursor', pan: 'mover o mapa', zoom: 'aproximar, afastar', click: 'clicar', back: 'voltar ao menu',
       menu: 'lista de categorias', search: 'buscar', help: 'ajuda', game: 'ao jogo', wheel: 'roda do mouse e touchpad também funcionam',
       lang: 'idioma do site', auto: 'tradução automática', orig: 'Mostrar o original', trn: 'Traduzir automaticamente', langT: 'Idioma do site', hb: 'Dicas', close: 'Fechar', tp: 'Touchpad', pinch: 'pinça ou roda: zoom', dpad: 'Direcional', helpT: 'mostrar ou ocultar dicas', hl: 'estas dicas' }
   };
@@ -51,6 +53,18 @@
     + 'box-shadow:0 0 0 2px #ff4f8b,0 2px 10px #000a;z-index:2147483646;pointer-events:none;display:none;transition:transform .08s}'
     + '#ap-cur:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ff4f8b}'
     + '#ap-cur.down{transform:scale(.8)}'
+    // 191: приціл посередині карти, як на карті в самій GTA; рожевий, коли під ним є місце (✕ відкриє його)
+    + '#ap-cur.x{width:44px;height:44px;margin:-22px 0 0 -22px;border:2px solid currentColor;color:#fff;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009,0 0 14px #0008;'
+    + 'background:radial-gradient(circle,currentColor 0 2.5px,#0009 3px 4px,transparent 4.5px)}'
+    + '#ap-cur.x:after{width:64px;height:64px;margin:-32px;border-radius:0;background:linear-gradient(currentColor,currentColor) 50% 0/2px 11px no-repeat,'
+    + 'linear-gradient(currentColor,currentColor) 50% 100%/2px 11px no-repeat,linear-gradient(currentColor,currentColor) 0 50%/11px 2px no-repeat,'
+    + 'linear-gradient(currentColor,currentColor) 100% 50%/11px 2px no-repeat;filter:drop-shadow(0 0 1px #000)}'
+    + '#ap-cur.x.dim{opacity:.3}'
+    + '#ap-cur.x.hot{color:#ff4f8b;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009,0 0 18px #ff4f8b}'
+    + '#ap-toast{position:fixed;left:0;top:0;transform:translate(-50%,0);z-index:2147483646;pointer-events:none;padding:8px 14px;border-radius:10px;'
+    + 'background:#1b1230f2;color:#f5f3f7;border:1px solid #ffffff40;font:600 14px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;white-space:nowrap;'
+    + 'box-shadow:0 6px 20px #000a;opacity:0;transition:opacity .2s}#ap-toast.on{opacity:1}#ap-toast.ok{border-color:#2e9d5b;color:#7ee2a3}'
+    + '.ap-foc{outline:3px solid #8fe3ff!important;outline-offset:2px}'
     + '#ap-help{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:2147483645;background:#1b1230f2;color:#f5f3f7;'
     + 'border:1px solid #ffffff40;border-radius:14px;padding:14px 18px 16px;font:500 13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'box-shadow:0 8px 30px #000a;width:min(94vw,760px);box-sizing:border-box;transition:opacity .25s;opacity:0;pointer-events:none}'
@@ -72,12 +86,13 @@
   (document.head || document.documentElement).appendChild(css);
   var cur = document.createElement('div'); cur.id = 'ap-cur';
   var help = document.createElement('div'); help.id = 'ap-help';
-  function mount() { if (document.body && !cur.parentNode) { document.body.appendChild(cur); document.body.appendChild(help); } }
+  var toast = document.createElement('div'); toast.id = 'ap-toast';
+  function mount() { if (document.body && !cur.parentNode) { document.body.appendChild(cur); document.body.appendChild(help); document.body.appendChild(toast); } }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 
   var cx = innerWidth * 0.6, cy = innerHeight / 2, padOn = false;
   function place() { cur.style.left = cx + 'px'; cur.style.top = cy + 'px'; }
-  function showCur(on) { padOn = on; cur.style.display = on ? 'block' : 'none'; place(); }
+  function showCur(on) { padOn = on; cur.style.display = on ? 'block' : 'none'; if (!on) cur.classList.remove('x', 'hot'); place(); }
 
   // ── імітація миші ──
   function viewport() { return document.querySelector('.ol-viewport') || document.querySelector('canvas'); }
@@ -246,6 +261,8 @@
     if (typing()) { a.blur(); return; }
     var d = document.querySelector('[role=dialog] button[aria-label="Close"],[role=dialog] button[aria-label*="акрыть"],[role=dialog] button[aria-label*="lose"]');
     if (d) { d.click(); return; }
+    var pc = popup() && document.querySelector('.leonida-popup-close');   // картка місця на карті
+    if (pc) { pc.click(); return; }
     say('back');
   }
 
@@ -260,8 +277,8 @@
       return '<div class="it"><span class="ks">' + keys.map(function (x) { return '<kbd>' + x + '</kbd>'; }).join('') + '</span><span>' + label + '</span></div>';
     };
     var rows = kind === 'pad'
-      ? [it([T.ls], T.cur), it([T.rs], T.pan), it([T.dpad], T.pan), it(['RT', 'LT'], T.zoom), it(['✕', 'A'], T.click),
-         it(['○', 'B'], T.back), it(['△', 'Y'], T.menu), it(['□', 'X'], T.search), it(['Options'], T.game), it(['Share', 'View'], T.lang)]
+      ? [it([T.ls], T.pan), it([T.dpad], T.pan), it(['R2', 'L2'], T.zoom), it(['✕'], T.mk), it([T.rs], T.cur),
+         it(['○'], T.back), it(['△'], T.menu), it(['□'], T.search), it(['Options'], T.game), it(['Share'], T.lang)]
       : [it(['W A S D', '← ↑ → ↓'], T.pan), it(['+', '−'], T.zoom), it(['M'], T.menu), it(['/', 'F'], T.search),
          it(['L'], T.lang), it(['H'], T.hl), it(['Esc'], T.back), it([T.tp], T.pinch)];
     help.innerHTML = '<div class="hd"><b>' + (kind === 'pad' ? T.pad : T.keys) + '</b><button type="button" title="' + T.close + '">✕</button></div>'
@@ -523,17 +540,110 @@
   addEventListener('blur', function () { held = {}; dragEnd(); });
   addEventListener('mousemove', function (e) { if (padOn && e.isTrusted) showCur(false); }, true);
 
-  // ── джойстик (Gamepad API: Xbox, DualSense, DualShock, Switch Pro та інші зі стандартною розкладкою) ──
-  var prev = [], rep = {}, last = performance.now(), padT = -1e9;
+  // ── джойстик ──
+  // 191 (Юрій: «як карта в самій грі»): лівий стік і хрестовина рухають карту під прицілом посередині, R2 наближає,
+  // L2 віддаляє (плавно, поки тримаєш), ✕ відкриває місце під прицілом (приціл «липне» до найближчої позначки), ✕ ще раз —
+  // «Знайдено» в картці місця (сайт пам'ятає знайдене). Правий стік — вільний курсор для списку ліворуч і кнопок сайту;
+  // над списком стіки його гортають; лівий стік на карті повертає приціл. ○ закриває картку, потім назад у меню.
+  // Джерела: програма на комп'ютері сама передає стан джойстика (window.__anyplayPad) — вбудований браузер Qt джойстика
+  // не бачить; телефони й браузери — Gamepad API. Розкладка кнопок стандартна (✕ 0, ○ 1, □ 2, △ 3, L1 4, R1 5, L2 6, R2 7…).
+  var BI = { CROSS: 0, MOON: 1, BOX: 2, PYRAMID: 3, L1: 4, R1: 5, L2: 6, R2: 7, SHARE: 8, OPTIONS: 9, L3: 10, R3: 11,
+    DPAD_UP: 12, DPAD_DOWN: 13, DPAD_LEFT: 14, DPAD_RIGHT: 15, PS: 16, TOUCHPAD: 17 };
+  var appPad = null;
+  window.__anyplayPad = function (st) {
+    st = st || {};
+    var bs = []; for (var i = 0; i < 18; i++) bs.push({ pressed: false, value: 0 });
+    (st.buttons || []).forEach(function (n) { var k = BI[n]; if (k != null) bs[k] = { pressed: true, value: 1 }; });
+    appPad = { connected: true, buttons: bs, axes: [+st.lx || 0, +st.ly || 0, +st.rx || 0, +st.ry || 0] };
+  };
+  var prev = [], rep = {}, last = performance.now(), padT = -1e9, free = false, openId = null, hotT = 0;
   function pressed(gp, i) { var b = gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); }
+  function val(gp, i) { var b = gp.buttons[i]; if (!b) return 0; var v = typeof b.value === 'number' && b.value > 0 ? b.value : (b.pressed ? 1 : 0); return v < 0.08 ? 0 : v; }
   function dz(v) { return Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82; }
+  // центр видимої частини карти: без бічного списку сайту, якщо він відкритий
+  function aim() {
+    var v = viewport(); if (!v) return [innerWidth / 2, innerHeight / 2];
+    var r = v.getBoundingClientRect(), left = r.left, a = document.querySelector('aside');
+    if (a) {
+      var q = a.getBoundingClientRect();
+      if (q.width && q.right > left + 8 && q.left <= left + 2 && q.width < r.width * 0.6 && getComputedStyle(a).visibility !== 'hidden') left = q.right;
+    }
+    return [(left + r.right) / 2, r.top + r.height / 2];
+  }
+  function popup() { var p = document.querySelector('.leonida-popup'); return p && p.getBoundingClientRect().width ? p : null; }
+  // найближча позначка біля точки екрана (у межах 18 точок); над карткою місця — жодної
+  function markerAt(x, y) {
+    var map = getMap(); if (!map) return null;
+    var el = document.elementFromPoint(x, y); if (el && el.closest('.leonida-popup')) return null;
+    var px = pixelOf(map, x, y), best = null, bd = 1e9;
+    try {
+      map.forEachFeatureAtPixel(px, function (f) {
+        var m = f.get('marker'), g = f.getGeometry(); if (!m || !g || g.getType() !== 'Point') return;
+        var q = map.getPixelFromCoordinate(g.getCoordinates()), d = Math.hypot(q[0] - px[0], q[1] - px[1]);
+        if (d < bd) { bd = d; best = { id: m.id, px: q }; }
+      }, { hitTolerance: 18 });
+    } catch (e) {}
+    if (best) { var b = map.getViewport().getBoundingClientRect(); best.x = best.px[0] + b.left; best.y = best.px[1] + b.top; }
+    return best;
+  }
+  var toastT = 0;
+  function note(text, ok) {
+    mount(); toast.textContent = text; toast.className = 'on' + (ok ? ' ok' : '');
+    var a = aim(); toast.style.left = a[0] + 'px'; toast.style.top = (innerHeight - 120) + 'px';   // унизу над картою: не закриває картку місця
+    clearTimeout(toastT); toastT = setTimeout(function () { toast.className = ''; }, 1600);
+  }
+  function cross() {   // ✕
+    var el = document.elementFromPoint(cx, cy), inPop = !!(el && el.closest('.leonida-popup'));
+    if (free && !inPop && !onMap(cx, cy)) { clickAt(cx, cy); return; }               // курсор на списку чи кнопці сайту
+    if (free && inPop && !el.closest('.leonida-popup-found')) { clickAt(cx, cy); return; }   // кнопка в картці місця
+    var pp = popup(), fb = pp && pp.querySelector('.leonida-popup-found'), m = inPop ? null : markerAt(cx, cy);
+    if (fb && (!m || m.id === openId)) {
+      // картка відкрита поруч із прицілом (а не десь за краєм екрана) — позначити «Знайдено» або зняти позначку
+      var r = pp.getBoundingClientRect();
+      if (inPop || (cx > r.left - 150 && cx < r.right + 150 && cy > r.top - 150 && cy < r.bottom + 220)) {
+        fb.click();
+        setTimeout(function () { var on = fb.getAttribute('aria-pressed') === 'true'; note(on ? '✓ ' + T.fOn : T.fOff, on); }, 80);
+        return;
+      }
+    }
+    if (m) { openId = m.id; clickAt(m.x, m.y); return; }
+    openId = null; clickAt(cx, cy);
+  }
+  // вікно сайту поверх карти (вхід, «Збережено в цьому браузері»…): хрестовина або стік вибирає кнопку, ✕ натискає, ○ закриває
+  function modal() {
+    var d = [].slice.call(document.querySelectorAll('[role=dialog],[role=alertdialog]')).filter(function (e) {
+      return e.getBoundingClientRect().width > 0 && !e.closest('.leonida-popup') && getComputedStyle(e).visibility !== 'hidden';
+    });
+    return d[d.length - 1] || null;
+  }
+  var focEl = null;
+  function modalPick(md, step) {
+    var bs = [].slice.call(md.querySelectorAll('button,a[href],input,[role=button]')).filter(function (e) {
+      var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.disabled;
+    });
+    if (!bs.length) return null;
+    var cur0 = bs.indexOf(focEl && md.contains(focEl) ? focEl : document.activeElement);
+    var i = cur0 < 0 ? 0 : Math.max(0, Math.min(bs.length - 1, cur0 + step));
+    if (focEl) focEl.classList.remove('ap-foc');
+    focEl = bs[i]; focEl.classList.add('ap-foc'); try { focEl.focus({ preventScroll: true }); } catch (e) {}
+    return focEl;
+  }
+  function zoomBy(d, x, y) {   // плавний зум на d рівнів біля точки
+    var map = getMap();
+    if (!map) return false;
+    var view = actBegin(map), z = view.getZoom(); if (z == null) return true;
+    var nz = Math.max(view.getMinZoom(), Math.min(view.getMaxZoom(), z + d)); if (nz === z) return true;
+    try { view.cancelAnimations(); } catch (e) {}
+    view.adjustResolution(Math.pow(2, z - nz), map.getCoordinateFromPixel(pixelOf(map, x, y)));
+    return true;
+  }
   function tick(now) {
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
     // клавіші, що тримають: плавний рух карти
     var kx = 0, ky = 0;
     for (var c in held) { kx += PAN[c][0]; ky += PAN[c][1]; }
     if (kx || ky) dragBy(-kx * 650 * dt, -ky * 650 * dt);
-    var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    var pads = appPad ? [appPad] : (navigator.getGamepads ? navigator.getGamepads() : []);
     for (var p = 0; p < pads.length; p++) {
       var gp = pads[p]; if (!gp || !gp.connected) continue;
       var pr = prev[p] || []; var now2 = [];
@@ -541,8 +651,8 @@
       var down = function (i) { return now2[i] && !pr[i]; };
       var lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
       var any = lx || ly || rx || ry || now2.some(Boolean);
-      if (any) { padT = now; if (!padOn) showCur(true); hint('pad'); }
-      if (langOpen) {   // відкрите меню мови: хрестовина або стік вибирає, ✕/A — вибрати, ○/B — закрити
+      if (any) { padT = now; if (!padOn) { free = false; showCur(true); } hint('pad'); }
+      if (langOpen) {   // відкрите меню мови: хрестовина або стік вибирає, ✕ — вибрати, ○ — закрити
         var mv = (down(13) ? 1 : 0) - (down(12) ? 1 : 0);
         if (!mv && Math.abs(ly) > 0.6) { if (!rep[p + ':ly'] || now - rep[p + ':ly'] > 260) { rep[p + ':ly'] = now; mv = ly > 0 ? 1 : -1; } } else if (!ly) delete rep[p + ':ly'];
         if (mv) langMove(mv);
@@ -550,48 +660,80 @@
         if (down(1) || down(8)) langMenu(false);
         prev[p] = now2; continue;
       }
-      // лівий стік — курсор; біля краю карти карта їде сама
-      if (lx || ly) {
+      var md = modal();
+      if (md) {
+        cur.style.visibility = 'hidden';
+        var st2 = (down(15) || down(13) ? 1 : 0) - (down(14) || down(12) ? 1 : 0), sv = Math.abs(lx) > Math.abs(ly) ? lx : ly;
+        if (!st2 && Math.abs(sv) > 0.6) { if (!rep[p + ':md'] || now - rep[p + ':md'] > 300) { rep[p + ':md'] = now; st2 = sv > 0 ? 1 : -1; } } else if (!sv) delete rep[p + ':md'];
+        if (st2 || (any && !(focEl && md.contains(focEl)))) modalPick(md, st2);
+        if (down(0)) { var t = focEl && md.contains(focEl) ? focEl : modalPick(md, 0); if (t) { if (/^INPUT$/.test(t.tagName)) t.focus(); else t.click(); } }
+        if (down(1)) escape();
+        prev[p] = now2; continue;
+      }
+      cur.style.visibility = '';
+      if (focEl) { focEl.classList.remove('ap-foc'); focEl = null; }
+      // правий стік — вільний курсор; біля краю карти карта їде сама
+      if (rx || ry) {
+        if (!free) { free = true; cur.classList.remove('x', 'hot'); }
         var sp = 1100 * dt;
-        cx = Math.max(4, Math.min(innerWidth - 4, cx + lx * Math.abs(lx) * sp * 1.6));
-        cy = Math.max(4, Math.min(innerHeight - 4, cy + ly * Math.abs(ly) * sp * 1.6));
-        place();
+        cx = Math.max(4, Math.min(innerWidth - 4, cx + rx * Math.abs(rx) * sp * 1.6));
+        cy = Math.max(4, Math.min(innerHeight - 4, cy + ry * Math.abs(ry) * sp * 1.6));
         if (onMap(cx, cy)) {
           var ex = cx < 40 ? -1 : cx > innerWidth - 40 ? 1 : 0, ey = cy < 40 ? -1 : cy > innerHeight - 40 ? 1 : 0;
           if (ex || ey) dragBy(-ex * 700 * dt, -ey * 700 * dt);
         }
       }
-      // правий стік або хрестовина — рух карти (над списком — прокрутка списку)
-      var px = rx + (now2[15] ? 1 : 0) - (now2[14] ? 1 : 0), py = ry + (now2[13] ? 1 : 0) - (now2[12] ? 1 : 0);
-      if (px || py) {
-        if (padOn && !onMap(cx, cy) && py && scrollAt(cx, cy, py * 900 * dt)) {}
-        else dragBy(-px * 1000 * dt, -py * 1000 * dt);
+      // лівий стік і хрестовина — рух карти під прицілом (вільний курсор над списком — гортати список)
+      var mx = lx * Math.abs(lx) + (now2[15] ? 1 : 0) - (now2[14] ? 1 : 0), my = ly * Math.abs(ly) + (now2[13] ? 1 : 0) - (now2[12] ? 1 : 0);
+      mx = Math.max(-1, Math.min(1, mx)); my = Math.max(-1, Math.min(1, my));
+      if (mx || my) {
+        if (free && !onMap(cx, cy) && my && scrollAt(cx, cy, my * 900 * dt)) {}
+        else { free = false; dragBy(-mx * 1000 * dt, -my * 1000 * dt); }
       }
-      // курки й бамперы — збільшення біля курсора (повтор, поки тримаєш)
-      [[7, 1], [5, 1], [6, -1], [4, -1]].forEach(function (z) {
+      if (down(10) || down(11)) free = false;   // натиснути стік — приціл знову посередині
+      if (padOn && !free) { var a2 = aim(); cx = a2[0]; cy = a2[1]; cur.classList.add('x'); }
+      if (padOn) place();
+      // R2 наближає, L2 віддаляє: плавно, швидше, чим сильніше тиснеш; R1 і L1 — на крок
+      var zv = val(gp, 7) - val(gp, 6);
+      if (zv) { if (!zoomBy(zv * 2.4 * dt, cx, cy)) { var zk = p + ':z' + (zv > 0 ? 1 : -1); if (!rep[zk] || now - rep[zk] > 260) { rep[zk] = now; zoom(zv > 0 ? 1 : -1, cx, cy); } } }
+      [[5, 1], [4, -1]].forEach(function (z) {
         var key = p + ':' + z[0];
         if (now2[z[0]]) { if (!rep[key] || now - rep[key] > 220) { rep[key] = now; zoom(z[1], cx, cy); } }
         else delete rep[key];
       });
-      if (down(0)) clickAt(cx, cy);
-      if (down(1)) escape();
-      if (down(3)) toggleMenu();
-      if (down(2)) focusSearch();
-      if (down(9)) say('game');
-      if (down(8)) langMenu(true);
+      // Share / Create — мова сайту, але лише коротке натискання без інших кнопок: Create + △ у програмі — швидка карта,
+      // утримання Create — меню AnyPlay
+      if (down(8)) { rep[p + ':sh'] = now; rep[p + ':shx'] = 0; }
+      if (now2[8] && now2.some(function (v, i) { return v && i !== 8; })) rep[p + ':shx'] = 1;
+      if (!now2[8] && pr[8] && !rep[p + ':shx'] && now - (rep[p + ':sh'] || 0) < 800) langMenu(true);
+      if (!now2[8]) {
+        if (down(0)) cross();
+        if (down(1)) escape();
+        if (down(3)) toggleMenu();
+        if (down(2)) focusSearch();
+        if (down(9)) say('game');
+      }
       prev[p] = now2;
+    }
+    // приціл світиться, коли під ним є місце
+    if (padOn && now - hotT > 110) {
+      hotT = now; cur.classList.toggle('hot', !free && !!markerAt(cx, cy));
+      var ue = document.elementFromPoint(cx, cy);   // приціл над карткою місця — ледь видно, щоб не заважав читати
+      cur.classList.toggle('dim', !free && !!(ue && ue.closest('.leonida-popup')));
     }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  // телефон: кнопки джойстика приходять від сторінки меню AnyPlay (стрілки рухають карту, ✕ наближає)
+  // телефон: кнопки джойстика приходять від сторінки меню AnyPlay (стрілки рухають карту, ✕ наближає).
+  // Якщо сторінка карти сама бачить джойстик (Gamepad API), ці повідомлення — повтор тих самих натисків, пропускаємо.
   addEventListener('message', function (e) {
     var c = e.data && e.data.anyplayMapPad; if (!c || e.source !== parent) return;
+    if (performance.now() - padT < 400) return;
     var D = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     if (langOpen) { if (c === 'up' || c === 'down') langMove(c === 'down' ? 1 : -1); else if (c === 'ok') langPick(); return; }
     if (D[c]) dragBy(-D[c][0] * 160, -D[c][1] * 160);
     else if (c === 'ok') zoom(1);
   });
-  addEventListener('gamepadconnected', function () { showCur(true); hint('pad'); });
+  addEventListener('gamepadconnected', function () { free = false; showCur(true); hint('pad'); });
   say('ready:' + HOST);
 })();

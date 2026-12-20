@@ -1583,6 +1583,7 @@ void StreamSession::UpdateMenuButton(uint32_t buttons)
 	{
 		menu_share_held = true;
 		menu_share_consumed = false;
+		menu_pyramid_before = buttons & CHIAKI_CONTROLLER_BUTTON_PYRAMID;
 		menu_hold_timer.start();
 	}
 	else if(!share && menu_share_held)
@@ -1600,6 +1601,21 @@ void StreamSession::UpdateMenuButton(uint32_t buttons)
 			});
 		}
 		menu_share_consumed = false;
+	}
+	// 191: тримають Create і натиснули △ — одразу карта GTA VI (ні меню, ні знімка Create, △ у гру не йде)
+	const bool pyramid = buttons & CHIAKI_CONTROLLER_BUTTON_PYRAMID;
+	if(!pyramid)
+	{
+		menu_map_held = false;
+		menu_pyramid_before = false;
+	}
+	else if(share && menu_share_held && !menu_map_held && !menu_pyramid_before)
+	{
+		menu_map_held = true;
+		menu_share_consumed = true;
+		menu_hold_timer.stop();
+		CHIAKI_LOGI(log.GetChiakiLog(), "[anyplay-menu] Create + △: карта GTA VI");
+		emit AnyPlayMapRequested();
 	}
 	const uint32_t sticks = CHIAKI_CONTROLLER_BUTTON_L3 | CHIAKI_CONTROLLER_BUTTON_R3;
 	const bool both = (buttons & sticks) == sticks && AnyPlayInput::Option(QStringLiteral("menu_sticks")).toBool();
@@ -1742,6 +1758,8 @@ void StreamSession::DpadSendFeedbackState()
 	// AnyPlay 113: Create тримають — приставка про це не знає, поки не вирішимо, що це (меню чи коротке натискання)
 	if(menu_share_held)
 		state.buttons &= ~CHIAKI_CONTROLLER_BUTTON_SHARE;
+	if(menu_map_held)
+		state.buttons &= ~CHIAKI_CONTROLLER_BUTTON_PYRAMID;
 	chiaki_controller_state_or(&state, &state, &menu_tap_state);
 
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
@@ -1808,6 +1826,8 @@ void StreamSession::SendFeedbackState()
 	// AnyPlay 113: Create тримають — приставка про це не знає, поки не вирішимо, що це (меню чи коротке натискання)
 	if(menu_share_held)
 		state.buttons &= ~CHIAKI_CONTROLLER_BUTTON_SHARE;
+	if(menu_map_held)
+		state.buttons &= ~CHIAKI_CONTROLLER_BUTTON_PYRAMID;
 	chiaki_controller_state_or(&state, &state, &menu_tap_state);
 
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE

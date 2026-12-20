@@ -31,7 +31,40 @@ Item {
     property bool compact: false
     signal wantFull()
     signal backToGame()
+    property string quickHint: ""   // 191: як відкрити карту одразу з гри (у меню паузи: «Y або Create + △»)
     AnyPlayStyle { id: ap }
+
+    // 191: джойстик на карті. Вбудований браузер (Qt WebEngine) сам джойстика не бачить, тож програма передає сторінці
+    // стан кнопок і стіків (window.__anyplayPad у скрипті керування): стік і хрестовина рухають карту під прицілом,
+    // R2 / L2 — зум, ✕ — відкрити місце і «Знайдено», ○ — назад. Поки так, джойстик не ходить меню програми
+    // (anyplayPadPreview), інакше він рухав би і карту, і фокус меню навколо неї.
+    readonly property bool padToMap: visible && !!web && web.visible && failure === "" && (!compact || web.activeFocus)
+    readonly property var pads: padToMap ? Chiaki.controllers : []
+    function sendPad() {
+        if (!web) return;
+        const o = { buttons: [], lx: 0, ly: 0, rx: 0, ry: 0 };
+        const big = (a, b) => Math.abs(b) > Math.abs(a) ? b : a;
+        for (let i = 0; i < pads.length; i++) {
+            const st = pads[i] ? pads[i].padState : null;
+            if (!st || !st.buttons) continue;
+            for (const b of st.buttons) if (o.buttons.indexOf(b) < 0) o.buttons.push(b);
+            o.lx = big(o.lx, st.lx || 0); o.ly = big(o.ly, st.ly || 0);
+            o.rx = big(o.rx, st.rx || 0); o.ry = big(o.ry, st.ry || 0);
+        }
+        web.runJavaScript("window.__anyplayPad&&window.__anyplayPad(" + JSON.stringify(o) + ")");
+    }
+    onPadToMapChanged: {
+        Chiaki.settings.anyplayPadPreview(padToMap);
+        sendPad();   // увімкнули — свіжий стан; вимкнули — нічого не тримається (порожній стан)
+    }
+    Component.onDestruction: if (padToMap) Chiaki.settings.anyplayPadPreview(false)
+    Repeater {
+        model: mp.pads
+        Item {
+            required property var modelData
+            Connections { target: modelData; function onPadStateChanged() { mp.sendPad(); } }
+        }
+    }
 
     // Мова сайту за мовою програми. Української на сайті немає — тоді російська (на сайті є перемикач мови).
     function siteUrl() {
@@ -115,7 +148,7 @@ Item {
                     color: ap.faint
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
-                    text: mp.web && mp.web.loading ? qsTr("завантажую…") : mp.compact ? qsTr("Клацніть по карті, щоб керувати нею. Esc: назад до списку.") : mp.inGame ? qsTr("Гра на приставці йде далі. Esc: назад у меню.") : qsTr("Esc: назад у меню.")
+                    text: mp.web && mp.web.loading ? qsTr("завантажую…") : mp.compact ? (mp.quickHint ? qsTr("З гри одразу: %1. Клацніть по карті, щоб керувати.").arg(mp.quickHint) : qsTr("Клацніть по карті, щоб керувати нею. Esc: назад до списку.")) : mp.inGame ? qsTr("Гра на приставці йде далі. Esc: назад у меню.") : qsTr("Esc: назад у меню.")
                 }
             }
             Row {

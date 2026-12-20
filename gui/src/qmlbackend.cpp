@@ -1192,6 +1192,8 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
 
     // AnyPlay 113: Create (Share) 1 с на геймпаді — те саме, що клавіша ` : відкрити чи закрити меню AnyPlay
     connect(session, &StreamSession::AnyPlayMenuRequested, window, &QmlMainWindow::menuRequested);
+    // 191: Create + △ — одразу карта GTA VI (те саме, що клавіша Y)
+    connect(session, &StreamSession::AnyPlayMapRequested, window, &QmlMainWindow::mapRequested);
 
     connect(session, &StreamSession::FfmpegFrameAvailable, frame_thread->parent(), [this, use_opengl_renderer]() {
         ChiakiFfmpegDecoder *decoder = session->GetFfmpegDecoder();

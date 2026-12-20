@@ -31,6 +31,19 @@ FocusScope {
     implicitHeight: col.implicitHeight
     readonly property real w: Math.min(width, maxW)
     readonly property bool twoCol: !inGame && w >= 900
+    // 191: у меню гри (і у вузькому вікні) розділи — вкладками-блоками, щоб кожен влазив на один екран без прокрутки
+    readonly property bool tabbed: inGame || !twoCol
+    property int section: 0
+    readonly property var tabModel: {
+        const out = [];
+        for (let i = 0; i < groups.length; i++)
+            if (!groups[i].hidden) out.push({ id: String(i), text: groups[i].tab || groups[i].cap });
+        return out;
+    }
+    onTabModelChanged: {   // розділ сховали (переклад поза GTA VI): на перший
+        for (let i = 0; i < tabModel.length; i++) if (tabModel[i].id === String(section)) return;
+        section = 0;
+    }
     readonly property bool isMac: Qt.platform.os === "osx"
 
     // ── значення: справжні налаштування або копія для перегляду ──
@@ -133,7 +146,7 @@ FocusScope {
             { name: "key_hints", t: qsTr("Підказки клавіш у грі"), hidden: !showKeyHints || !gtaHere,
               d: qsTr("Коли гра показує кнопку геймпада (наприклад, △ або L2), поруч з'являється клавіша з твоєї розкладки. Лише коли граєш на клавіатурі й миші.") }
           ] },
-        { cap: qsTr("Переклад гри"),
+        { cap: qsTr("Переклад гри"), tab: qsTr("Переклад"),
           hint: "", hidden: !gtaHere,
           rows: [
             { name: "translator", t: qsTr("Переклад гри українською"), translator: true, d: "" }
@@ -159,7 +172,7 @@ FocusScope {
         const out = [];
         for (let i = 0; i < groupsRep.count; i++) {
             const g = groupsRep.itemAt(i);
-            if (!g) continue;
+            if (!g || !g.visible) continue;
             for (let j = 0; j < g.rowRep.count; j++) {
                 const r = g.rowRep.itemAt(j);
                 if (r && r.visible && r.enabled) out.push(r);
@@ -168,17 +181,51 @@ FocusScope {
         // дві колонки: порядок за колонками зверху вниз
         return out;
     }
+    // вкладки-блоки: ←→ між ними, ↓ у рядки, ↑ з першого рядка — назад на вкладки
+    function tabItems() {
+        const out = [];
+        for (let i = 0; i < tabs.children.length; i++) {
+            const c = tabs.children[i];
+            if (c.modelData !== undefined && c.visible) out.push(c);
+        }
+        return out;
+    }
+    function onTab() { const t = tabItems(); for (let i = 0; i < t.length; i++) if (t[i].activeFocus) return i; return -1; }
+    function focusTab() {
+        const t = tabItems();
+        for (let i = 0; i < t.length; i++) if (t[i].modelData.id === String(section)) { t[i].forceActiveFocus(Qt.TabFocusReason); return; }
+        if (t.length) t[0].forceActiveFocus(Qt.TabFocusReason);
+    }
+    function moveSection(d) {
+        const t = tabModel;
+        let i = 0;
+        for (let k = 0; k < t.length; k++) if (t[k].id === String(section)) i = k;
+        const j = i + d;
+        if (j < 0 || j >= t.length) return false;
+        section = Number(t[j].id);
+        focusTab();
+        return true;
+    }
     function moveRow(d) {
         const f = rowsNow();
+        if (tabbed && onTab() >= 0) {
+            if (d > 0 && f.length) f[0].forceActiveFocus(Qt.TabFocusReason);
+            return;
+        }
         let i = -1;
         for (let k = 0; k < f.length; k++) if (f[k].activeFocus) { i = k; break; }
-        if (i < 0) { if (f.length) f[0].forceActiveFocus(Qt.TabFocusReason); return; }
+        if (i < 0) { if (tabbed) focusTab(); else if (f.length) f[0].forceActiveFocus(Qt.TabFocusReason); return; }
+        if (tabbed && i + d < 0) { focusTab(); return; }
         const j = Math.max(0, Math.min(f.length - 1, i + d));
         f[j].forceActiveFocus(Qt.TabFocusReason);
     }
     Keys.onUpPressed: (e) => { moveRow(-1); e.accepted = true; }
     Keys.onDownPressed: (e) => { moveRow(1); e.accepted = true; }
-    Keys.onLeftPressed: (e) => { if (navLeft) { navLeft.forceActiveFocus(Qt.TabFocusReason); e.accepted = true; } }
+    Keys.onLeftPressed: (e) => {
+        if (tabbed && onTab() >= 0 && moveSection(-1)) { e.accepted = true; return; }
+        if (navLeft) { navLeft.forceActiveFocus(Qt.TabFocusReason); e.accepted = true; }
+    }
+    Keys.onRightPressed: (e) => { e.accepted = tabbed && onTab() >= 0 && moveSection(1); }
     onActiveFocusChanged: if (activeFocus && Window.activeFocusItem === ex) moveRow(0)
 
     ColumnLayout {
@@ -198,6 +245,15 @@ FocusScope {
             }
         }
 
+        ApTabs {
+            id: tabs
+            visible: ex.tabbed
+            compact: true
+            model: ex.tabModel
+            current: String(ex.section)
+            onActivated: (id) => { ex.section = Number(id); ex.focusTab(); }
+        }
+
         GridLayout {
             Layout.fillWidth: true
             columns: ex.twoCol ? 2 : 1
@@ -213,9 +269,10 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.preferredWidth: ex.twoCol ? (ex.w - 28) / 2 : ex.w
                     Layout.alignment: Qt.AlignTop
-                    visible: !grp.modelData.hidden
+                    required property int index
+                    visible: !grp.modelData.hidden && (!ex.tabbed || grp.index === ex.section)
                     spacing: 0
-                    ApText { role: "cap"; text: grp.modelData.cap; Layout.bottomMargin: grp.modelData.hint ? 2 : 6 }
+                    ApText { visible: !ex.tabbed; role: "cap"; text: grp.modelData.cap; Layout.bottomMargin: grp.modelData.hint ? 2 : 6 }
                     ApText {
                         visible: grp.modelData.hint !== ""
                         Layout.fillWidth: true

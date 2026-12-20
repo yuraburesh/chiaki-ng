@@ -10,6 +10,7 @@ Item {
     property bool checked: false
     property bool radio: true
     property real textSize: ap.fsBody
+    property real subSize: ap.fsSub
     property url icon: ""                       // квадратний логотип зліва (розкладки ігор)
     default property alias trailing: trail.data
     signal clicked()
@@ -78,7 +79,7 @@ Item {
             text: o.sub
             wrapMode: Text.WordWrap
             font.family: ap.body
-            font.pixelSize: ap.fsSub
+            font.pixelSize: o.subSize
             color: ap.faint
         }
     }

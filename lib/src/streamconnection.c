@@ -94,6 +94,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_init(ChiakiStreamConnecti
 	stream_connection->audio_receiver = NULL;
 	stream_connection->haptics_receiver = NULL;
 	memset(stream_connection->anyplay_audio_types_seen, 0, sizeof(stream_connection->anyplay_audio_types_seen));
+	stream_connection->anyplay_led_changes = 0;
 
 	err = chiaki_mutex_init(&stream_connection->feedback_sender_mutex, false);
 	if(err != CHIAKI_ERR_SUCCESS)
@@ -623,6 +624,11 @@ static void stream_connection_takion_data_pad_info(ChiakiStreamConnection *strea
 	if(led_changed)
 	{
 		CHIAKI_LOGV(stream_connection->log, "Set LED state to - red: %x, green: %x, blue: %x", stream_connection->led_state[0], stream_connection->led_state[1], stream_connection->led_state[2]);
+		// AnyPlay: у звичайний журнал перші 30 змін підсвітки, далі кожну соту (чи керує гра підсвіткою)
+		stream_connection->anyplay_led_changes++;
+		if(stream_connection->anyplay_led_changes <= 30 || stream_connection->anyplay_led_changes % 100 == 0)
+			CHIAKI_LOGI(stream_connection->log, "[anyplay-led] №%u: %02x %02x %02x", (unsigned)stream_connection->anyplay_led_changes,
+				stream_connection->led_state[0], stream_connection->led_state[1], stream_connection->led_state[2]);
 		ChiakiEvent event = { 0 };
 		event.type = CHIAKI_EVENT_LED_COLOR;
 		memcpy(event.led_state, stream_connection->led_state, 3);
@@ -901,6 +907,37 @@ static bool pb_decode_resolution(pb_istream_t *stream, const pb_field_t *field, 
 	return true;
 }
 
+// AnyPlay: PS5 перелічує свої аудіоканали (звук гри, тактильний звук, можливо інші). chiaki їх не читав —
+// записуємо в журнал, щоб побачити, чи є серед них звук для динаміка джойстика.
+static bool pb_decode_audio_channel(pb_istream_t *stream, const pb_field_t *field, void **arg)
+{
+	(void)field;
+	ChiakiStreamConnection *stream_connection = *arg;
+	tkproto_AudioChannelPayload channel;
+	memset(&channel, 0, sizeof(channel));
+	uint8_t header[64];
+	ChiakiPBDecodeBuf header_buf = { sizeof(header), 0, header };
+	channel.audio_header.arg = &header_buf;
+	channel.audio_header.funcs.decode = chiaki_pb_decode_buf;
+	if(!pb_decode(stream, tkproto_AudioChannelPayload_fields, &channel))
+		return false;
+	if(header_buf.size == CHIAKI_AUDIO_HEADER_SIZE)
+	{
+		ChiakiAudioHeader h;
+		chiaki_audio_header_load(&h, header);
+		CHIAKI_LOGI(stream_connection->log, "[anyplay-audio] канал PS5: тип %u, pcm %d, %u кан., %u біт, %u Гц, кадр %u",
+			(unsigned)channel.audio_channel_type, channel.has_is_raw_pcm ? (int)channel.is_raw_pcm : -1,
+			(unsigned)h.channels, (unsigned)h.bits, (unsigned)h.rate, (unsigned)h.frame_size);
+	}
+	else
+	{
+		CHIAKI_LOGI(stream_connection->log, "[anyplay-audio] канал PS5: тип %u, pcm %d, заголовок %zu байт",
+			(unsigned)channel.audio_channel_type, channel.has_is_raw_pcm ? (int)channel.is_raw_pcm : -1, header_buf.size);
+		chiaki_log_hexdump(stream_connection->log, CHIAKI_LOG_INFO, header, header_buf.size);
+	}
+	return true;
+}
+
 static void stream_connection_takion_data_expect_streaminfo(ChiakiStreamConnection *stream_connection, uint8_t *buf, size_t buf_size)
 {
 	tkproto_TakionMessage msg;
@@ -917,6 +954,8 @@ static void stream_connection_takion_data_expect_streaminfo(ChiakiStreamConnecti
 	decode_resolutions_context.video_profiles_count = 0;
 	msg.stream_info_payload.resolution.arg = &decode_resolutions_context;
 	msg.stream_info_payload.resolution.funcs.decode = pb_decode_resolution;
+	msg.stream_info_payload.audio_channel.arg = stream_connection;
+	msg.stream_info_payload.audio_channel.funcs.decode = pb_decode_audio_channel;
 
 	pb_istream_t stream = pb_istream_from_buffer(buf, buf_size);
 	bool r = pb_decode(&stream, tkproto_TakionMessage_fields, &msg);

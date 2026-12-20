@@ -10,6 +10,7 @@ import org.streetpea.chiaking
 DialogView {
     id: dialog
     property bool create: false          // true — клієнт ще не має акаунта PSN
+    property bool backAfter: false       // після входу повернутись на попередній екран (прив'язка PS5)
     property string phase: "wait"        // wait | check | ok | error
     property string errorText: ""
     property string lastClip: ""
@@ -95,7 +96,7 @@ DialogView {
             }
         }
     }
-    property Timer okTimer: Timer { interval: 1200; onTriggered: { Chiaki.settings.remotePlayAsk = false; root.showMainView(); } }
+    property Timer okTimer: Timer { interval: 1200; onTriggered: { Chiaki.settings.remotePlayAsk = false; if (dialog.backAfter) dialog.close(); else root.showMainView(); } }
 
     Item {
         AnyPlayStyle { id: ap }

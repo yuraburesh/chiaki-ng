@@ -243,8 +243,9 @@ Item {
     }
 
     // AnyPlay: вхід у PSN через звичайний браузер (create — клієнт ще не має акаунта)
-    function showAnyPlayPsnLogin(create) {
-        stack.push(anyplayPsnLoginComponent, {create: !!create});
+    // back: true — після входу повернутись на попередній екран (прив'язка PS5), а не на головний
+    function showAnyPlayPsnLogin(create, back) {
+        stack.push(anyplayPsnLoginComponent, {create: !!create, backAfter: !!back});
     }
 
     function showControllerMappingDialog() {

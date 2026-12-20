@@ -1605,5 +1605,6 @@
 "Не вдалося перезапустити AnyPlay. Закрий і відкрий програму сам: оновлення почне діяти.": "Couldn't restart AnyPlay. Close and reopen the app yourself and the update will take effect.",
 "Відкриваю карту…": "Opening the map…",
 "Переклад": "Translation",
-"Колесо": "Wheel"
+"Коліщатко миші": "Mouse wheel",
+"Трекпад": "Trackpad"
 }

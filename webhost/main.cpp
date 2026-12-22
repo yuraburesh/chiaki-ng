@@ -59,6 +59,8 @@ static const int kKeyMinGapMs = 700;
 // 192: пряме з'єднання: канали даних з наперед відомими номерами (однакові у watch.html) і порти UDP на сервері
 static const int kDirectInput = 1;
 static const int kDirectEvents = 2;
+// У Google Cloud для цих портів потрібне правило брандмауера (UDP, вхідні): без нього напряму з'єднуються домашні мережі, а
+// мобільний інтернет часто лишається на шляху через SFU
 static const uint16_t kDirectPortBegin = 50000;
 static const uint16_t kDirectPortEnd = 50019;
 static const int kDirectSilentMs = 3000;   // сторінка не підтверджує пряму картинку довше: знову шлемо відео в SFU
@@ -772,7 +774,10 @@ private:
 			direct_ = std::move(d);
 		}
 		if(old)
+		{
 			old->connected.store(false);
+			QTimer::singleShot(500, this, [old]() {});   // закриваємо трохи згодом: «bye» ще має дійти до сторінки
+		}
 	}
 
 	// потік пересилання: кадр обом шляхам. Поки клієнт дивиться напряму, а глядачів немає, у SFU йдуть лише параметри

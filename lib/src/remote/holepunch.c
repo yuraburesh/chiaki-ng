@@ -96,7 +96,11 @@
 #define RANDOM_ALLOCATION_GUESSES_NUMBER 75
 #define RANDOM_ALLOCATION_SOCKS_NUMBER 250
 #define CHECK_CANDIDATES_REQUEST_NUMBER 1
-#define WAIT_RESPONSE_TIMEOUT_SEC 1
+#define WAIT_RESPONSE_TIMEOUT_MS 1000
+// AnyPlay 192: приставка вже відгукнулась, лишилось дочекатися можливих повторів її запиту. Раніше тут щоразу чекали
+// повну секунду тиші, двічі на кожен з двох каналів (до 4 с даремно на підключення)
+#define WAIT_RESPONSE_QUIET_MS 300
+#define WAIT_RESPONSE_AFTER_ACCEPT_MS 400
 #define MSG_TYPE_REQ 0x06000000
 #define MSG_TYPE_RESP 0x07000000
 #define EXTRA_CANDIDATE_ADDRESSES 3
@@ -346,7 +350,13 @@ typedef struct session_t
     UPNPGatewayInfo gw;
     UPNPGatewayStatus gw_status;
     ChiakiThread upnp_thread;
+    bool upnp_thread_created;
     bool upnp_thread_running;
+    uint64_t upnp_start_ms;
+    // AnyPlay 192: список STUN-серверів качаємо у фоні, поки створюється сесія PSN
+    ChiakiThread stun_list_thread;
+    bool stun_list_thread_created;
+    bool stun_list_ready;
 
     uint8_t data1[16];
     uint8_t data2[16];
@@ -461,7 +471,7 @@ static ChiakiErrorCode deleteSession(Session *session);
 static void print_session_request(ChiakiLog *log, ConnectionRequest *req);
 static void print_candidate(ChiakiLog *log, Candidate *candidate);
 static ChiakiErrorCode receive_request_send_response_ps(Session *session, chiaki_socket_t *sock,
-    Candidate *candidate, size_t timeout);
+    Candidate *candidate, uint64_t timeout_ms);
 static ChiakiErrorCode send_response_ps(Session *session, uint8_t *req, chiaki_socket_t *sock,
     Candidate *candidate);
 static ChiakiErrorCode send_responseto_ps(Session *session, uint8_t *req, chiaki_socket_t *sock,
@@ -809,7 +819,11 @@ CHIAKI_EXPORT Session* chiaki_holepunch_session_init(
     session->num_stun_servers_ipv6 = 0;
     session->gw.data = NULL;
     session->gw_status = GATEWAY_STATUS_UNKNOWN;
+    session->upnp_thread_created = false;
     session->upnp_thread_running = false;
+    session->upnp_start_ms = 0;
+    session->stun_list_thread_created = false;
+    session->stun_list_ready = false;
 
     ChiakiErrorCode err;
     err = chiaki_mutex_init(&session->notif_mutex, false);
@@ -850,6 +864,7 @@ CHIAKI_EXPORT Session* chiaki_holepunch_session_init(
 }
 
 #define UPNP_DISCOVER_TIMEOUT_MS 7000
+#define STUN_LIST_WAIT_MS 2000
 
 static void *upnp_discover_thread_func(void *arg)
 {
@@ -868,11 +883,31 @@ static void *upnp_discover_thread_func(void *arg)
         session->gw.urls = NULL;
     }
     session->upnp_thread_running = false;
-    chiaki_cond_signal(&session->state_cond);
+    chiaki_cond_broadcast(&session->state_cond);
     chiaki_mutex_unlock(&session->state_mutex);
     return NULL;
 }
 
+static void *stun_list_thread_func(void *arg)
+{
+    Session *session = (Session *)arg;
+    ChiakiErrorCode err = get_stun_servers(session);
+    if(err != CHIAKI_ERR_SUCCESS)
+        CHIAKI_LOGW(session->log, "Getting stun servers returned error %s", chiaki_error_string(err));
+
+    chiaki_mutex_lock(&session->state_mutex);
+    session->stun_list_ready = true;
+    chiaki_cond_broadcast(&session->state_cond);
+    chiaki_mutex_unlock(&session->state_mutex);
+    return NULL;
+}
+
+/**
+ * Starts looking for the router (UPnP) and downloading the STUN server list.
+ *
+ * AnyPlay 192: both run in the background while the PSN session is being created, the results are only needed in
+ * `holepunch_session_create_offer`. The router search alone always takes at least 2 seconds.
+ */
 CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_upnp_discover(Session *session)
 {
     session->gw.data = calloc(1, sizeof(struct IGDdatas));
@@ -884,51 +919,116 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_upnp_discover(Session *session)
     if(!session->gw.urls)
     {
         free(session->gw.data);
+        session->gw.data = NULL;
         return CHIAKI_ERR_MEMORY;
     }
 
+    session->upnp_start_ms = chiaki_time_now_monotonic_ms();
     session->upnp_thread_running = true;
     ChiakiErrorCode err = chiaki_thread_create(&session->upnp_thread, upnp_discover_thread_func, session);
-    if(err != CHIAKI_ERR_SUCCESS)
+    if(err == CHIAKI_ERR_SUCCESS)
+        session->upnp_thread_created = true;
+    else
     {
         CHIAKI_LOGE(session->log, "Failed to create UPnP discovery thread, falling back to synchronous");
-        session->upnp_thread_running = false;
-        err = upnp_get_gateway_info(session->log, &session->gw);
-        if (err == CHIAKI_ERR_SUCCESS)
-            session->gw_status = GATEWAY_STATUS_FOUND;
-        else
-        {
-            session->gw_status = GATEWAY_STATUS_NOT_FOUND;
-            free(session->gw.data);
-            session->gw.data = NULL;
-            free(session->gw.urls);
-            session->gw.urls = NULL;
-        }
-        return CHIAKI_ERR_SUCCESS;
+        upnp_discover_thread_func(session);
     }
 
-    chiaki_mutex_lock(&session->state_mutex);
-    while(session->upnp_thread_running)
-    {
-        err = chiaki_cond_timedwait(&session->state_cond, &session->state_mutex, UPNP_DISCOVER_TIMEOUT_MS);
-        if(err == CHIAKI_ERR_TIMEOUT)
-            break;
-    }
-
-    if(session->upnp_thread_running)
-    {
-        chiaki_mutex_unlock(&session->state_mutex);
-        CHIAKI_LOGW(session->log, "UPnP discovery timed out after %d ms, skipping", UPNP_DISCOVER_TIMEOUT_MS);
-        session->gw_status = GATEWAY_STATUS_NOT_FOUND;
-        return CHIAKI_ERR_SUCCESS;
-    }
-    chiaki_mutex_unlock(&session->state_mutex);
-
-    chiaki_thread_join(&session->upnp_thread, NULL);
+    // without this thread the list is downloaded when it's needed
+    err = chiaki_thread_create(&session->stun_list_thread, stun_list_thread_func, session);
+    if(err == CHIAKI_ERR_SUCCESS)
+        session->stun_list_thread_created = true;
     return CHIAKI_ERR_SUCCESS;
 }
 
+/**
+ * Waits for the router search started by `chiaki_holepunch_upnp_discover`. If the router doesn't answer within
+ * UPNP_DISCOVER_TIMEOUT_MS of the start of the search, we continue without it.
+ */
+static void upnp_discover_wait(Session *session)
+{
+    if(!session->upnp_thread_created)
+        return;
+    const uint64_t wait_start_ms = chiaki_time_now_monotonic_ms();
+    const uint64_t deadline_ms = session->upnp_start_ms + UPNP_DISCOVER_TIMEOUT_MS;
+    chiaki_mutex_lock(&session->state_mutex);
+    while(session->upnp_thread_running)
+    {
+        const uint64_t now_ms = chiaki_time_now_monotonic_ms();
+        if(now_ms >= deadline_ms)
+            break;
+        chiaki_cond_timedwait(&session->state_cond, &session->state_mutex, deadline_ms - now_ms);
+    }
+    const bool running = session->upnp_thread_running;
+    chiaki_mutex_unlock(&session->state_mutex);
+    if(running)
+    {
+        CHIAKI_LOGW(session->log, "UPnP discovery timed out after %d ms, skipping", UPNP_DISCOVER_TIMEOUT_MS);
+        return;
+    }
+    chiaki_thread_join(&session->upnp_thread, NULL);
+    session->upnp_thread_created = false;
+    CHIAKI_LOGI(session->log, "AnyPlay: router search done, had to wait %llu ms for it",
+        (unsigned long long)(chiaki_time_now_monotonic_ms() - wait_start_ms));
+}
+
+/**
+ * Waits for the STUN server list, but no longer than STUN_LIST_WAIT_MS: the built-in servers work without it.
+ *
+ * @return true if the downloaded lists can be used
+ */
+static bool stun_list_wait(Session *session)
+{
+    if(!session->stun_list_thread_created)
+        return session->stun_list_ready;
+    const uint64_t deadline_ms = chiaki_time_now_monotonic_ms() + STUN_LIST_WAIT_MS;
+    chiaki_mutex_lock(&session->state_mutex);
+    while(!session->stun_list_ready)
+    {
+        const uint64_t now_ms = chiaki_time_now_monotonic_ms();
+        if(now_ms >= deadline_ms)
+            break;
+        chiaki_cond_timedwait(&session->state_cond, &session->state_mutex, deadline_ms - now_ms);
+    }
+    const bool ready = session->stun_list_ready;
+    chiaki_mutex_unlock(&session->state_mutex);
+    if(ready)
+    {
+        chiaki_thread_join(&session->stun_list_thread, NULL);
+        session->stun_list_thread_created = false;
+    }
+    return ready;
+}
+
+/** Joins the threads started by `chiaki_holepunch_upnp_discover`, however long they still need. */
+static void background_threads_join(Session *session)
+{
+    if(session->upnp_thread_created)
+    {
+        CHIAKI_LOGI(session->log, "Waiting for UPnP discovery thread to finish...");
+        chiaki_thread_join(&session->upnp_thread, NULL);
+        session->upnp_thread_created = false;
+    }
+    if(session->stun_list_thread_created)
+    {
+        chiaki_thread_join(&session->stun_list_thread, NULL);
+        session->stun_list_thread_created = false;
+    }
+}
+
+static ChiakiErrorCode session_create(Session *session);
+
 CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_create(Session* session)
+{
+    ChiakiErrorCode err = session_create(session);
+    // canceled or failed: wait for the background threads here, on the connection thread, so that
+    // `chiaki_holepunch_session_fini` doesn't have to block its caller (the interface thread)
+    if(err != CHIAKI_ERR_SUCCESS)
+        background_threads_join(session);
+    return err;
+}
+
+static ChiakiErrorCode session_create(Session *session)
 {
     ChiakiErrorCode err = CHIAKI_ERR_SUCCESS;
     if(session->ws_fqdn_override)
@@ -1065,6 +1165,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_create(Session* session)
                 const char *json_str = json_object_to_json_string_ext(notif->json, JSON_C_TO_STRING_PRETTY);
                 CHIAKI_LOGV(session->log, "chiaki_holepunch_session_create: JSON was:\n%s", json_str);
                 err = CHIAKI_ERR_UNKNOWN;
+                chiaki_mutex_unlock(&session->state_mutex);
                 break;
             }
             const char *online_id = json_object_get_string(online_id_json);
@@ -1072,6 +1173,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_create(Session* session)
             {
                 CHIAKI_LOGE(session->log, "chiaki_holepunch_session_create: could not extra PSN online id string.");
                 err = CHIAKI_ERR_UNKNOWN;
+                chiaki_mutex_unlock(&session->state_mutex);
                 return err;
             }
             session->online_id = malloc((strlen(online_id) + 1) * sizeof(char));
@@ -1079,6 +1181,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_create(Session* session)
             {
                 CHIAKI_LOGE(session->log, "chiaki_holepunch_session_create: could not allocate space for PSN online id string.");
                 err = CHIAKI_ERR_MEMORY;
+                chiaki_mutex_unlock(&session->state_mutex);
                 return err;
             }
             strcpy(session->online_id, online_id);
@@ -1092,6 +1195,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_create(Session* session)
         {
             CHIAKI_LOGE(session->log, "chiaki_holepunch_session_create: Got unexpected notification of type %d", notif->type);
             err = CHIAKI_ERR_UNKNOWN;
+            chiaki_mutex_unlock(&session->state_mutex);
             return err;
         }
         chiaki_mutex_lock(&session->stop_mutex);
@@ -1101,14 +1205,17 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_create(Session* session)
             chiaki_mutex_unlock(&session->stop_mutex);
             CHIAKI_LOGI(session->log, "chiaki_holepunch_session_create: canceled");
             err = CHIAKI_ERR_CANCELED;
+            chiaki_mutex_unlock(&session->state_mutex);
             return err;
         }
         chiaki_mutex_unlock(&session->stop_mutex);
-        http_check_session(session, true);
         log_session_state(session);
         finished = (session->state & SESSION_STATE_CREATED) &&
                         (session->state & SESSION_STATE_CLIENT_JOINED);
         chiaki_mutex_unlock(&session->state_mutex);
+        // AnyPlay 192: one request when both notifications are in, not one per notification
+        if(finished)
+            http_check_session(session, true);
         clear_notification(session, notif);
     }
     return err;
@@ -1208,6 +1315,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
                 const char *json_str = json_object_to_json_string_ext(notif->json, JSON_C_TO_STRING_PRETTY);
                 CHIAKI_LOGV(session->log, "chiaki_holepunch_session_start: JSON was:\n%s", json_str);
                 err = CHIAKI_ERR_UNKNOWN;
+                chiaki_mutex_unlock(&session->state_mutex);
                 break;
             }
             const char *member_duid = json_object_get_string(member_duid_json);
@@ -1215,6 +1323,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
             {
                 CHIAKI_LOGE(session->log, "chiaki_holepunch_session_start: \"deviceUniqueId\" has unexpected length, got %zu, expected 64", strlen(member_duid));
                 err = CHIAKI_ERR_UNKNOWN;
+                chiaki_mutex_unlock(&session->state_mutex);
                 break;
             }
 
@@ -1224,6 +1333,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
             {
                 CHIAKI_LOGE(session->log, "chiaki_holepunch_session_start: Could not convert member duid to bytes");
                 err = CHIAKI_ERR_UNKNOWN;
+                chiaki_mutex_unlock(&session->state_mutex);
                 break;
             }
             // We don't have duid beforehand for PS4
@@ -1233,6 +1343,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
             {
                 CHIAKI_LOGE(session->log, "chiaki_holepunch_session_start: holepunch session does not contain console");
                 err = CHIAKI_ERR_UNKNOWN;
+                chiaki_mutex_unlock(&session->state_mutex);
                 break;
             }
 
@@ -1247,6 +1358,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
                 const char *json_str = json_object_to_json_string_ext(notif->json, JSON_C_TO_STRING_PRETTY);
                 CHIAKI_LOGV(session->log, "chiaki_holepunch_session_start: JSON was:\n%s", json_str);
                 err = CHIAKI_ERR_UNKNOWN;
+                chiaki_mutex_unlock(&session->state_mutex);
                 break;
             }
             const char *custom_data1 = json_object_get_string(custom_data1_json);
@@ -1254,12 +1366,14 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
             {
                 CHIAKI_LOGE(session->log, "chiaki_holepunch_session_start: \"customData1\" has unexpected length, got %zu, expected 32", strlen(custom_data1));
                 err = CHIAKI_ERR_UNKNOWN;
+                chiaki_mutex_unlock(&session->state_mutex);
                 break;
             }
             err = decode_customdata1(session->log, custom_data1, session->custom_data1, sizeof(session->custom_data1));
             if (err != CHIAKI_ERR_SUCCESS)
             {
                 CHIAKI_LOGE(session->log, "chiaki_holepunch_session_start: Failed to decode \"customData1\": '%s' with error %s", custom_data1, chiaki_error_string(err));
+                chiaki_mutex_unlock(&session->state_mutex);
                 break;
             }
             session->state |= SESSION_STATE_CUSTOMDATA1_RECEIVED;
@@ -1268,6 +1382,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
         {
             CHIAKI_LOGE(session->log, "chiaki_holepunch_session_start: Got unexpected notification of type %d", notif->type);
             err = CHIAKI_ERR_UNKNOWN;
+            chiaki_mutex_unlock(&session->state_mutex);
             break;
         }
         clear_notification(session, notif);
@@ -1278,16 +1393,17 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
             chiaki_mutex_unlock(&session->stop_mutex);
             CHIAKI_LOGI(session->log, "chiaki_holepunch_session_start: canceled");
             err = CHIAKI_ERR_CANCELED;
+            chiaki_mutex_unlock(&session->state_mutex);
             return err;
         }
         chiaki_mutex_unlock(&session->stop_mutex);
-        http_check_session(session, false);
         finished = (session->state & SESSION_STATE_CONSOLE_JOINED) &&
                    (session->state & SESSION_STATE_CUSTOMDATA1_RECEIVED);
         log_session_state(session);
         chiaki_mutex_unlock(&session->state_mutex);
+        if(finished)
+            http_check_session(session, false);
     }
-    chiaki_mutex_unlock(&session->state_mutex);
     return err;
 }
 
@@ -1774,7 +1890,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_punch_hole(Session* sessi
         goto cleanup_msg;
     }
     chiaki_mutex_unlock(&session->stop_mutex);
-    ChiakiErrorCode pserr = receive_request_send_response_ps(session, &sock, &selected_candidate, WAIT_RESPONSE_TIMEOUT_SEC);
+    ChiakiErrorCode pserr = receive_request_send_response_ps(session, &sock, &selected_candidate, WAIT_RESPONSE_AFTER_ACCEPT_MS);
     if(!(pserr == CHIAKI_ERR_SUCCESS || pserr == CHIAKI_ERR_TIMEOUT))
     {
         CHIAKI_LOGE(session->log, "Sending extra request to ps failed");
@@ -1891,12 +2007,7 @@ CHIAKI_EXPORT void chiaki_holepunch_session_fini(Session* session)
         }
     }
     stop_websocket_thread(session);
-    if(session->upnp_thread_running)
-    {
-        CHIAKI_LOGI(session->log, "Waiting for UPnP discovery thread to finish...");
-        chiaki_thread_join(&session->upnp_thread, NULL);
-        session->upnp_thread_running = false;
-    }
+    background_threads_join(session);
     if(session->gw.data)
     {
         if(session->local_port_ctrl != 0)
@@ -2834,7 +2945,11 @@ CHIAKI_EXPORT ChiakiErrorCode holepunch_session_create_offer(Session *session)
     bool have_addr = false;
     Candidate *candidate_remote = &msg.conn_request->candidates[1];
     candidate_remote->type = CANDIDATE_TYPE_STATIC;
-    switch(session->gw_status)
+    upnp_discover_wait(session);
+    chiaki_mutex_lock(&session->state_mutex);
+    const UPNPGatewayStatus gw_status = session->gw_status;
+    chiaki_mutex_unlock(&session->state_mutex);
+    switch(gw_status)
     {
         case GATEWAY_STATUS_UNKNOWN:
         case GATEWAY_STATUS_NOT_FOUND: {
@@ -3978,21 +4093,22 @@ static bool get_client_addr_remote_stun(Session *session, char *address, uint16_
     // run STUN test if it hasn't been run yet
     if(session->stun_allocation_increment == -1)
     {
-        ChiakiErrorCode err = get_stun_servers(session);
-        if(err != CHIAKI_ERR_SUCCESS)
-        {
-            CHIAKI_LOGW(session->log, "Getting stun servers returned error %s", chiaki_error_string(err));
-        }
-        if (!stun_port_allocation_test(session->log, address, port, &session->stun_allocation_increment, &session->stun_random_allocation, session->stun_server_list, session->num_stun_servers, sock))
+        if(!session->stun_list_thread_created && !session->stun_list_ready)
+            stun_list_thread_func(session);
+        const bool have_list = stun_list_wait(session);
+        if(!have_list)
+            CHIAKI_LOGW(session->log, "STUN server list isn't ready yet, using the built-in servers");
+        if (!stun_port_allocation_test(session->log, address, port, &session->stun_allocation_increment, &session->stun_random_allocation, session->stun_server_list, have_list ? session->num_stun_servers : 0, sock))
         {
             CHIAKI_LOGE(session->log, "get_client_addr_remote_stun: Failed to get external address");
             return false;
         }
         return true;
     }
+    const bool have_list = stun_list_wait(session);
     if(ipv4)
     {
-        if (!stun_get_external_address(session->log, address, port, session->stun_server_list, session->num_stun_servers, sock, ipv4))
+        if (!stun_get_external_address(session->log, address, port, session->stun_server_list, have_list ? session->num_stun_servers : 0, sock, ipv4))
         {
             CHIAKI_LOGE(session->log, "get_client_addr_remote_stun: Failed to get external address");
             return false;
@@ -4000,7 +4116,7 @@ static bool get_client_addr_remote_stun(Session *session, char *address, uint16_
     }
     else
     {
-        if (!stun_get_external_address(session->log, address, port, session->stun_server_list_ipv6, session->num_stun_servers_ipv6, sock, ipv4))
+        if (!stun_get_external_address(session->log, address, port, session->stun_server_list_ipv6, have_list ? session->num_stun_servers_ipv6 : 0, sock, ipv4))
         {
             CHIAKI_LOGE(session->log, "get_client_addr_remote_stun: Failed to get external address");
             return false;
@@ -4850,7 +4966,8 @@ static ChiakiErrorCode check_candidates(
         }
     }
 
-    err = receive_request_send_response_ps(session, out, selected_candidate, WAIT_RESPONSE_TIMEOUT_SEC);
+    err = receive_request_send_response_ps(session, out, selected_candidate,
+        responded ? WAIT_RESPONSE_QUIET_MS : WAIT_RESPONSE_TIMEOUT_MS);
     if(err == CHIAKI_ERR_TIMEOUT)
     {
         if(!responded)
@@ -5084,7 +5201,7 @@ static ChiakiErrorCode send_responseto_ps(Session *session, uint8_t *req, chiaki
  * @param[in] timeout Amount of time to wait for next request
  * @return CHIAKI_ERR_SUCCESS on success or an error code on failure
  */
-static ChiakiErrorCode receive_request_send_response_ps(Session *session, chiaki_socket_t *sock, Candidate *candidate, size_t timeout)
+static ChiakiErrorCode receive_request_send_response_ps(Session *session, chiaki_socket_t *sock, Candidate *candidate, uint64_t timeout_ms)
 {
     CHIAKI_SSIZET_TYPE len = 0;
     uint8_t req[88] = {0};
@@ -5093,7 +5210,8 @@ static ChiakiErrorCode receive_request_send_response_ps(Session *session, chiaki
     // Wait for followup request from responsive candidate
     while (true)
     {
-        err = chiaki_stop_pipe_select_single(&session->select_pipe, *sock, false, timeout * 1000);
+        err = chiaki_stop_pipe_select_single(&session->select_pipe, *sock, false,
+            received && timeout_ms > WAIT_RESPONSE_QUIET_MS ? WAIT_RESPONSE_QUIET_MS : timeout_ms);
         if(err == CHIAKI_ERR_TIMEOUT && received)
             return CHIAKI_ERR_SUCCESS;
         if(err != CHIAKI_ERR_SUCCESS)
@@ -6043,7 +6161,7 @@ static ChiakiErrorCode get_stun_servers(Session *session)
     CURLcode res = curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
     if(res != CURLE_OK)
         CHIAKI_LOGW(session->log, "get_stun_servers: CURL setopt CURLOPT_FAILONERROR failed with CURL error %s", curl_easy_strerror(res));
-    res = curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
+    res = curl_easy_setopt(curl, CURLOPT_TIMEOUT, 4L);
     if(res != CURLE_OK)
         CHIAKI_LOGW(session->log, "get_stun_servers: CURL setopt CURLOPT_TIMEOUT failed with CURL error %s", curl_easy_strerror(res));
     res = curl_easy_setopt(curl, CURLOPT_URL, STUN_HOSTS_URL);
@@ -6132,7 +6250,7 @@ static ChiakiErrorCode get_stun_servers(Session *session)
     res = curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
     if(res != CURLE_OK)
         CHIAKI_LOGW(session->log, "get_stun_servers: CURL setopt CURLOPT_FAILONERROR failed with CURL error %s", curl_easy_strerror(res));
-    res = curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
+    res = curl_easy_setopt(curl, CURLOPT_TIMEOUT, 4L);
     if(res != CURLE_OK)
         CHIAKI_LOGW(session->log, "get_stun_servers: CURL setopt CURLOPT_TIMEOUT failed with CURL error %s", curl_easy_strerror(res));
     res = curl_easy_setopt(curl, CURLOPT_URL, STUN_HOSTS_URL_IPV6);

@@ -177,106 +177,64 @@ Item {
         }
     }
 
-    Rectangle {
+    // AnyPlay 192: екран підключення в нашому стилі (ApConnect). Продовжує той, що був у PsnView чи AutoConnectView:
+    // крок 2 — з'єднання, крок 3 — перша картинка. Він же показує помилку і «відео вимкнено в налаштуваннях».
+    readonly property bool videoOff: (Chiaki.settings.audioVideoDisabled & 0x02) !== 0
+    property bool loadingGrab: false         // під час завантаження мишка й клавіші — для екрана (щоб працювало «Скасувати»)
+    property bool hintAfterLoading: false
+    property bool cancelling: false
+
+    function syncLoadingGrab() {
+        const want = sessionLoading && !!Chiaki.session;
+        if (want === loadingGrab)
+            return;
+        loadingGrab = want;
+        if (want) {
+            Chiaki.window.grabInput();
+            loadingView.forceActiveFocus(Qt.TabFocusReason);
+        } else {
+            Chiaki.window.releaseInput();
+        }
+    }
+    onSessionLoadingChanged: {
+        Qt.callLater(syncLoadingGrab);
+        if (!sessionLoading && hintAfterLoading) {
+            hintAfterLoading = false;
+            if (!sessionError && Chiaki.session)
+                anyplayStartHint.showHint();
+        }
+    }
+
+    ApConnect {
         id: loadingView
         anchors.fill: parent
-        color: "black"
-        opacity: sessionError || sessionLoading || (Chiaki.settings.audioVideoDisabled & 0x02) ? 1.0 : 0.0
+        opacity: sessionError || sessionLoading || view.videoOff ? 1.0 : 0.0
         visible: opacity
+        since: root.connectSince
+        mode: sessionError ? "error" : sessionLoading ? "loading" : "note"
+        step: Chiaki.session && Chiaki.session.connected ? 3 : 2
+        cancelling: view.cancelling
+        title: sessionError ? errorTitleLabel.text
+             : sessionLoading ? qsTr("Підключаємось до PS5")
+             : (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("Звук і відео вимкнено") : qsTr("Відео вимкнено")
+        text: sessionError ? errorTextLabel.text
+            : sessionLoading ? (step === 3 ? qsTr("Майже готово, запускаємо картинку") : qsTr("Приставку знайдено, встановлюємо з'єднання"))
+            : (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("Звук і відео вимкнено в налаштуваннях.\nЩоб увімкнути, у вкладці «Загальні» обери «Звук/відео» → «Звук і відео увімкнено».") : qsTr("Відео вимкнено в налаштуваннях.\nЩоб увімкнути, на вкладці «Загальні» встанови «Звук/відео» → «Звук і відео увімкнено».")
+        details: errorTitleLabel.details
+        extra: [Chiaki.settings.audioVideoDisabled === 0x01 ? qsTr("Звук вимкнено в налаштуваннях\n").trim() : "",
+                Chiaki.settings.dpadTouchEnabled ? qsTr("Натисни %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut()) : ""]
+               .filter(t => t !== "").join("\n")
+        onCancel: {
+            view.cancelling = true;
+            Chiaki.stopSession(false);
+        }
+        onHome: root.showMainView()
 
         Behavior on opacity { NumberAnimation { duration: 250 } }
 
-        Item {
-            anchors {
-                top: parent.verticalCenter
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-            }
-
-            BusyIndicator {
-                id: spinner
-                anchors.centerIn: parent
-                width: 70
-                height: width
-                visible: sessionLoading
-                running: sessionLoading
-            }
-
-            Label {
-                anchors {
-                    top: spinner.bottom
-                    horizontalCenter: spinner.horizontalCenter
-                    topMargin: 30
-                }
-                text: {
-                    if(Chiaki.settings.dpadTouchEnabled)
-                    {
-                        if(Chiaki.settings.audioVideoDisabled == 0x01)
-                            qsTr("Звук вимкнено в налаштуваннях\n") + qsTr("Меню AnyPlay: %1").arg(view.anyplayMenuKey) + "\n" + qsTr("Натисни %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut())
-                        else
-                            qsTr("Меню AnyPlay: %1").arg(view.anyplayMenuKey) + "\n" + qsTr("Натисни %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut())
-                    }
-                    else
-                    {
-                        if(Chiaki.settings.audioVideoDisabled == 0x01)
-                            qsTr("Звук вимкнено в налаштуваннях\n") + qsTr("Меню AnyPlay: %1").arg(view.anyplayMenuKey)
-                        else
-                            qsTr("Меню AnyPlay: %1").arg(view.anyplayMenuKey)
-                    }
-                }
-                visible: sessionLoading
-            }
-
-            Label {
-                id: audioVideoDisabledTitleLabel
-                anchors {
-                    bottom: spinner.top
-                    horizontalCenter: spinner.horizontalCenter
-                }
-                text: (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("Звук і відео вимкнено") : qsTr("Відео вимкнено")
-                font.pixelSize: 24
-                visible: !sessionLoading && !sessionError && (Chiaki.settings.audioVideoDisabled & 0x02)
-            }
-
-            Label {
-                id: audioVideoDisabledTextLabel
-                anchors {
-                    top: audioVideoDisabledTitleLabel.bottom
-                    horizontalCenter: audioVideoDisabledTitleLabel.horizontalCenter
-                    topMargin: 10
-                }
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 20
-                text: (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("Звук і відео вимкнено в налаштуваннях.\nЩоб увімкнути, у вкладці «Загальні» обери «Звук/відео» → «Звук і відео увімкнено».") : qsTr("Відео вимкнено в налаштуваннях.\nЩоб увімкнути, на вкладці «Загальні» встанови «Звук/відео» → «Звук і відео увімкнено».")
-                visible: !sessionLoading && !sessionError && (Chiaki.settings.audioVideoDisabled & 0x02)
-            }
-
-            Label {
-                id: errorTitleLabel
-                anchors {
-                    bottom: spinner.top
-                    horizontalCenter: spinner.horizontalCenter
-                }
-                font.pixelSize: 24
-                visible: text
-                onVisibleChanged: if (visible) view.grabInput(errorTitleLabel)
-                Keys.onReturnPressed: root.showMainView()
-                Keys.onEscapePressed: root.showMainView()
-            }
-
-            Label {
-                id: errorTextLabel
-                anchors {
-                    top: errorTitleLabel.bottom
-                    horizontalCenter: errorTitleLabel.horizontalCenter
-                    topMargin: 10
-                }
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 20
-                visible: text
-            }
-        }
+        // тексти помилки; довго їх не тримаємо: closeTimer сам повертає на головний екран
+        QtObject { id: errorTitleLabel; property string text: ""; property string details: "" }
+        QtObject { id: errorTextLabel; property string text: "" }
     }
 
     ColumnLayout {
@@ -490,7 +448,7 @@ Item {
     // Спільне для всіх пігулок: масштаб від висоти вікна і чи є смуги (режим «вписати»).
     readonly property real anyplayHudK: Math.max(1, Math.min(2, view.height / 1000))
     readonly property bool anyplayHudFits: Chiaki.window.videoMode === ChiakiWindow.VideoMode.Normal
-    readonly property bool anyplayHudHidden: menuController.open || menuController.closing
+    readonly property bool anyplayHudHidden: menuController.open || menuController.closing || sessionLoading || sessionError
     // 180: перемикач «Спливні підказки» (Налаштування → Під час гри): режим, геймпад/клавіатура, порада про меню
     function anyplayTips() { return Chiaki.settings.anyplayOption("hud_tips") !== false; }
 
@@ -1522,7 +1480,7 @@ Item {
 
     Timer {
         id: closeTimer
-        interval: 2000
+        interval: 10000      // 192: було 2 с, помилку не встигали прочитати; кнопка повертає одразу
         onTriggered: root.showMainView()
     }
 
@@ -1536,9 +1494,13 @@ Item {
                 else
                     root.showMainView();
             } else {
+                closeTimer.stop();
                 sessionError = false;
                 errorTitleLabel.text = "";
                 errorTextLabel.text = "";
+                view.cancelling = false;
+                loadingGrab = false;                // нова гра: вікно почало рахувати захоплення вводу з нуля
+                Qt.callLater(view.syncLoadingGrab);
                 sessionLoading = !(Chiaki.window.loadingTransitionComplete || (Chiaki.settings.audioVideoDisabled & 0x02));
             }
         }
@@ -1547,10 +1509,17 @@ Item {
             // «Грати тут»: поки інший пристрій відпускає приставку, програма сама повторює підключення — помилок не показуємо
             if (Chiaki.cloud.takeoverWaiting === true)
                 return;
+            // 192: замість англійської причини — що сталось і що робити; сама причина дрібно, для підтримки
+            const dropped = !sessionLoading;
+            const why = root.connectReason(text);
+            errorTitleLabel.text = dropped ? qsTr("З'єднання перервалось") : qsTr("Не вдалося підключитись");
+            errorTitleLabel.details = why;
+            errorTextLabel.text = /already in use/i.test(why) ? qsTr("На приставці зараз грають з іншого пристрою. Заверши гру там і підключись ще раз.")
+                : /shut ?down|shutting down/i.test(why) ? qsTr("PS5 вимкнулась або перейшла в режим спокою. Підключись ще раз, і програма її розбудить.")
+                : dropped ? qsTr("Зв'язок з PS5 зник. Перевір інтернет і підключись ще раз.")
+                : qsTr("PS5 не відповіла. Перевір інтернет і спробуй ще раз. Якщо не допоможе, напиши нам у «Підтримку».");
             sessionError = true;
             sessionLoading = false;
-            errorTitleLabel.text = title;
-            errorTextLabel.text = text;
             closeTimer.start();
         }
 
@@ -1639,7 +1608,7 @@ Item {
                 sessionLoading = false;
             // AnyPlay: підказка новачку — де меню, клавіші й вихід
             if (Chiaki.session && Chiaki.session.connected && view.anyplayClientMenu && view.anyplayTips())
-                anyplayStartHint.showHint();
+                if (sessionLoading) view.hintAfterLoading = true; else anyplayStartHint.showHint();
         }
 
         // AnyPlay: show the control mode (on foot / vehicle / aircraft) for a moment when it changes

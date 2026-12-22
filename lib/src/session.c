@@ -32,6 +32,7 @@
 
 #define SESSION_EXPECT_CTRL_START_MS    10000
 #define SESSION_RUDP_CTRL_WAIT_MS       1500
+#define SESSION_RUDP_PIN_WAIT_MS        500
 
 static void *session_thread_func(void *arg);
 static void regist_cb(ChiakiRegistEvent *event, void *user);
@@ -199,6 +200,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_init(ChiakiSession *session, Chiaki
 
 	chiaki_mutex_lock(&session->state_mutex);
 	session->should_stop = false;
+	session->ctrl_connected = false;
 	session->ctrl_session_id_received = false;
 	session->ctrl_login_pin_requested = false;
 	session->login_pin_entered = false;
@@ -402,6 +404,13 @@ static bool session_check_state_pred_ctrl_start(void *user)
 		   || session->ctrl_login_pin_requested;
 }
 
+static bool session_check_state_pred_ctrl_connected(void *user)
+{
+	ChiakiSession *session = user;
+	return session->ctrl_connected
+		   || session_check_state_pred_ctrl_start(session);
+}
+
 static bool session_check_state_pred_pin(void *user)
 {
 	ChiakiSession *session = user;
@@ -526,9 +535,19 @@ static void *session_thread_func(void *arg)
 
 	// AnyPlay 128: через інтернет (PSN, rudp) id сесії приходить лише після того, як пробито канал даних, тож тут
 	// щоразу чекали всі 10 с даремно (журнали: «Ctrl connected» — і рівно через 10 с «Punching hole for data»).
-	// Вхід ctrl (і запит PIN) приходить за десятки мілісекунд, тому через PSN чекаємо коротко
-	err = chiaki_cond_timedwait_pred(&session->state_cond, &session->state_mutex,
-		session->rudp ? SESSION_RUDP_CTRL_WAIT_MS : SESSION_EXPECT_CTRL_START_MS, session_check_state_pred_ctrl_start, session);
+	// Вхід ctrl (і запит PIN) приходить за десятки мілісекунд, тому через PSN чекаємо коротко.
+	// 192: відлік для запиту PIN — від самого входу ctrl, а не завжди повні 1,5 с
+	if(session->rudp)
+	{
+		err = chiaki_cond_timedwait_pred(&session->state_cond, &session->state_mutex,
+			SESSION_RUDP_CTRL_WAIT_MS, session_check_state_pred_ctrl_connected, session);
+		if(session->ctrl_connected)
+			err = chiaki_cond_timedwait_pred(&session->state_cond, &session->state_mutex,
+				SESSION_RUDP_PIN_WAIT_MS, session_check_state_pred_ctrl_start, session);
+	}
+	else
+		err = chiaki_cond_timedwait_pred(&session->state_cond, &session->state_mutex,
+			SESSION_EXPECT_CTRL_START_MS, session_check_state_pred_ctrl_start, session);
 	CHECK_STOP(quit_ctrl);
 	CHIAKI_LOGI(session->log, "AnyPlay: ctrl wait done (rudp %d, session id %d)", session->rudp ? 1 : 0, session->ctrl_session_id_received ? 1 : 0);
 

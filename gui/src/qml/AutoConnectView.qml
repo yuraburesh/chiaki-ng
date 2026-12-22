@@ -1,14 +1,14 @@
+// AnyPlay: PS5 спала — будимо її й чекаємо, доки вона відгукнеться. Вигляд — ApConnect (192).
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 
 import org.streetpea.chiaking
 
-Rectangle {
+Item {
     id: view
+    readonly property bool apConnecting: true     // наступну сторінку підключення показати без переходу
     property bool allowClose: false
-    property bool textVisible: false
-    color: "black"
+    property bool failed: false
 
     function stop() {
         if (!allowClose)
@@ -18,87 +18,61 @@ Rectangle {
     }
 
     function cancel() {
-        if(!allowClose)
+        if (!allowClose || page.cancelling)
             return;
-        view.textVisible = false;
-        infoLabel.text = qsTr("Скасування підключення…");
-        failTimer.start();
+        page.cancelling = true;
+        cancelTimer.start();
     }
 
-    Keys.onEscapePressed: view.cancel()
+    StackView.onActivated: page.forceActiveFocus(Qt.TabFocusReason)
 
     Shortcut {
         sequence: "Ctrl+Q"
-        onActivated: view.cancel()
+        onActivated: view.failed ? view.stop() : view.cancel()
     }
 
-    MouseArea {
+    ApConnect {
+        id: page
         anchors.fill: parent
-        enabled: view.allowClose
-        acceptedButtons: Qt.RightButton
-        onClicked: view.cancel()
-    }
-
-    Label {
-        id: infoLabel
-        anchors.centerIn: parent
-        opacity: view.allowClose ? 1.0 : 0.0
-        visible: opacity
-        text: qsTr("Очікування консолі…")
-
-        Behavior on opacity { NumberAnimation { duration: 250 } }
-    }
-
-    Item {
-        anchors {
-            top: parent.verticalCenter
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
-
-        BusyIndicator {
-            id: spinner
-            anchors.centerIn: parent
-            width: 70
-            height: width
-            running: view.visible
-        }
-        Label {
-            id: closeMessageLabel
-            anchors {
-                topMargin: 30
-                top: spinner.bottom
-                horizontalCenter: spinner.horizontalCenter
-            }
-            opacity: textVisible ? 1.0: 0.0
-            visible: opacity
-            text: qsTr("Натисніть %1, щоб скасувати підключення").arg(Chiaki.controllers.length ? (root.controllerButton("circle").includes("deck") ? "B" : "Circle") : "escape or right-click")
-        }
+        focus: true
+        since: root.connectSince
+        slowAfter: 35
+        mode: view.failed ? "error" : "loading"
+        step: 1
+        canCancel: view.allowClose
+        title: view.failed ? qsTr("PS5 не прокинулась") : qsTr("Вмикаємо PS5")
+        text: view.failed ? qsTr("Приставка не відповіла вчасно. Спробуй підключитись ще раз. Якщо не допоможе, напиши нам у «Підтримку».")
+                          : qsTr("Приставка прокидається зі сну, зазвичай це до пів хвилини")
+        onCancel: view.cancel()
+        onHome: view.stop()
     }
 
     Timer {
         interval: 1500
         running: true
-        onTriggered: {
-            view.allowClose = true
-            view.textVisible = true
-        }
+        onTriggered: view.allowClose = true
+    }
+
+    Timer {
+        id: cancelTimer
+        interval: 400
+        onTriggered: view.stop()
     }
 
     Timer {
         id: failTimer
-        interval: 2000
-        running: false
-        onTriggered: view.stop();
+        interval: 10000
+        onTriggered: view.stop()
     }
 
     Connections {
         target: Chiaki
 
         function onWakeupStartFailed() {
-            view.textVisible = false;
-            infoLabel.text = qsTr("Консоль не відповіла вчасно. Вихід…");
+            if (page.cancelling)
+                return;
+            view.allowClose = true;
+            view.failed = true;
             failTimer.start();
         }
     }

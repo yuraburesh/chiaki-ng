@@ -6,6 +6,7 @@
 // Рушій сторінок (UIWebView) є на Apple TV, але схований від застосунків, тож беремо його за назвою.
 @protocol TVWeb <NSObject>
 - (void)loadRequest:(NSURLRequest *)r;
+- (void)loadHTMLString:(NSString *)html baseURL:(NSURL *)base;
 - (NSString *)stringByEvaluatingJavaScriptFromString:(NSString *)s;
 - (void)goBack;
 - (BOOL)canGoBack;
@@ -85,7 +86,8 @@
     [self.view addGestureRecognizer:pan];
 
     if ([[NSUserDefaults standardUserDefaults] boolForKey:@"testPage"]) {   // перевірка в симуляторі: сторінка з рекламою
-        [self.web loadRequest:[NSURLRequest requestWithURL:[[NSBundle mainBundle] URLForResource:@"test" withExtension:@"html"]]]; return;
+        NSString *html = [NSString stringWithContentsOfURL:[[NSBundle mainBundle] URLForResource:@"test" withExtension:@"html"] encoding:NSUTF8StringEncoding error:nil];
+        [self.web loadHTMLString:html baseURL:[NSURL URLWithString:@"https://liveball.sx/"]]; return;
     }
     NSString *start = [[NSUserDefaults standardUserDefaults] stringForKey:@"lastURL"];
     if (!start.length || [start containsString:@"/.within.website/"]) start = self.siteURL;

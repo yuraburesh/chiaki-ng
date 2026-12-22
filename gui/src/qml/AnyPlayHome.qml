@@ -838,6 +838,7 @@ Rectangle {
                     width: Math.min(home.cw, 640)
                     spacing: 12
                     ApText {
+                        visible: !authForm.open
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         role: "eyebrow"
@@ -870,6 +871,7 @@ Rectangle {
                         }
                     }
                     ApText {
+                        visible: !authForm.open
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         role: "lead"
@@ -930,6 +932,7 @@ Rectangle {
                         onClicked: home.cloud.openPairLink()
                     }
                     ApButton {
+                        visible: !authForm.open
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: 10
                         minWidth: 260
@@ -955,7 +958,7 @@ Rectangle {
                         onClicked: { home.cloud.refresh(); toast.show(qsTr("Перевіряємо… «Грати» з'явиться, щойно на іншому пристрої вийдуть з гри")); }
                     }
                     ApButton {   // Telegram на телефоні, а не на цьому комп'ютері
-                        visible: home.st === "login"
+                        visible: home.st === "login" && !authForm.open
                         Layout.alignment: Qt.AlignHCenter
                         minWidth: 260
                         ghost: true
@@ -963,6 +966,8 @@ Rectangle {
                         onClicked: home.cloud.login(false)
                     }
                     AnyPlayAuth {   // 164: без Telegram — нік і пароль, пошта, Google, Apple
+                        id: authForm
+                        readonly property bool open: home.st === "login" && formOpen   // 192: лише форма, без кнопок Telegram
                         visible: home.st === "login"
                         Layout.fillWidth: true
                         Layout.preferredWidth: Math.min(home.cw, 640)

@@ -344,9 +344,19 @@ FocusScope {
                                 text: nowRow.visible && img.visible ? img.nowText() : ""
                             }
                         }
+                        // приставка знизила роздільність посеред гри: вибір якості перепідключає (AnyPlayStreamMenu.qualityPicked)
+                        ApText {
+                            id: dropRow
+                            visible: nowRow.visible && img.sess.qualityDrop === 2
+                            Layout.fillWidth: true
+                            Layout.topMargin: 6
+                            role: "small"; color: ap.gold
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.")
+                        }
                         // комп'ютер (у вузькому вікні й у грі — одним рядком під плитками)
                         RowLayout {
-                            visible: !qGrid.wide
+                            visible: !qGrid.wide && !dropRow.visible   // замість рядка про знижену чіткість: на 1280×720 усе без прокрутки
                             Layout.fillWidth: true
                             Layout.topMargin: nowRow.visible ? 6 : (img.compact ? 10 : 16)
                             spacing: 8

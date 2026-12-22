@@ -1277,7 +1277,8 @@
 "Залишитись": "Bleiben",
 "Зв'язок: вимірюю…": "Verbindung: wird gemessen …",
 "Зв'язок %1 Мбіт/с, втрати %2%": "Verbindung %1 Mbit/s, Verlust %2%",
-"Esc: назад (у головному списку — закрити меню). Відкрити й закрити: `": "Esc: zurück (in der Hauptliste – Menü schließen). Öffnen und schließen: `",
+"назад": "zurück",
+"відкрити й закрити меню": "Menü öffnen und schließen",
 "Пиши прямо звідси, гра не зупиняється. Відповідаємо %1, відповідь з'явиться тут і в боті.": "Schreib direkt von hier, das Spiel läuft weiter. Wir antworten %1, die Antwort erscheint hier und im Bot.",
 "Пиши прямо звідси, гра не зупиняється. Відповідь з'явиться тут і в боті.": "Schreib direkt von hier, das Spiel läuft weiter. Die Antwort erscheint hier und im Bot.",
 "Проблеми з картинкою?": "Probleme mit dem Bild?",
@@ -1884,5 +1885,6 @@
 "✓ Я оплатив": "✓ Ich habe bezahlt",
 "✕ Вийти з повного екрана": "✕ Vollbild beenden",
 "✕ Оплату не підтверджено, час не додано": "✕ Zahlung nicht bestätigt, keine Zeit hinzugefügt",
-"← Назад": "← Zurück"
+"← Назад": "← Zurück",
+"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "Die Konsole hat die Bildschärfe verringert. Wähle die Qualität noch einmal, dann ist das Bild in ein paar Sekunden wieder scharf."
 }

@@ -769,6 +769,12 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 			average_packet_loss = packet_loss;
 			emit AveragePacketLossChanged();
 		}
+		const int drop = static_cast<int>(session.stream_connection.quality_drop);
+		if(drop != quality_drop)
+		{
+			quality_drop = drop;
+			emit QualityDropChanged();
+		}
 		if(session.stream_connection.video_receiver)
 		{
 			int32_t total = chiaki_video_receiver_get_frames_lost_total(session.stream_connection.video_receiver);
@@ -1616,14 +1622,14 @@ void StreamSession::UpdateMenuButton(uint32_t buttons)
 		}
 		menu_share_consumed = false;
 	}
-	// 191: тримають Create і натиснули △ — одразу карта GTA VI (ні меню, ні знімка Create, △ у гру не йде)
+	// 191: тримають Create і натиснули △ — одразу карта GTA VI (лише коли на приставці GTA VI; ні меню, ні знімка Create, △ у гру не йде)
 	const bool pyramid = buttons & CHIAKI_CONTROLLER_BUTTON_PYRAMID;
 	if(!pyramid)
 	{
 		menu_map_held = false;
 		menu_pyramid_before = false;
 	}
-	else if(share && menu_share_held && !menu_map_held && !menu_pyramid_before)
+	else if(menu_map_enabled && share && menu_share_held && !menu_map_held && !menu_pyramid_before)
 	{
 		menu_map_held = true;
 		menu_share_consumed = true;

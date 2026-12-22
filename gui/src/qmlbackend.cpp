@@ -1194,6 +1194,15 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
     connect(session, &StreamSession::AnyPlayMenuRequested, window, &QmlMainWindow::menuRequested);
     // 191: Create + △ — одразу карта GTA VI (те саме, що клавіша Y)
     connect(session, &StreamSession::AnyPlayMapRequested, window, &QmlMainWindow::mapRequested);
+    // 192: комбінацію забираємо в гри лише тоді, коли карта справді відкриється (та сама умова, що в StreamView.onMapRequested)
+    auto sync_map_combo = [this, s = session]() {
+        s->SetMapCombo(anyplay_cloud && anyplay_cloud->loggedIn() && anyplay_cloud->gta6());
+    };
+    sync_map_combo();
+    if (anyplay_cloud) {
+        connect(anyplay_cloud, &AnyPlayCloud::gameChanged, session, sync_map_combo);
+        connect(anyplay_cloud, &AnyPlayCloud::changed, session, sync_map_combo);
+    }
 
     connect(session, &StreamSession::FfmpegFrameAvailable, frame_thread->parent(), [this, use_opengl_renderer]() {
         ChiakiFfmpegDecoder *decoder = session->GetFfmpegDecoder();

@@ -1277,7 +1277,8 @@
 "Залишитись": "Stay",
 "Зв'язок: вимірюю…": "Connection: measuring…",
 "Зв'язок %1 Мбіт/с, втрати %2%": "Connection %1 Mbps, loss %2%",
-"Esc: назад (у головному списку — закрити меню). Відкрити й закрити: `": "Esc: back (in the main list, closes the menu). Open and close: `",
+"назад": "back",
+"відкрити й закрити меню": "open and close the menu",
 "Пиши прямо звідси, гра не зупиняється. Відповідаємо %1, відповідь з'явиться тут і в боті.": "Write right from here, the game doesn't stop. We reply %1; the reply will appear here and in the bot.",
 "Пиши прямо звідси, гра не зупиняється. Відповідь з'явиться тут і в боті.": "Write right from here, the game doesn't stop. The reply will appear here and in the bot.",
 "Проблеми з картинкою?": "Picture problems?",
@@ -1884,5 +1885,6 @@
 "✓ Я оплатив": "✓ I've paid",
 "✕ Вийти з повного екрана": "✕ Exit full screen",
 "✕ Оплату не підтверджено, час не додано": "✕ Payment not confirmed, time not added",
-"← Назад": "← Back"
+"← Назад": "← Back",
+"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "The console has lowered the picture sharpness. Pick a quality again and it will be sharp in a few seconds."
 }

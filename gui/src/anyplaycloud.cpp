@@ -368,7 +368,8 @@ void AnyPlayCloud::login(bool openTelegram)
 		if(status != 200 || !o.value("ok").toBool())
 		{
 			setState("login");
-			emit message(tr("Сервер AnyPlay недоступний. Перевір інтернет і спробуй ще раз."));
+			const QString text = status == 429 ? o.value("text").toString() : QString();   // сервер каже, скільки зачекати
+			emit message(text.isEmpty() ? tr("Сервер AnyPlay недоступний. Перевір інтернет і спробуй ще раз.") : text);
 			return;
 		}
 		pair_code_ = o.value("code").toString();

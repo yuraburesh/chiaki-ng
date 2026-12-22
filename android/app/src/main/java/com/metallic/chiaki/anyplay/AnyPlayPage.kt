@@ -99,11 +99,24 @@ class AnyPlayPageActivity: AppCompatActivity()
 	private val handler = Handler(Looper.getMainLooper())
 	private lateinit var haptics: ButtonHaptics
 
-	private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+	/** Що з того, про що просить сторінка, Android уже дозволив */
+	private fun mediaResources(request: PermissionRequest): Array<String> = request.resources.filter {
+		when(it)
+		{
+			PermissionRequest.RESOURCE_AUDIO_CAPTURE -> ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+			PermissionRequest.RESOURCE_VIDEO_CAPTURE -> ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+			else -> false
+		}
+	}.toTypedArray()
+
+	private val micPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
 		val r = pendingMic ?: return@registerForActivityResult
 		pendingMic = null
-		if(granted)
-			r.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+		val ok = mediaResources(r)
+		if(ok.isNotEmpty())
+			r.grant(ok)   // дозволили щось одне — даємо те, що дозволили
+		else if(!r.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+			r.deny()
 		else
 		{
 			r.deny()
@@ -339,22 +352,27 @@ class AnyPlayPageActivity: AppCompatActivity()
 
 	private val chrome = object: WebChromeClient()
 	{
-		/** Мікрофон для голосового чату: лише сторінці нашого сервера і лише з дозволу Android */
+		/** Мікрофон і камера для трансляції: лише сторінці нашого сервера і лише з дозволу Android (він питає один раз) */
 		override fun onPermissionRequest(request: PermissionRequest)
 		{
 			val ownOrigin = anyplayOwnPage(request.origin.toString().trimEnd('/') + "/app/")
-			if(!ownOrigin || !request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+			val audio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+			val video = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+			if(!ownOrigin || !(audio || video))
 			{
 				request.deny()
 				return
 			}
-			if(ContextCompat.checkSelfPermission(this@AnyPlayPageActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-				request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+			val ok = mediaResources(request)
+			if(ok.size == (if(audio) 1 else 0) + (if(video) 1 else 0))
+				request.grant(ok)
 			else
 			{
 				pendingMic?.deny()
 				pendingMic = request
-				micPermission.launch(Manifest.permission.RECORD_AUDIO)
+				micPermission.launch(listOfNotNull(
+					if(audio) Manifest.permission.RECORD_AUDIO else null,
+					if(video) Manifest.permission.CAMERA else null).toTypedArray())
 			}
 		}
 

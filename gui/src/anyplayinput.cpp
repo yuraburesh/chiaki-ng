@@ -1755,6 +1755,16 @@ bool AnyPlayInput::IsMapKey(const QKeyEvent *event)
 	return mods == Qt::NoModifier && Settings::PhysicalKey(event) == Qt::Key_Y;
 }
 
+int AnyPlayInput::LiveChatKey(const QKeyEvent *event)
+{
+	if(!event || IsMenuKey(event)
+		|| (event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier | Qt::AltModifier | Qt::ShiftModifier | Qt::KeypadModifier)))
+		return -1;
+	// на французькій розкладці цифри набирають із Shift, тож дивимось на саму клавішу
+	const Qt::Key k = Settings::PhysicalKey(event);
+	return k == Qt::Key_9 ? 0 : k == Qt::Key_0 ? 1 : -1;
+}
+
 bool AnyPlayInput::KeyUsed(const QString &name) const
 {
 	for(const auto &p : profiles)

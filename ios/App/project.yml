@@ -69,6 +69,7 @@ targets:
         LSApplicationQueriesSchemes: [tg]
         NSLocalNetworkUsageDescription: "AnyPlay з'єднується з приставкою PS5 для гри."
         NSMicrophoneUsageDescription: "Щоб друзі чули тебе, коли ви дивитесь гру разом."
+        NSCameraUsageDescription: "Щоб друзі бачили твоє обличчя в трансляції, коли ти вмикаєш камеру."
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:

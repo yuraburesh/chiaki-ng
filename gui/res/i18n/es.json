@@ -1871,5 +1871,18 @@
 "✓ Я оплатив": "✓ Ya he pagado",
 "✕ Вийти з повного екрана": "✕ Salir de pantalla completa",
 "✕ Оплату не підтверджено, час не додано": "✕ Pago no confirmado, no se ha añadido tiempo",
-"← Назад": "← Atrás"
+"← Назад": "← Atrás",
+  "Глядачів: %1": "Espectadores: %1",
+  "0: написати, 9: сховати чат": "0: escribir, 9: ocultar chat",
+  "Enter: надіслати, Esc: назад у гру": "Enter: enviar, Esc: volver al juego",
+  "Повідомлень ще немає.": "Aún no hay mensajes.",
+  "Тут пишуть глядачі. Під час гри їхні останні повідомлення видно праворуч.": "Aquí escriben los espectadores. Mientras juegas, sus últimos mensajes se ven a la derecha.",
+  "останні повідомлення праворуч": "últimos mensajes a la derecha",
+  "лише число нових повідомлень": "solo el número de mensajes nuevos",
+  "Увесь чат збоку": "Todo el chat al lado",
+  "у грі: 9 показати, 0 написати": "en el juego: 9 mostrar, 0 escribir",
+  "Чат на екрані для всіх": "Chat en pantalla para todos",
+  "видно всім глядачам на картинці": "lo ven todos en el video",
+  "глядачі тебе чують": "los espectadores te oyen",
+  "Немає дозволу на камеру. Увімкни його: Системні параметри → Приватність і безпека → Камера.": "Sin permiso para la cámara. Actívalo: Ajustes del Sistema → Privacidad y seguridad → Cámara."
 }

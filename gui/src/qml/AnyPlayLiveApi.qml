@@ -93,6 +93,11 @@ QtObject {
     readonly property bool canCams: has("setAllowCam")
     readonly property bool allowCam: f("allowCam") !== false
     function setAllowCam(on) { return call("setAllowCam", !!on); }
+    function checkCamera() { if (has("checkCamera")) src.checkCamera(); }           // немає дозволу системи: C++ каже, де його дати
+    // 192: останні повідомлення чату поверх гри в усіх глядачів
+    readonly property bool canChatScreen: has("setChatScreen")
+    readonly property bool chatScreen: f("chatScreen") === true
+    function setChatScreen(on) { return call("setChatScreen", !!on); }
     function blockCam(id, block) { return call("blockCam", id, block !== false); }
     readonly property var cams: f("cams") || []                                    // [{memberId, name}] — чиї камери увімкнені
     readonly property string camPageUrl: String(f("camPageUrl") || "")              // своя камера (livecam.html)
@@ -335,6 +340,8 @@ QtObject {
             { id: 4, name: qsTr("Я"), text: qsTr("Зараз спробую"), ts: (t0 - 40) * 1000, mine: true, role: "player" },
             { id: 5, uid: 7, name: "Андрій", text: qsTr("Обережно, поліція за мостом!"), ts: (t0 - 5) * 1000, role: "viewer" }]
         property int chatUnread: state === "off" ? 0 : 2
+        property bool chatScreen: false
+        function setChatScreen(on) { chatScreen = on; }
         property bool controlActive: ds === "friend"
         property string controlName: ds === "friend" ? "Андрій" : ""
         property real controlUid: ds === "friend" ? 7 : 0

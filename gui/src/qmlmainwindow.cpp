@@ -1,3 +1,4 @@
+#include "anyplaylive.h"
 #include "anyplayi18n.h"
 #include "qmlmainwindow.h"
 #include "qmlbackend.h"
@@ -3136,6 +3137,20 @@ void QmlMainWindow::setVideoMode(VideoMode mode)
 {
     video_mode = mode;
     emit videoModeChanged();
+}
+
+void QmlMainWindow::setRightInset(double part)
+{
+    const int v = qRound(qBound(0.0, part, 0.5) * 1000000.0);
+    if (right_inset.fetchAndStoreOrdered(v) == v)
+        return;
+    emit rightInsetChanged();
+    requestOverlayUpdate();
+}
+
+bool QmlMainWindow::liveChatKeysFree() const
+{
+    return session && session->AnyPlayKeyFree(QStringLiteral("9")) && session->AnyPlayKeyFree(QStringLiteral("0"));
 }
 
 float QmlMainWindow::zoomFactor() const
@@ -8240,6 +8255,9 @@ void QmlMainWindow::render()
 
     if (hint_frame) {
         pl_rect2df crop = hint_frame->crop;
+        // 192: праворуч відкрито чат трансляції — гра займає решту вікна
+        if (const int inset = right_inset.loadAcquire())
+            target_frame.crop.x1 -= pl_rect_w(target_frame.crop) * inset / 1000000.0f;
         switch (video_mode) {
         case VideoMode::Normal:
             pl_rect2df_aspect_copy(&target_frame.crop, &crop, 0.0);
@@ -8440,6 +8458,15 @@ bool QmlMainWindow::handleShortcut(QKeyEvent *event)
         if (!event->isAutoRepeat())
             emit mapRequested();
         return true;
+    }
+    // AnyPlay 192: 9 — увесь чат трансляції збоку, 0 — написати в нього (лише поки йде ефір і клавіші вільні в розкладці)
+    if (session && !grab_input) {
+        const int write = AnyPlayInput::LiveChatKey(event);
+        if (write >= 0 && AnyPlayLive::instance() && AnyPlayLive::instance()->onAir() && session->AnyPlayKeyFree(write ? QStringLiteral("0") : QStringLiteral("9"))) {
+            if (!event->isAutoRepeat())
+                emit liveChatRequested(write == 1);
+            return true;
+        }
     }
     if (event->modifiers() == Qt::NoModifier) {
         switch (event->key()) {
@@ -9170,6 +9197,7 @@ void QmlMainWindow::renderPreviewIfRequested(const struct pl_frame *source)
     if (whole_window) {
         // гра в межах вікна так само, як у клієнта (звичайний режим — з чорними смугами, «Заповнити» — обрізано)
         pl_rect2df crop = source->crop;
+        target.crop.x1 -= static_cast<float>(w) * right_inset.loadAcquire() / 1000000.0f;
         if (video_mode == VideoMode::Normal)
             pl_rect2df_aspect_copy(&target.crop, &crop, 0.0);
         else if (video_mode == VideoMode::Zoom)

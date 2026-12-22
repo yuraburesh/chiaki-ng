@@ -178,6 +178,7 @@ public:
 	int ownerLikes() const { return owner_likes_; }
 	bool allowCam() const { return allow_cam_; }
 	bool chatScreen() const { return chat_screen_; }
+	bool onAir() const { return !hidden_ && (state_ == QLatin1String("live") || state_ == QLatin1String("reconnecting")); }
 	QVariantList cams() const { return hidden_ ? QVariantList() : cams_; }
 	QString camPageUrl() const;
 	bool recordSupported() const;

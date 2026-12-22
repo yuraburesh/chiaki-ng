@@ -2,7 +2,8 @@
 // смуг немає), у стилі AnyPlayHud. Гру не перекриває і нічого не робить, поки трансляція вимкнена.
 //   Угорі праворуч: «ЕФІР 3 глядачі», хто говорить; пауза — золотим. Поки керує друг — замість цього блакитне
 //   «КЕРУЄ ДРУГ Андрій | Забрати: F8».
-//   Унизу ліворуч: нові повідомлення чату (скільки рядків влазить у смугу, без смуги — до 3), кожне ~9 с, далі згасають.
+//   Праворуч посередині: до 6 останніх повідомлень чату, як на Twitch (там у грі немає ні карти, ні підказок), кожне
+//   ~20 с, далі згасає; коли чат виведено на екран усім — хвилину. Відкрито чат збоку (AnyPlayLiveSide) — тут порожньо.
 //   Згорнуто (меню → «Друзі й трансляція» → «Голос і чат» → «Чат під час гри»): лише «ЧАТ 2 нових».
 // Легко для гри: жодних шарів і шейдерів, анімації opacity / transform, один таймер раз на секунду, лише поки є рядки.
 // Події для короткої підказки вгорі (пауза, керування повернулось) — сигналом notice (StreamView показує в anyplayHud).
@@ -15,6 +16,7 @@ Item {
     property bool fits: true               // відео вписане з чорними смугами
     property real k: 1
     property bool hidden: false            // відкрите меню: ховаємо все
+    property bool sideOpen: false          // 192: увесь чат відкрито збоку
     signal notice(string label, string text, int ms)
     AnyPlayStyle { id: ap }
 
@@ -35,7 +37,7 @@ Item {
     readonly property bool inBand: band >= lineH0 * (11 / 15) + 6
     readonly property real s: inBand ? Math.min(k, (band - 8) / lineH0) : k
     readonly property real lineH: Math.round(lineH0 * s)
-    readonly property int maxLines: inBand ? Math.max(1, Math.min(3, Math.floor((band - 4) / (lineH + 3 * s)))) : 3
+    readonly property int maxLines: 6
     readonly property real margin: 14 * s
 
     // ── нові повідомлення чату ──
@@ -55,12 +57,14 @@ Item {
                 const m = c[i];
                 if (lh.seen[m.id]) continue;
                 lh.seen[m.id] = true;
-                if (m.mine) continue;
+                if (m.mine && !lh.api.chatScreen) continue;
+                if (lh.sideOpen) continue;
                 lines.append({ mid: String(m.id), name: m.name || "", text: m.text || "", system: !!m.system, image: m.image || "",
-                               until: now + (m.image ? 15000 : m.system ? 5000 : 9000) + Math.min(6000, (m.text || "").length * 60) });
+                               until: now + (lh.api.chatScreen && !m.system ? 60000 : m.system ? 6000 : 20000) });
             }
             while (lines.count > lh.maxLines) lines.remove(0);
-            if (lines.count) { lh.fresh = true; freshTimer.restart(); }
+            if (lh.sideOpen) lh.api.markRead();
+            else if (lines.count) { lh.fresh = true; freshTimer.restart(); }
         }
         function onStateChanged() {
             const st = lh.api.state;
@@ -169,18 +173,18 @@ Item {
         }
     }
 
-    // ── унизу ліворуч: рядки чату ──
+    // ── праворуч посередині: останні повідомлення ──
+    onSideOpenChanged: if (sideOpen) { lines.clear(); if (api) api.markRead(); }
     Column {
         id: feed
-        visible: lh.active && lh.chatInGame
-        x: lh.margin
-        spacing: 3 * lh.s
-        readonly property real maxW: Math.min(lh.width * 0.42, 640 * lh.s)
-        y: lh.inBand ? lh.height - lh.band + (lh.band - height) / 2 : lh.height - height - lh.margin
+        visible: lh.active && lh.chatInGame && !lh.sideOpen
+        width: Math.round(Math.min(Math.max(lh.width * 0.27, 250 * lh.k), 460 * lh.k))
+        x: lh.width - width - 14 * lh.k
+        y: lh.band + (lh.height - 2 * lh.band) * 0.70 - height
+        spacing: Math.round(5 * lh.k)
         opacity: lh.hidden ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 160 } }
         add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 160 } }
-        move: Transition { NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic } }
         Repeater {
             model: lines
             ChatLine { }
@@ -193,68 +197,60 @@ Item {
         fits: lh.fits
         k: lh.k
         hidden: lh.hidden
-        active: lh.active && !lh.chatInGame && !!lh.api && lh.api.unread > 0 && (lh.inBand || lh.fresh)
+        active: lh.active && !lh.chatInGame && !lh.sideOpen && !!lh.api && lh.api.unread > 0 && (lh.inBand || lh.fresh)
         label: qsTr("Чат")
         text: lh.api ? qsTr("%1 нових").arg(lh.api.unread) : ""
         detail: qsTr("прочитати: `")
     }
 
-    // рядок чату: скло як у AnyPlayHud, ім'я кольором заходу сонця, текст; системні — блідим
+    // рядок чату: темне скло, ім'я своїм кольором, текст до 3 рядків; системні — блідим
+    function hueHex(name) {
+        let h = 0;
+        for (const c of String(name)) h = (h * 31 + c.codePointAt(0)) % 360;
+        const c2 = Qt.hsla(h / 360, 0.85, 0.78, 1);
+        return "#" + [c2.r, c2.g, c2.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+    }
+    function esc(t) { return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
     component ChatLine: Item {
         id: cl
         required property string name
         required property string text
         required property bool system
         required property string image
-        // 14.12: картинка від глядача (наводка) — над рядком; у смузі під грою місця немає, там лише «📷»
-        readonly property bool showImg: image !== "" && !lh.inBand
-        readonly property real imgH: Math.round(150 * lh.s)
-        width: Math.max(showImg ? pic.width : 0, Math.min(feed.maxW, row.implicitWidth + 2 * 12 * lh.s))
-        height: lh.lineH + (showImg ? imgH + 4 * lh.s : 0)
+        readonly property bool showImg: image !== ""   // 14.12: картинка від глядача (наводка) — під рядком
+        readonly property real pad: 11 * lh.k
+        width: Math.ceil(Math.max(msg.width, showImg ? pic.width : 0) + 2 * pad)
+        height: Math.ceil(msg.implicitHeight + 10 * lh.k + (showImg ? pic.height + 5 * lh.k : 0))
+        x: feed.width - width
+        Rectangle {
+            anchors.fill: parent
+            radius: 10 * lh.k
+            color: "#c4120a24"
+        }
+        Text {
+            id: msg
+            x: cl.pad; y: 5 * lh.k
+            width: Math.min(implicitWidth, feed.width - 2 * cl.pad)
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
+            elide: Text.ElideRight
+            textFormat: Text.StyledText
+            text: cl.system ? lh.esc(cl.text) : "<b><font color=\"" + lh.hueHex(cl.name) + "\">" + lh.esc(cl.name || qsTr("Я")) + "</font></b>: " + lh.esc(cl.text)
+            font.family: ap.body; font.pixelSize: Math.round(16 * lh.k)
+            font.italic: cl.system
+            color: cl.system ? ap.mute : ap.ink
+        }
         Image {
             id: pic
             visible: cl.showImg
-            source: cl.showImg ? cl.image : ""
-            height: cl.imgH
-            width: status === Image.Ready && sourceSize.height > 0 ? Math.min(feed.maxW, height * sourceSize.width / sourceSize.height) : height * 16 / 9
+            x: cl.pad; y: msg.y + msg.implicitHeight + 5 * lh.k
+            source: cl.image
+            height: cl.showImg ? Math.round(130 * lh.k) : 0
+            width: Math.min(feed.width - 2 * cl.pad, status === Image.Ready && sourceSize.height > 0 ? height * sourceSize.width / sourceSize.height : height * 16 / 9)
             fillMode: Image.PreserveAspectFit
             horizontalAlignment: Image.AlignLeft
             asynchronous: true
             cache: true
-        }
-        Rectangle {
-            id: pill
-            y: cl.height - height
-            width: Math.min(feed.maxW, row.implicitWidth + 2 * 12 * lh.s)
-            height: lh.lineH
-            radius: height / 2
-            color: ap.dialog
-            opacity: lh.inBand ? 0.72 : 0.9
-            border.width: 1
-            border.color: ap.cardEdge
-        }
-        Row {
-            id: row
-            x: 12 * lh.s
-            anchors.verticalCenter: pill.verticalCenter
-            spacing: 8 * lh.s
-            Text {
-                id: who
-                visible: !cl.system && cl.name !== ""
-                anchors.verticalCenter: parent.verticalCenter
-                text: cl.name
-                font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: 13 * lh.s
-                color: ap.accentA
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: cl.text !== "" ? cl.text : (cl.image !== "" ? "📷" : "")
-                width: Math.min(implicitWidth, feed.maxW - 24 * lh.s - (who.visible ? who.implicitWidth + row.spacing : 0))
-                elide: Text.ElideRight
-                font.family: ap.body; font.weight: cl.system ? Font.Normal : Font.Medium; font.pixelSize: 14 * lh.s
-                font.italic: cl.system
-                color: cl.system ? ap.faint : ap.ink
-            }
         }
     }
 }

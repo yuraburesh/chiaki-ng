@@ -476,7 +476,7 @@
       if (dict[k] !== v) { if (dict[k]) redo = true; dict[k] = v; back[v] = k; any = true; }
     }
     if (redo) { done = new WeakMap(); adone = new WeakMap(); }   // замінити вже показаний гірший переклад
-    if (any) { rescan(); clearTimeout(saveT); saveT = setTimeout(function () { lsSet('anyplay-tr2-' + want, { tr: dict }); }, 1500); }
+    if (any) { rescan(); if (canvLeft) redrawMap(0); clearTimeout(saveT); saveT = setTimeout(function () { lsSet('anyplay-tr2-' + want, { tr: dict }); }, 1500); }
   }
   function flush() {
     flushT = 0;
@@ -516,6 +516,26 @@
   // Назви районів, вулиць і водойм сайт малює на самій карті (canvas), не текстом сторінки: «Залив Гамбит», «О К Р У Г   К Е Л Л И»
   // (великі літери через тонкий пробіл). Підміняємо їх у момент малювання й вимірювання, щоб ширина збігалась.
   var upper = {}, upperN = -1, canv = {};
+  // Карта могла намалюватися раніше, ніж прийшов словник (або ніж запустився цей скрипт): тоді просимо її перемалювати назви.
+  var canvLeft = true;
+  function redrawMap(n) {
+    var map = getMap();
+    if (!map) { if (n < 40) setTimeout(function () { redrawMap(n + 1); }, 300); return; }
+    canvLeft = false;
+    // сайт тримає вже намальовані назви картинками в Map з ключем «назва\nшрифт\nрозмір»: на мить підглядаємо, який це Map, і чистимо його
+    var get = Map.prototype.get, box = null, name = '';
+    try {
+      map.getAllLayers().forEach(function (l) {
+        var src = l.getSource && l.getSource(), fs = src && src.getFeatures ? src.getFeatures() : [];
+        var st = fs[0] && fs[0].get('label') && l.getStyleFunction && l.getStyleFunction(); if (!st) return;
+        var res = map.getView().getResolution(); box = null;
+        Map.prototype.get = function (k) { if (typeof k === 'string' && name && k.indexOf(name + '\n') === 0) box = this; return get.call(this, k); };
+        try { for (var i = 0; i < fs.length && !box; i++) { name = String(fs[i].get('label').n || ''); st(fs[i], res); } } finally { Map.prototype.get = get; }
+        if (box) box.clear();
+        l.changed();
+      });
+    } catch (e) { Map.prototype.get = get; }
+  }
   function canvasTr(t) {
     if (!trOn || typeof t !== 'string' || !HAS.test(t)) return t;
     var n = Object.keys(dict).length;
@@ -523,7 +543,7 @@
     if (canv[t]) return canv[t];
     var sep = t.length > 4 && /\s/.test(t[1]) ? t[1] : '', i, p = t;
     if (sep) { for (p = '', i = 0; i < t.length; i++) if (i % 2 === 0) p += t[i]; else if (t[i] !== sep) { p = t; sep = ''; break; } }
-    var k2 = norm(p), d = dict[k2] || upper[k2.toUpperCase()]; if (!d) return t;
+    var k2 = norm(p), d = dict[k2] || upper[k2.toUpperCase()]; if (!d) { canvLeft = true; return t; }
     if (k2 === k2.toUpperCase()) d = d.toUpperCase();
     return (canv[t] = sep ? d.split('').join(sep) : d);
   }

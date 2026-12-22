@@ -352,6 +352,7 @@ typedef struct session_t
     ChiakiThread upnp_thread;
     bool upnp_thread_created;
     bool upnp_thread_running;
+    bool upnp_abort;
     uint64_t upnp_start_ms;
     // AnyPlay 192: список STUN-серверів качаємо у фоні, поки створюється сесія PSN
     ChiakiThread stun_list_thread;
@@ -428,7 +429,7 @@ static ChiakiErrorCode http_start_session(Session *session);
 static ChiakiErrorCode http_send_session_message(Session *session, SessionMessage *msg, bool short_msg);
 static ChiakiErrorCode http_ps4_session_wakeup(Session *session);
 static ChiakiErrorCode get_client_addr_local(Session *session, Candidate *local_console_candidate, char *out, size_t out_len);
-static ChiakiErrorCode upnp_get_gateway_info(ChiakiLog *log, UPNPGatewayInfo *info);
+static ChiakiErrorCode upnp_get_gateway_info(Session *session, UPNPGatewayInfo *info);
 static bool get_client_addr_remote_upnp(ChiakiLog *log, UPNPGatewayInfo *gw_info, char *out);
 static bool upnp_add_udp_port_mapping(ChiakiLog *log, UPNPGatewayInfo *gw_info, uint16_t port_internal, uint16_t port_external);
 static bool upnp_delete_udp_port_mapping(ChiakiLog *log, UPNPGatewayInfo *gw_info, uint16_t port_external);
@@ -821,6 +822,7 @@ CHIAKI_EXPORT Session* chiaki_holepunch_session_init(
     session->gw_status = GATEWAY_STATUS_UNKNOWN;
     session->upnp_thread_created = false;
     session->upnp_thread_running = false;
+    session->upnp_abort = false;
     session->upnp_start_ms = 0;
     session->stun_list_thread_created = false;
     session->stun_list_ready = false;
@@ -863,13 +865,14 @@ CHIAKI_EXPORT Session* chiaki_holepunch_session_init(
     return session;
 }
 
-#define UPNP_DISCOVER_TIMEOUT_MS 7000
+// an answer to one search takes up to 2 s; the first or the second search finds practically every router
+#define UPNP_DISCOVER_TIMEOUT_MS 4500
 #define STUN_LIST_WAIT_MS 2000
 
 static void *upnp_discover_thread_func(void *arg)
 {
     Session *session = (Session *)arg;
-    ChiakiErrorCode err = upnp_get_gateway_info(session->log, &session->gw);
+    ChiakiErrorCode err = upnp_get_gateway_info(session, &session->gw);
 
     chiaki_mutex_lock(&session->state_mutex);
     if (err == CHIAKI_ERR_SUCCESS)
@@ -1000,12 +1003,15 @@ static bool stun_list_wait(Session *session)
     return ready;
 }
 
-/** Joins the threads started by `chiaki_holepunch_upnp_discover`, however long they still need. */
+/** Joins the threads started by `chiaki_holepunch_upnp_discover`; the router search stops after its current 2 s step. */
 static void background_threads_join(Session *session)
 {
     if(session->upnp_thread_created)
     {
         CHIAKI_LOGI(session->log, "Waiting for UPnP discovery thread to finish...");
+        chiaki_mutex_lock(&session->state_mutex);
+        session->upnp_abort = true;
+        chiaki_mutex_unlock(&session->state_mutex);
         chiaki_thread_join(&session->upnp_thread, NULL);
         session->upnp_thread_created = false;
     }
@@ -3990,15 +3996,33 @@ static ChiakiErrorCode get_client_addr_local(Session *session, Candidate *local_
 /**
  * Retrieves the gateway information using UPnP.
  *
- * @param log The ChiakiLog instance for logging.
+ * @param session The Session, its search can be stopped with upnp_abort.
  * @param[out] info Pointer to the UPNPGatewayInfo structure to store the retrieved information.
  * @return true if the gateway information was successfully retrieved, false otherwise.
  */
-static ChiakiErrorCode upnp_get_gateway_info(ChiakiLog *log, UPNPGatewayInfo *info)
+static ChiakiErrorCode upnp_get_gateway_info(Session *session, UPNPGatewayInfo *info)
 {
+    // AnyPlay 192: the same searches in the same order as in upnpDiscover(), but one at a time, so that a canceled
+    // connection doesn't have to wait for all four (8 s when the router has no UPnP)
+    static const char *const device_types[] = {
+        "urn:schemas-upnp-org:device:InternetGatewayDevice:1",
+        "urn:schemas-upnp-org:service:WANIPConnection:1",
+        "urn:schemas-upnp-org:service:WANPPPConnection:1",
+        "upnp:rootdevice",
+    };
+    ChiakiLog *log = session->log;
     int success = 0;
-    struct UPNPDev *devlist = upnpDiscover(
-        2000 /** ms, delay*/, NULL, NULL, 0, 0, 2, &success);
+    struct UPNPDev *devlist = NULL;
+    for(size_t i = 0; i < sizeof(device_types) / sizeof(device_types[0]) && !devlist; i++)
+    {
+        chiaki_mutex_lock(&session->state_mutex);
+        const bool stop = session->upnp_abort;
+        chiaki_mutex_unlock(&session->state_mutex);
+        if(stop)
+            return CHIAKI_ERR_CANCELED;
+        const char *const search[] = { device_types[i], NULL };
+        devlist = upnpDiscoverDevices(search, 2000 /** ms, delay*/, NULL, NULL, 0, 0, 2, &success, 0);
+    }
     if (devlist == NULL || success != UPNPDISCOVER_SUCCESS) {
         CHIAKI_LOGI(log, "Failed to find UPnP-capable devices on network: err=%d", success);
         return CHIAKI_ERR_NETWORK;

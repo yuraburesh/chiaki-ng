@@ -71,7 +71,7 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         // трохи вище центру: унизу порада
         y: Math.round((parent.height - height) / 2 - 8 * page.k)
-        width: Math.min(parent.width - 48 * page.k, 640 * page.k)
+        width: Math.min(parent.width - 48 * page.k, 720 * page.k)
         spacing: 0
 
         // ── кільце ──
@@ -148,7 +148,7 @@ FocusScope {
             text: page.slow ? qsTr("Цього разу трохи довше, ніж зазвичай. Не закривай програму, ми ще підключаємось.") : page.text
             horizontalAlignment: Text.AlignHCenter
             // два рядки місця завжди, щоб кнопки не стрибали, коли текст стає довшим
-            height: page.loading ? Math.max(implicitHeight, 44 * page.k) : implicitHeight
+            height: page.loading ? Math.max(implicitHeight, 52 * page.k) : implicitHeight
         }
 
         // ── три кроки ──
@@ -210,7 +210,8 @@ FocusScope {
             id: buttons
             visible: page.loading || page.failed
             width: parent.width
-            height: cancelButton.implicitHeight
+            readonly property real bk: Math.max(1, page.k)     // на великому екрані кнопка росте разом з усім іншим
+            height: cancelButton.implicitHeight * bk
             ApButton {
                 id: cancelButton
                 solo: true
@@ -218,6 +219,8 @@ FocusScope {
                 visible: page.loading
                 anchors.horizontalCenter: parent.horizontalCenter
                 minWidth: 230
+                scale: buttons.bk
+                transformOrigin: Item.Top
                 text: page.cancelling ? qsTr("Скасовуємо…") : qsTr("Скасувати")
                 enabled: page.canCancel && !page.cancelling
                 onClicked: page.doCancel()
@@ -228,6 +231,8 @@ FocusScope {
                 visible: page.failed
                 anchors.horizontalCenter: parent.horizontalCenter
                 minWidth: 230
+                scale: buttons.bk
+                transformOrigin: Item.Top
                 text: qsTr("На головний екран")
                 onClicked: page.home()
                 Keys.onEscapePressed: page.home()

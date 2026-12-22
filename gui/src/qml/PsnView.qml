@@ -6,9 +6,10 @@ import QtQuick.Controls.Material
 
 import org.streetpea.chiaking
 
-Item {
+FocusScope {          // клавіші (Esc) одразу йдуть до ApConnect усередині
     id: view
     readonly property bool apConnecting: true     // наступну сторінку підключення показати без переходу
+    readonly property bool reusable: !cancelling && !registOnly && errorTitle === "" && !leaveTimer.running
     property bool allowClose: false
     property bool cancelling: false
     property bool registOnly: false
@@ -17,8 +18,6 @@ Item {
     property string errorText: ""
     property string errorDetails: ""
     property list<Item> restoreFocusItems
-
-    StackView.onActivated: page.forceActiveFocus(Qt.TabFocusReason)
 
     function stop() {
         if (!allowClose || cancelling)
@@ -97,7 +96,7 @@ Item {
         parent: Overlay.overlay
         x: Math.round((root.width - width) / 2)
         y: Math.round((root.height - height) / 2)
-        title: qsTr("PIN-код входу на консоль")
+        title: qsTr("PIN-код для входу на приставку")
         modal: true
         closePolicy: Popup.NoAutoClose
         standardButtons: Dialog.Ok | Dialog.Cancel

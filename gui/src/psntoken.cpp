@@ -23,6 +23,7 @@ void PSNToken::InitPsnToken(QString redirectCode) {
 }
 
 void PSNToken::RefreshPsnToken(QString refreshToken) {
+    refreshing = true;
     QString body = QString("grant_type=refresh_token&refresh_token=%1&scope=psn:clientapp referenceDataService:countryConfig.read pushNotification:webSocket.desktop.connect sessionManager:remotePlaySession.system.update&redirect_uri=https://remoteplay.dl.playstation.net/remoteplay/redirect&").arg(refreshToken);
     JsonRequester* requester = new JsonRequester(this);
     connect(requester, &JsonRequester::requestFinished, this, &PSNToken::handleAccessTokenResponse);
@@ -31,6 +32,12 @@ void PSNToken::RefreshPsnToken(QString refreshToken) {
 }
 
 void PSNToken::handleAccessTokenResponse(const QString& url, const QJsonDocument& jsonDocument) {
+    // AnyPlay 192: поки чекали відповідь, людина вийшла з акаунта — старий доступ назад не записуємо
+    if(refreshing && settings->GetPsnRefreshToken().isEmpty()) {
+        emit PSNTokenError("Signed out while the token was being refreshed");
+        emit Finished();
+        return;
+    }
     QJsonObject object = jsonDocument.object();
     QString access_token = object.value("access_token").toString();
     QString refresh_token = object.value("refresh_token").toString();

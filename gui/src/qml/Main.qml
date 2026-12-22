@@ -225,6 +225,9 @@ Item {
     }
 
     function showPsnView() {
+        // 192: екран уже показано, поки оновлювався доступ до PSN, — лишаємо його, щоб кільце не починалось спочатку
+        if (connecting() && stack.currentItem.reusable === true)
+            return;
         if (!connecting())
             connectSince = Date.now();
         stack.replace(stack.get(0), psnViewComponent, {}, StackView.Immediate)

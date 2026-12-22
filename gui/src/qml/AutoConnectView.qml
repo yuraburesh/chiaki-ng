@@ -4,7 +4,7 @@ import QtQuick.Controls
 
 import org.streetpea.chiaking
 
-Item {
+FocusScope {          // клавіші (Esc) одразу йдуть до ApConnect усередині
     id: view
     readonly property bool apConnecting: true     // наступну сторінку підключення показати без переходу
     property bool allowClose: false
@@ -23,8 +23,6 @@ Item {
         page.cancelling = true;
         cancelTimer.start();
     }
-
-    StackView.onActivated: page.forceActiveFocus(Qt.TabFocusReason)
 
     Shortcut {
         sequence: "Ctrl+Q"

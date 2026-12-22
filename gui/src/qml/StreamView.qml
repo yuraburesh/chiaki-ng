@@ -92,6 +92,7 @@ Item {
         errorTitleLabel.text = "";
         errorTextLabel.text = "";
         sessionLoading = !(Chiaki.window.loadingTransitionComplete || (Chiaki.settings.audioVideoDisabled & 0x02));
+        Qt.callLater(syncLoadingGrab);
     }
     StackView.onDeactivated: Chiaki.window.keepVideo = false
 
@@ -629,7 +630,11 @@ Item {
     onSideChatChanged: if (!sideChat) sideTypingEnd()
     onAnyplayHudHiddenChanged: if (!anyplayHudHidden) readSideChat()
     Binding { target: Chiaki.window; property: "rightInset"; value: view.width > 0 ? view.sideW / view.width : 0 }
-    Component.onDestruction: Chiaki.window.rightInset = 0
+    Component.onDestruction: {
+        Chiaki.window.rightInset = 0;
+        if (loadingGrab)
+            Chiaki.window.releaseInput();
+    }
     function sideTypingStart() {
         const p = sideLoader.item;
         if (!p || p.typing || menuController.open || menuController.closing) return;
@@ -1543,6 +1548,7 @@ Item {
 
         function onSessionChanged() {
             if (!Chiaki.session) {
+                view.syncLoadingGrab();             // гри вже немає — відпускаємо мишку й клавіші
                 if (errorTitleLabel.text)
                     closeTimer.start();
                 else
@@ -1674,8 +1680,12 @@ Item {
             if (Chiaki.settings.audioVideoDisabled & 0x02)
                 sessionLoading = false;
             // AnyPlay: підказка новачку — де меню, клавіші й вихід
-            if (Chiaki.session && Chiaki.session.connected && view.anyplayClientMenu && view.anyplayTips())
-                if (sessionLoading) view.hintAfterLoading = true; else anyplayStartHint.showHint();
+            if (Chiaki.session && Chiaki.session.connected && view.anyplayClientMenu && view.anyplayTips()) {
+                if (sessionLoading)
+                    view.hintAfterLoading = true;      // 192: спершу картинка, потім підказка
+                else
+                    anyplayStartHint.showHint();
+            }
         }
 
         // AnyPlay: show the control mode (on foot / vehicle / aircraft) for a moment when it changes

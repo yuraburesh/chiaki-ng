@@ -1920,5 +1920,16 @@
 "✕ Вийти з повного екрана": "✕ Wyjdź z pełnego ekranu",
 "✕ Оплату не підтверджено, час не додано": "✕ Płatność niepotwierdzona, czas nie został dodany",
 "← Назад": "← Wstecz",
-"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "Konsola obniżyła ostrość obrazu. Wybierz jakość jeszcze raz, a za kilka sekund obraz znów będzie ostry."
+"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "Konsola obniżyła ostrość obrazu. Wybierz jakość jeszcze raz, a za kilka sekund obraz znów będzie ostry.",
+"Не вдалося відкрити сторінку: немає зв'язку з сервером.": "Nie udało się otworzyć strony: brak połączenia z serwerem.",
+"Не вдалося відкрити карту: немає зв'язку з сайтом gta6map.io.": "Nie udało się otworzyć mapy: brak połączenia z gta6map.io.",
+"Мбіт/с": "Mb/s",
+"Рендерер Vulkan завис": "Grafika przestała odpowiadać",
+"Пристрій Vulkan втрачено": "Utracono połączenie z kartą graficzną",
+"Поверхня Vulkan не відновилася. Програма перезапуститься з OpenGL лише на цей раз.": "Nie udało się przywrócić obrazu. Aplikacja uruchomi się ponownie w trybie zgodności (OpenGL), tylko tym razem.",
+"Не вдалося створити поверхню Vulkan. На цей запуск використовується OpenGL.": "Vulkan jest niedostępny. W tej sesji używany jest tryb zgodności (OpenGL).",
+"Рендерер Vulkan перестав відповідати. Програма перезапуститься з OpenGL лише на цей раз.\n\nПричина: %1": "Grafika (Vulkan) przestała odpowiadać. Aplikacja uruchomi się ponownie w trybie zgodności (OpenGL), tylko tym razem.\n\nPowód: %1",
+"Пристрій Vulkan втрачено. На цей запуск використовується OpenGL. Причина: %1": "Utracono połączenie z kartą graficzną (Vulkan). W tej sesji używany jest tryb zgodności (OpenGL). Powód: %1",
+"Ланцюжок обміну Vulkan не відновився. Програма перезапуститься з OpenGL лише на цей раз.": "Nie udało się przywrócić obrazu. Aplikacja uruchomi się ponownie w trybie zgodności (OpenGL), tylko tym razem.",
+"Ланцюжок обміну Vulkan не працює. На цей запуск використовується OpenGL.": "Vulkan nie działa. W tej sesji używany jest tryb zgodności (OpenGL)."
 }

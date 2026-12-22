@@ -226,7 +226,7 @@ Item {
             : (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("Звук і відео вимкнено в налаштуваннях.\nЩоб увімкнути, у вкладці «Загальні» обери «Звук/відео» → «Звук і відео увімкнено».") : qsTr("Відео вимкнено в налаштуваннях.\nЩоб увімкнути, на вкладці «Загальні» встанови «Звук/відео» → «Звук і відео увімкнено».")
         details: errorTitleLabel.details
         extra: [Chiaki.settings.audioVideoDisabled === 0x01 ? qsTr("Звук вимкнено в налаштуваннях\n").trim() : "",
-                Chiaki.settings.dpadTouchEnabled ? qsTr("Натисни %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut()) : ""]
+                Chiaki.settings.dpadTouchEnabled && Chiaki.controllers.length > 0 ? qsTr("Натисни %1, щоб перемкнути хрестовину / тачпад").arg(Chiaki.settings.stringForDpadShortcut()) : ""]
                .filter(t => t !== "").join("\n")
         onCancel: {
             view.cancelling = true;

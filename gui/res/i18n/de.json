@@ -1920,5 +1920,16 @@
 "✕ Вийти з повного екрана": "✕ Vollbild beenden",
 "✕ Оплату не підтверджено, час не додано": "✕ Zahlung nicht bestätigt, keine Zeit hinzugefügt",
 "← Назад": "← Zurück",
-"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "Die Konsole hat die Bildschärfe verringert. Wähle die Qualität noch einmal, dann ist das Bild in ein paar Sekunden wieder scharf."
+"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "Die Konsole hat die Bildschärfe verringert. Wähle die Qualität noch einmal, dann ist das Bild in ein paar Sekunden wieder scharf.",
+"Не вдалося відкрити сторінку: немає зв'язку з сервером.": "Seite konnte nicht geöffnet werden: keine Verbindung zum Server.",
+"Не вдалося відкрити карту: немає зв'язку з сайтом gta6map.io.": "Karte konnte nicht geöffnet werden: keine Verbindung zu gta6map.io.",
+"Мбіт/с": "Mbit/s",
+"Рендерер Vulkan завис": "Grafik reagiert nicht mehr",
+"Пристрій Vulkan втрачено": "Verbindung zur Grafikkarte verloren",
+"Поверхня Vulkan не відновилася. Програма перезапуститься з OpenGL лише на цей раз.": "Das Bild konnte nicht wiederhergestellt werden. Die App startet einmalig im Kompatibilitätsmodus (OpenGL) neu.",
+"Не вдалося створити поверхню Vulkan. На цей запуск використовується OpenGL.": "Vulkan ist nicht verfügbar. Für diese Sitzung wird der Kompatibilitätsmodus (OpenGL) verwendet.",
+"Рендерер Vulkan перестав відповідати. Програма перезапуститься з OpenGL лише на цей раз.\n\nПричина: %1": "Die Grafik (Vulkan) reagiert nicht mehr. Die App startet einmalig im Kompatibilitätsmodus (OpenGL) neu.\n\nGrund: %1",
+"Пристрій Vulkan втрачено. На цей запуск використовується OpenGL. Причина: %1": "Verbindung zur Grafikkarte (Vulkan) verloren. Für diese Sitzung wird der Kompatibilitätsmodus (OpenGL) verwendet. Grund: %1",
+"Ланцюжок обміну Vulkan не відновився. Програма перезапуститься з OpenGL лише на цей раз.": "Das Bild konnte nicht wiederhergestellt werden. Die App startet einmalig im Kompatibilitätsmodus (OpenGL) neu.",
+"Ланцюжок обміну Vulkan не працює. На цей запуск використовується OpenGL.": "Vulkan funktioniert nicht. Für diese Sitzung wird der Kompatibilitätsmodus (OpenGL) verwendet."
 }

@@ -1920,5 +1920,16 @@
 "✕ Вийти з повного екрана": "✕ Exit full screen",
 "✕ Оплату не підтверджено, час не додано": "✕ Payment not confirmed, time not added",
 "← Назад": "← Back",
-"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "The console has lowered the picture sharpness. Pick a quality again and it will be sharp in a few seconds."
+"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "The console has lowered the picture sharpness. Pick a quality again and it will be sharp in a few seconds.",
+"Не вдалося відкрити сторінку: немає зв'язку з сервером.": "Couldn't open the page: no connection to the server.",
+"Не вдалося відкрити карту: немає зв'язку з сайтом gta6map.io.": "Couldn't open the map: no connection to gta6map.io.",
+"Мбіт/с": "Mbps",
+"Рендерер Vulkan завис": "Graphics stopped responding",
+"Пристрій Vulkan втрачено": "Graphics connection lost",
+"Поверхня Vulkan не відновилася. Програма перезапуститься з OpenGL лише на цей раз.": "The picture couldn't be restored. The app will restart in compatibility mode (OpenGL), just this once.",
+"Не вдалося створити поверхню Vulkan. На цей запуск використовується OpenGL.": "Vulkan isn't available. Compatibility mode (OpenGL) is used for this session.",
+"Рендерер Vulkan перестав відповідати. Програма перезапуститься з OpenGL лише на цей раз.\n\nПричина: %1": "Graphics (Vulkan) stopped responding. The app will restart in compatibility mode (OpenGL), just this once.\n\nReason: %1",
+"Пристрій Vulkan втрачено. На цей запуск використовується OpenGL. Причина: %1": "Graphics connection (Vulkan) lost. Compatibility mode (OpenGL) is used for this session. Reason: %1",
+"Ланцюжок обміну Vulkan не відновився. Програма перезапуститься з OpenGL лише на цей раз.": "The picture couldn't be restored. The app will restart in compatibility mode (OpenGL), just this once.",
+"Ланцюжок обміну Vulkan не працює. На цей запуск використовується OpenGL.": "Vulkan isn't working. Compatibility mode (OpenGL) is used for this session."
 }

@@ -447,6 +447,16 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 				connect_info.video_profile.max_fps,
 				connect_info.hw_decoder.isEmpty() ? NULL : connect_info.hw_decoder.toUtf8().constData(),
 				connect_info.hw_device_ctx, FfmpegFrameCb, this);
+		if(err != CHIAKI_ERR_SUCCESS && !connect_info.hw_decoder.isEmpty())
+		{
+			// 192: відеокарта не дала декодер (зламаний чи відсутній драйвер): граємо на процесорі, а не зупиняємось з помилкою
+			CHIAKI_LOGW(GetChiakiLog(), "Hardware decoder \"%s\" failed, falling back to software", connect_info.hw_decoder.toUtf8().constData());
+			err = chiaki_ffmpeg_decoder_init(ffmpeg_decoder,
+					chiaki_log_sniffer_get_log(&sniffer),
+					chiaki_target_is_ps5(connect_info.target) ? connect_info.video_profile.codec : CHIAKI_CODEC_H264,
+					connect_info.video_profile.max_fps,
+					NULL, NULL, FfmpegFrameCb, this);
+		}
 		if(err != CHIAKI_ERR_SUCCESS)
 		{
 			QString log = QString::fromUtf8(chiaki_log_sniffer_get_buffer(&sniffer));

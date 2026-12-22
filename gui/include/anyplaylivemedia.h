@@ -219,7 +219,19 @@ public:
 		std::function<void(int id, const uint8_t *, size_t)> binary;   // двійкове повідомлення (ввід помічника)
 		std::function<void(int id, bool open)> channelState;
 	};
+	// Налаштування з'єднання; типові — як для трансляції через Cloudflare SFU (програми)
+	struct Options
+	{
+		// 192: пряме з'єднання з гравцем у браузері (хост у Варшаві → браузер, без SFU). Просимо браузер показувати кадр,
+		// щойно він розкодований (розширення RTP playout-delay 0/0), і даємо відео й звуку різні потоки (msid): інакше
+		// браузер притримує картинку, щоб вирівняти її зі звуком
+		bool lowDelay = false;
+		int paceStepMs = 5;          // крок пейсера: стільки кадр щонайменше чекає перед відправленням
+		uint16_t portBegin = 0;      // порти UDP цього з'єднання (0 — будь-які)
+		uint16_t portEnd = 0;
+	};
 	explicit Peer(Callbacks cb);
+	Peer(Callbacks cb, const Options &opt);
 	~Peer();
 	bool create(const std::vector<std::string> &iceUrls, std::string *err);
 	void close();
@@ -258,6 +270,7 @@ public:
 
 private:
 	Callbacks cb_;
+	Options opt_;
 	std::shared_ptr<rtc::PeerConnection> pc_;
 	struct Out
 	{

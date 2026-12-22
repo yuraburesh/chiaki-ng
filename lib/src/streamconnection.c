@@ -907,8 +907,26 @@ static bool pb_decode_resolution(pb_istream_t *stream, const pb_field_t *field, 
 	return true;
 }
 
+// заголовок аудіоканалу будь-якої довжини: у buf лягає початок, у size — справжня довжина
+typedef struct
+{
+	size_t size;
+	uint8_t *buf;
+	size_t buf_size;
+} AnyPlayChannelHeader;
+
+static bool pb_decode_channel_header(pb_istream_t *stream, const pb_field_t *field, void **arg)
+{
+	(void)field;
+	AnyPlayChannelHeader *h = *arg;
+	h->size = stream->bytes_left;
+	const size_t n = h->size < h->buf_size ? h->size : h->buf_size;
+	return pb_read(stream, h->buf, n) && pb_read(stream, NULL, stream->bytes_left);
+}
+
 // AnyPlay: PS5 перелічує свої аудіоканали (звук гри, тактильний звук, можливо інші). chiaki їх не читав —
-// записуємо в журнал, щоб побачити, чи є серед них звук для динаміка джойстика.
+// записуємо в журнал, щоб побачити, чи є серед них звук для динаміка джойстика. Це лише журнал: канал, який
+// не вдалося прочитати, пропускаємо й завжди повертаємо true, інакше через запис у журнал не підключилась би гра.
 static bool pb_decode_audio_channel(pb_istream_t *stream, const pb_field_t *field, void **arg)
 {
 	(void)field;
@@ -916,11 +934,15 @@ static bool pb_decode_audio_channel(pb_istream_t *stream, const pb_field_t *fiel
 	tkproto_AudioChannelPayload channel;
 	memset(&channel, 0, sizeof(channel));
 	uint8_t header[64];
-	ChiakiPBDecodeBuf header_buf = { sizeof(header), 0, header };
+	AnyPlayChannelHeader header_buf = { 0, header, sizeof(header) };
 	channel.audio_header.arg = &header_buf;
-	channel.audio_header.funcs.decode = chiaki_pb_decode_buf;
+	channel.audio_header.funcs.decode = pb_decode_channel_header;
 	if(!pb_decode(stream, tkproto_AudioChannelPayload_fields, &channel))
-		return false;
+	{
+		CHIAKI_LOGW(stream_connection->log, "[anyplay-audio] канал PS5 не прочитано: %s", PB_GET_ERROR(stream));
+		pb_read(stream, NULL, stream->bytes_left);   // решту каналу пропускаємо
+		return true;
+	}
 	if(header_buf.size == CHIAKI_AUDIO_HEADER_SIZE)
 	{
 		ChiakiAudioHeader h;
@@ -933,7 +955,7 @@ static bool pb_decode_audio_channel(pb_istream_t *stream, const pb_field_t *fiel
 	{
 		CHIAKI_LOGI(stream_connection->log, "[anyplay-audio] канал PS5: тип %u, pcm %d, заголовок %zu байт",
 			(unsigned)channel.audio_channel_type, channel.has_is_raw_pcm ? (int)channel.is_raw_pcm : -1, header_buf.size);
-		chiaki_log_hexdump(stream_connection->log, CHIAKI_LOG_INFO, header, header_buf.size);
+		chiaki_log_hexdump(stream_connection->log, CHIAKI_LOG_INFO, header, header_buf.size < sizeof(header) ? header_buf.size : sizeof(header));
 	}
 	return true;
 }

@@ -274,6 +274,7 @@ class StreamSession : public QObject
 		bool menu_sticks_held = false;
 		// 191: Create + △ — одразу карта GTA VI (AnyPlayMapRequested). △ на приставку не йде, поки його тримають після комбінації
 		bool menu_map_held = false;
+		bool menu_map_enabled = false;   // 192: лише в GTA VI (SetMapCombo); в інших іграх △ і Create йдуть на приставку
 		bool menu_pyramid_before = false;   // △ уже тримали, коли натиснули Create: це не комбінація
 		QTimer menu_hold_timer;
 		ChiakiControllerState menu_tap_state;
@@ -482,6 +483,8 @@ class StreamSession : public QObject
 		QVariantMap GetAnyplayMinigame() const { return anyplay && !gamepad_mode ? anyplay->MinigameState() : QVariantMap(); }
 		bool AnyPlayControlsActive() const { return anyplay != nullptr; }
 		bool AnyPlayKeyFree(const QString &name) const { return !anyplay || !anyplay->KeyUsed(name); }
+		// 192: чи забирати Create + △ для карти GTA VI (Chiaki.cloud.gta6; оновлює QmlBackend)
+		void SetMapCombo(bool enabled) { menu_map_enabled = enabled; }
 		// 191 «Маршрут у грі»: поки програма сама веде курсор на карті гри, на приставку йде лише її стан
 		void SetRouteState(const ChiakiControllerState &state) { route_state = state; route_active = true; SendFeedbackState(); }
 		void EndRoute() { if(!route_active) return; route_active = false; chiaki_controller_state_set_idle(&route_state); SendFeedbackState(); }

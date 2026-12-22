@@ -1616,14 +1616,14 @@ void StreamSession::UpdateMenuButton(uint32_t buttons)
 		}
 		menu_share_consumed = false;
 	}
-	// 191: тримають Create і натиснули △ — одразу карта GTA VI (ні меню, ні знімка Create, △ у гру не йде)
+	// 191: тримають Create і натиснули △ — одразу карта GTA VI (лише коли на приставці GTA VI; ні меню, ні знімка Create, △ у гру не йде)
 	const bool pyramid = buttons & CHIAKI_CONTROLLER_BUTTON_PYRAMID;
 	if(!pyramid)
 	{
 		menu_map_held = false;
 		menu_pyramid_before = false;
 	}
-	else if(share && menu_share_held && !menu_map_held && !menu_pyramid_before)
+	else if(menu_map_enabled && share && menu_share_held && !menu_map_held && !menu_pyramid_before)
 	{
 		menu_map_held = true;
 		menu_share_consumed = true;

@@ -88,6 +88,7 @@ class AnyPlayLive : public QObject
 	Q_PROPERTY(bool paused READ paused NOTIFY changed)                // ефір на паузі: глядачі бачать «Пауза», гра й голос не йдуть
 	Q_PROPERTY(int likes READ likes NOTIFY likesChanged)              // лайки за цей ефір
 	Q_PROPERTY(int ownerLikes READ ownerLikes NOTIFY likesChanged)    // лайки ведучого за всі ефіри
+	Q_PROPERTY(bool chatScreen READ chatScreen NOTIFY changed)        // 192: останні повідомлення поверх гри в усіх глядачів
 	Q_PROPERTY(bool allowCam READ allowCam NOTIFY changed)            // глядачам можна вмикати камери
 	Q_PROPERTY(QVariantList cams READ cams NOTIFY camsChanged)        // чиї камери зараз увімкнені: [{memberId, name}]
 	Q_PROPERTY(QString camPageUrl READ camPageUrl NOTIFY changed)     // сторінка камери ведучого (livecam.html); "" — ефіру немає
@@ -176,6 +177,7 @@ public:
 	int likes() const { return likes_; }
 	int ownerLikes() const { return owner_likes_; }
 	bool allowCam() const { return allow_cam_; }
+	bool chatScreen() const { return chat_screen_; }
 	QVariantList cams() const { return hidden_ ? QVariantList() : cams_; }
 	QString camPageUrl() const;
 	bool recordSupported() const;
@@ -217,6 +219,9 @@ public:
 	// 190
 	Q_INVOKABLE void setPaused(bool on);                          // пауза ефіру (глядачі бачать «Пауза»)
 	Q_INVOKABLE void setAllowCam(bool on);                        // глядачам можна вмикати камери
+	Q_INVOKABLE void setChatScreen(bool on);
+	Q_INVOKABLE void askMedia();                                  // 192: macOS: дозвіл на мікрофон і камеру (питає лише раз)
+	Q_INVOKABLE void checkCamera();                               // 192: камеру вмикають: немає дозволу — кажемо, де його дати
 	Q_INVOKABLE void blockCam(qint64 uid, bool block = true);     // вимкнути камеру глядачу (uid = memberId)
 	Q_INVOKABLE QString camViewUrl(qint64 uid) const;             // сторінка, що показує камеру учасника (віконце обличчя)
 	Q_INVOKABLE void startRecording();                            // запис гри у файл (тека «Фільми/AnyPlay»)
@@ -273,7 +278,7 @@ private:
 	void answerSfuOffer(const QJsonObject &o, std::function<void(bool)> done);
 
 	void poll();
-	void applyRoomState(const QJsonObject &o);
+	void applyRoomState(const QJsonObject &o, bool fromPoll = false);
 	bool rebuildViewers();
 	void reconcileVoices();
 	void subscribeVoice(qint64 member, const QString &sessionId);
@@ -315,6 +320,7 @@ private:
 	bool allow_mic_ = true;
 	bool allow_chat_ = true;
 	bool allow_cam_ = true;
+	bool chat_screen_ = false;
 	bool paused_ = false;
 	int likes_ = 0, owner_likes_ = 0;
 	qint64 react_last_ = -1;
@@ -369,6 +375,9 @@ private:
 	QStringList ice_urls_;
 	int input_channel_ = -1, events_channel_ = -1;
 	qint64 last_chat_id_ = -1;
+	qint64 poll_ver_ = 0;        // 192: версія кімнати на сервері; запит чекає, доки вона зміниться
+	qint64 poll_since_ms_ = 0;   // коли пішов запит, що ще чекає (0 — немає)
+	quint32 poll_seq_ = 0;
 
 	struct Member
 	{

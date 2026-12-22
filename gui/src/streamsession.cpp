@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
+#ifdef ANYPLAY_HAVE_LIVE
+#include "anyplayvoice.h"
+#endif
 #include <streamsession.h>
 #include <settings.h>
 #include <controllermanager.h>
@@ -2572,6 +2575,11 @@ void StreamSession::PushAudioFrame(int16_t *og_buf, size_t samples_count)
 		SDL_MixAudioFormat((uint8_t *)buf.data(), (uint8_t *)og_buf, AUDIO_S16SYS, buf.size(), audio_volume);
 	else
 		memcpy(buf.data(), og_buf, (size_t)buf.size());
+#ifdef ANYPLAY_HAVE_LIVE
+	// 192: мікрофон трансляції вирізає з себе те, що зараз грають колонки
+	anyplayvoice::processor().playedGame(reinterpret_cast<const int16_t *>(buf.constData()), samples_count,
+		static_cast<int>(audio_out_sample_size / sizeof(int16_t)));
+#endif
 #if CHIAKI_GUI_ENABLE_SPEEX
 	// change samples to mono for processing with SPEEX
 	if(echo_resampler_buf && speech_processing_enabled && !muted)

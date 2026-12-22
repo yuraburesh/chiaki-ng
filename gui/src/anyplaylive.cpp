@@ -1,5 +1,6 @@
 // AnyPlay 116–118: трансляція гри друзям. Див. anyplaylive.h, scratchpad/team7/контракт.md (сервер)
 // і scratchpad/team8/контракт-трансляція.md (методи для QML).
+#include "anyplayvoice.h"
 #include "anyplaylive.h"
 #include "anyplaycloud.h"
 #include "anyplayupdater.h"
@@ -77,6 +78,8 @@ const char *const kChannelInput = "input";     // ввід помічника (c
 const char *const kChannelEvents = "events";   // службові повідомлення гравця всім, надійний
 
 const int kPollMs = 2000;          // pollEvery: це ж і «гравець живий» для сервера
+// 192: сервер тримає запит, доки в кімнаті щось не зміниться, але не довше за kPollWaitS: повідомлення приходять одразу
+const int kPollWaitS = 10;   // менше за 15 с, після яких програма вважає запит мертвим
 const int kInputStaleMs = 500;     // від помічника нічого не було — нейтральний стан
 const int kChatMax = 100;
 const int kKeyMinGapMs = 3000;     // ключовий кадр у приставки — не частіше разу на 3 с
@@ -161,18 +164,24 @@ static void SDLCALL liveMicCb(void *user, Uint8 *stream, int len)
 	m->mic_samples.fetch_add(static_cast<int64_t>(count), std::memory_order_relaxed);
 	if(peak > m->mic_peak.load(std::memory_order_relaxed))
 		m->mic_peak.store(peak, std::memory_order_relaxed);
-	m->mic_opus.push(pcm, count, [m](const uint8_t *d, size_t n, int samples) {
-		if(m->sendAudio(kTrackMic, d, n, samples))
-			m->mic_sent.fetch_add(1, std::memory_order_relaxed);
-		else
-			m->mic_dropped.fetch_add(1, std::memory_order_relaxed);
+	// 192: спершу вирізаємо відлуння колонок і вирівнюємо гучність, потім стискаємо
+	anyplayvoice::processor().process(pcm, count, [m](const int16_t *clean, size_t frames) {
+		m->mic_opus.push(clean, frames, [m](const uint8_t *d, size_t n, int samples) {
+			if(m->sendAudio(kTrackMic, d, n, samples))
+				m->mic_sent.fetch_add(1, std::memory_order_relaxed);
+			else
+				m->mic_dropped.fetch_add(1, std::memory_order_relaxed);
+		});
 	});
 }
 
 static void SDLCALL liveVoiceCb(void *user, Uint8 *stream, int len)
 {
 	auto *m = static_cast<AnyPlayLiveMedia *>(user);
-	m->mixer.pull(reinterpret_cast<int16_t *>(stream), static_cast<size_t>(len) / 4);
+	auto *pcm = reinterpret_cast<int16_t *>(stream);
+	const size_t frames = static_cast<size_t>(len) / 4;
+	m->mixer.pull(pcm, frames);
+	anyplayvoice::processor().playedVoices(pcm, frames);   // 192: щоб глядач не чув сам себе з мікрофона гравця
 }
 
 static anyplaylive::StreamHeader currentHeader()
@@ -207,6 +216,7 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 	allow_mic_ = st.value(QStringLiteral("anyplay/live_allow_mic"), true).toBool();
 	allow_chat_ = st.value(QStringLiteral("anyplay/live_allow_chat"), true).toBool();
 	allow_cam_ = st.value(QStringLiteral("anyplay/live_allow_cam"), true).toBool();
+	chat_screen_ = st.value(QStringLiteral("anyplay/live_chat_screen"), false).toBool();
 	mic_on_ = st.value(QStringLiteral("anyplay/live_mic"), false).toBool();
 	voices_on_ = st.value(QStringLiteral("anyplay/live_voices"), true).toBool();
 	voice_volume_ = qBound(0, st.value(QStringLiteral("anyplay/live_voice_volume"), 80).toInt(), 100);
@@ -725,10 +735,15 @@ void AnyPlayLive::prepareStart()
 {
 #ifdef ANYPLAY_HAVE_LIVE
 	generation_++;
+	if(!hidden_)
+		askMedia();
 	ever_live_ = false;
 	republish_tries_ = 0;
 	hold_until_ms_ = 0;
 	last_chat_id_ = -1;
+	poll_ver_ = 0;
+	poll_since_ms_ = 0;
+	poll_seq_++;
 	last_frames_ = 0;
 	last_bytes_ = 0;
 	last_overflows_ = 0;
@@ -879,6 +894,7 @@ void AnyPlayLive::beginServer()
 	body["access"] = hidden_ ? QStringLiteral("link") : access_;
 	if(!hidden_)
 		body["allowCam"] = allow_cam_;
+		body["chatScreen"] = chat_screen_;
 	if(!hidden_ && access_ == QLatin1String("friends"))
 		body["allowed"] = QJsonArray::fromVariantList(allowed_);
 	body["hidden"] = hidden_;
@@ -1542,12 +1558,21 @@ void AnyPlayLive::poll()
 {
 	if(token_.isEmpty())
 		return;
-	const quint32 gen = generation_;
+	// попередній запит ще чекає новин на сервері (якщо він завис через зміну мережі — не чекаємо його вічно)
+	if(poll_since_ms_ && nowMs() - poll_since_ms_ < (kPollWaitS + 8) * 1000)
+		return;
+	const quint32 gen = generation_, seq = ++poll_seq_;
+	poll_since_ms_ = nowMs();
 	QJsonObject body;
 	body["after"] = last_chat_id_;
 	body["rafter"] = react_last_;
-	api(kApiPoll, body, [this, gen](bool ok, int status, const QJsonObject &o) {
-		if(gen != generation_)
+	body["v"] = poll_ver_;
+	if(poll_ver_ > 0)
+		body["wait"] = kPollWaitS;
+	api(kApiPoll, body, [this, gen, seq](bool ok, int status, const QJsonObject &o) {
+		if(seq == poll_seq_)
+			poll_since_ms_ = 0;
+		if(gen != generation_ || seq != poll_seq_)
 			return;
 		const QString err = o.value(QStringLiteral("error")).toString();
 		if(status == 404 || status == 410 || err == QLatin1String("closed"))
@@ -1568,11 +1593,16 @@ void AnyPlayLive::poll()
 		if(!ok)
 			return;   // тимчасові збої зв'язку трансляцію не зупиняють
 		last_poll_ok_ms_ = nowMs();
-		applyRoomState(o);
+		poll_ver_ = o.value(QStringLiteral("v")).toVariant().toLongLong();
+		applyRoomState(o, true);
+		if(poll_ver_ > 0 && gen == generation_ && poll_timer_.isActive())
+			QTimer::singleShot(60, this, &AnyPlayLive::poll);
 	});
 }
 
-void AnyPlayLive::applyRoomState(const QJsonObject &o)
+// fromPoll: лише poll повертає нові повідомлення чату; номер останнього з інших відповідей брати не можна,
+// бо повідомлення, які ще не прийшли, загубились би
+void AnyPlayLive::applyRoomState(const QJsonObject &o, bool fromPoll)
 {
 	const QJsonObject room = o.value(QStringLiteral("room")).toObject();
 	if(room.isEmpty())
@@ -1627,6 +1657,7 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 		rule("allowMic", allow_mic_);
 		rule("allowChat", allow_chat_);
 		rule("allowCam", allow_cam_);
+		rule("chatScreen", chat_screen_);
 	}
 	// 190: лайки й емодзі глядачів
 	if(room.contains(QStringLiteral("likes")))
@@ -1782,7 +1813,7 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o)
 	// чат: нові повідомлення
 	for(const QJsonValue &v : o.value(QStringLiteral("chat")).toArray())
 		addChat(v.toObject());
-	if(o.contains(QStringLiteral("lastChatId")))
+	if(fromPoll && o.contains(QStringLiteral("lastChatId")))
 		last_chat_id_ = qMax(last_chat_id_, o.value(QStringLiteral("lastChatId")).toVariant().toLongLong());
 
 	if(o.value(QStringLiteral("handoff")).isObject())
@@ -2144,8 +2175,7 @@ void AnyPlayLive::sendChat(const QString &text)
 			say(status == 429 ? tr("Не так швидко: зачекай секунду.") : errorText(status, o, tr("Повідомлення не надіслано.")));
 			return;
 		}
-		if(o.value(QStringLiteral("message")).isObject())
-			addChat(o.value(QStringLiteral("message")).toObject());
+		poll();   // своє повідомлення прийде разом з усіма, у правильному порядку
 	});
 }
 
@@ -2490,6 +2520,7 @@ void AnyPlayLive::setPublicLive(bool on) { setRule("public", "anyplay/live_publi
 void AnyPlayLive::setAllowMic(bool on) { setRule("allowMic", "anyplay/live_allow_mic", allow_mic_, on); }
 void AnyPlayLive::setAllowChat(bool on) { setRule("allowChat", "anyplay/live_allow_chat", allow_chat_, on); }
 void AnyPlayLive::setAllowCam(bool on) { setRule("allowCam", "anyplay/live_allow_cam", allow_cam_, on); }
+void AnyPlayLive::setChatScreen(bool on) { setRule("chatScreen", "anyplay/live_chat_screen", chat_screen_, on); }
 
 // ───────────────────────────── 190: пауза, камери, запис ─────────────────────────────
 
@@ -2762,12 +2793,46 @@ void AnyPlayLive::setMicVolume(int volume)
 	QSettings().setValue(QStringLiteral("anyplay/live_mic_volume"), volume);
 #ifdef ANYPLAY_HAVE_LIVE
 	if(media_)
-		media_->mic_opus.setGain(volume / 100.0f);
+		anyplayvoice::processor().setUserGain(volume / 100.0f);
 #endif
 	emit changed();
 }
 
 // ───────────────────────────── звук (SDL) ─────────────────────────────
+
+// 192: macOS питає про мікрофон і камеру лише раз, далі пам'ятає відповідь. Питаємо обидва одразу, коли гравець починає
+// ефір або відкриває чужу трансляцію, а не посеред розмови. На Windows окремого запиту для програм немає.
+void AnyPlayLive::askMedia()
+{
+#ifdef Q_OS_MACOS
+	static bool asked = false;
+	if(asked)
+		return;
+	asked = true;
+	macMicPermission([](Authorization a, void *) {
+		qInfo() << "[anyplay-live] microphone permission:" << (a == AUTHORIZED);
+		QMetaObject::invokeMethod(QCoreApplication::instance(), []() {
+			macCameraPermission([](Authorization b, void *) {
+				qInfo() << "[anyplay-live] camera permission:" << (b == AUTHORIZED);
+			}, nullptr);
+		}, Qt::QueuedConnection);
+	}, nullptr);
+#endif
+}
+
+void AnyPlayLive::checkCamera()
+{
+#ifdef Q_OS_MACOS
+	macCameraPermission([](Authorization a, void *) {
+		if(a == AUTHORIZED)
+			return;
+		QMetaObject::invokeMethod(QCoreApplication::instance(), []() {
+			if(AnyPlayLive *me = AnyPlayLive::instance())
+				emit me->message(tr("Немає дозволу на камеру. Увімкни його: Системні параметри → Приватність і безпека → Камера."));
+		}, Qt::QueuedConnection);
+	}, nullptr);
+#endif
+}
 
 void AnyPlayLive::openMic()
 {
@@ -2803,7 +2868,8 @@ void AnyPlayLive::openMic()
 	SDL_InitSubSystem(SDL_INIT_AUDIO);
 	if(!media_->mic_opus.open(1, 32, true))
 		return;
-	media_->mic_opus.setGain(mic_volume_ / 100.0f);
+	anyplayvoice::processor().setUserGain(mic_volume_ / 100.0f);
+	anyplayvoice::processor().open();
 	SDL_AudioSpec want = {}, have = {};
 	want.freq = 48000;
 	want.format = AUDIO_S16SYS;
@@ -2815,6 +2881,7 @@ void AnyPlayLive::openMic()
 	if(!media_->mic_dev)
 	{
 		qWarning().noquote() << "[anyplay-live] microphone:" << SDL_GetError();
+		anyplayvoice::processor().close();
 		mic_on_ = false;
 		emit changed();
 		say(tr("Не вдалося ввімкнути мікрофон. Перевір, чи він під'єднаний."));
@@ -2835,7 +2902,8 @@ void AnyPlayLive::openMic()
 			return;
 		AnyPlayLiveMedia *m = self->media_.get();
 		qInfo().nospace() << "[anyplay-live] microphone check: samples " << m->mic_samples.load() << ", sent " << m->mic_sent.load()
-		                  << ", dropped " << m->mic_dropped.load() << ", peak " << m->mic_peak.load();
+		                  << ", dropped " << m->mic_dropped.load() << ", peak " << m->mic_peak.load()
+		                  << ", echo cancel " << anyplayvoice::Processor::hasEchoCancel() << ", gain " << qRound(anyplayvoice::processor().gainDb()) << " dB";
 		if(m->mic_samples.load() > 0)
 			return;
 		if(!self->mic_retried_)
@@ -2859,6 +2927,9 @@ void AnyPlayLive::closeMic()
 	SDL_CloseAudioDevice(media_->mic_dev);   // чекає, поки колбек закінчиться
 	media_->mic_dev = 0;
 	media_->mic_opus.close();
+	qInfo().nospace() << "[anyplay-live] microphone off: voice " << qRound(anyplayvoice::processor().speechDb()) << " dB, gain "
+	                  << qRound(anyplayvoice::processor().gainDb()) << " dB";
+	anyplayvoice::processor().close();
 #endif
 }
 

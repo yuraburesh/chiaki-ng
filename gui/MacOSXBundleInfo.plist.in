@@ -31,7 +31,9 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>For mic support, chiaki-ng requires access to your microphone.</string>
+	<string>AnyPlay передає твій голос у грі й у трансляції, коли ти вмикаєш мікрофон.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>AnyPlay показує твоє обличчя в трансляції, коли ти вмикаєш камеру.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>AnyPlay зчитує з браузера лише адресу сторінки «redirect» після входу в PlayStation Network, щоб її не довелося копіювати вручну.</string>
 	<key>LSApplicationCategoryType</key>

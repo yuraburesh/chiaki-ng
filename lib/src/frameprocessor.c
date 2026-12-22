@@ -50,6 +50,7 @@ CHIAKI_EXPORT void chiaki_frame_processor_init(ChiakiFrameProcessor *frame_proce
 	frame_processor->buf_stride_per_unit = 0;
 	frame_processor->units_source_expected = 0;
 	frame_processor->units_fec_expected = 0;
+	frame_processor->fec_placeholder = false;
 	frame_processor->units_source_received = 0;
 	frame_processor->units_fec_received = 0;
 	frame_processor->unit_slots = NULL;
@@ -75,7 +76,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_frame_processor_alloc_frame(ChiakiFrameProc
 	frame_processor->flushed = false;
 	frame_processor->units_source_expected = packet->units_in_frame_total - packet->units_in_frame_fec;
 	frame_processor->units_fec_expected = packet->units_in_frame_fec;
-	if(frame_processor->units_fec_expected < 1)
+	frame_processor->fec_placeholder = frame_processor->units_fec_expected < 1;
+	if(frame_processor->fec_placeholder)
 		frame_processor->units_fec_expected = 1;
 
 	frame_processor->buf_size_per_unit = packet->data_size;
@@ -199,7 +201,10 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_frame_processor_put_unit(ChiakiFrameProcess
 CHIAKI_EXPORT void chiaki_frame_processor_report_packet_stats(ChiakiFrameProcessor *frame_processor, ChiakiPacketStats *packet_stats)
 {
 	uint64_t received = frame_processor->units_source_received + frame_processor->units_fec_received;
-	uint64_t expected = frame_processor->units_source_expected + frame_processor->units_fec_expected;
+	// AnyPlay: a frame sent without FEC units still gets one (empty) slot, which must not count as a lost packet
+	uint64_t expected = frame_processor->units_source_expected + (frame_processor->fec_placeholder ? 0 : frame_processor->units_fec_expected);
+	if(expected < received)
+		expected = received;
 	chiaki_packet_stats_push_generation(packet_stats, received, expected - received);
 }
 

@@ -1885,5 +1885,6 @@
 "✓ Я оплатив": "✓ Ich habe bezahlt",
 "✕ Вийти з повного екрана": "✕ Vollbild beenden",
 "✕ Оплату не підтверджено, час не додано": "✕ Zahlung nicht bestätigt, keine Zeit hinzugefügt",
-"← Назад": "← Zurück"
+"← Назад": "← Zurück",
+"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "Die Konsole hat die Bildschärfe verringert. Wähle die Qualität noch einmal, dann ist das Bild in ein paar Sekunden wieder scharf."
 }

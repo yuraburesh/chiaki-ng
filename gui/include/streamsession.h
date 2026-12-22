@@ -168,6 +168,9 @@ class StreamSession : public QObject
 	// AnyPlay: «віддача на екрані» — сила вібрації 0..1 з плавним згасанням (0, коли вимкнено або грають геймпадом)
 	Q_PROPERTY(double rumbleLevel READ GetRumbleLevel NOTIFY RumbleLevelChanged)
 	Q_PROPERTY(double averagePacketLoss READ GetAveragePacketLoss NOTIFY AveragePacketLossChanged)
+	// AnyPlay: приставка знизила якість під час гри (0 ні, 1 схоже на те за швидкістю, 2 так, менша роздільність);
+	// повертає її лише нове підключення
+	Q_PROPERTY(int qualityDrop READ GetQualityDrop NOTIFY QualityDropChanged)
 	Q_PROPERTY(bool muted READ GetMuted WRITE SetMuted NOTIFY MutedChanged)
 	Q_PROPERTY(bool cantDisplay READ GetCantDisplay NOTIFY CantDisplayChanged)
 	Q_PROPERTY(int framesLost READ GetFramesLost NOTIFY FramesLostChanged)
@@ -216,6 +219,7 @@ class StreamSession : public QObject
 		qint64 rumble_trackpad_ms = 0;
 		void UpdateScreenRumbleEnabled();
 		double average_packet_loss = 0;
+		int quality_drop = 0;
 		int32_t frames_lost = 0;
 		int32_t pending_frames_lost = 0;
 		// AnyPlay: «кадр позначено зламаним» від декодера — запобіжник, якщо декодер позначає так усе підряд
@@ -430,6 +434,7 @@ class StreamSession : public QObject
 		// тому зміна потрапляє на екран разом з кадром і окремих перемальовувань не додає
 		void TickScreenRumble();
 		double GetAveragePacketLoss()	{ return average_packet_loss; }
+		int GetQualityDrop() const	{ return quality_drop; }
 		quint64 DecoderFlushGeneration() const { return decoder_flush_generation.loadRelaxed(); }
 		int GetFramesLost()		{ return frames_lost; }
 		// AnyPlay К14: скільки разів просили ключовий кадр і скільки помилок декодера (від початку гри)
@@ -532,6 +537,7 @@ class StreamSession : public QObject
 		void MeasuredBitrateReadyChanged();
 		void RumbleLevelChanged();
 		void AveragePacketLossChanged();
+		void QualityDropChanged();
 		void FramesLostChanged();
 		void MutedChanged();
 		void CantDisplayChanged(bool cant_display);

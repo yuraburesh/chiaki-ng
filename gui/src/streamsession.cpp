@@ -766,6 +766,12 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 			average_packet_loss = packet_loss;
 			emit AveragePacketLossChanged();
 		}
+		const int drop = static_cast<int>(session.stream_connection.quality_drop);
+		if(drop != quality_drop)
+		{
+			quality_drop = drop;
+			emit QualityDropChanged();
+		}
 		if(session.stream_connection.video_receiver)
 		{
 			int32_t total = chiaki_video_receiver_get_frames_lost_total(session.stream_connection.video_receiver);

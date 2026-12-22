@@ -1871,5 +1871,6 @@
 "✓ Я оплатив": "✓ Zapłaciłem",
 "✕ Вийти з повного екрана": "✕ Wyjdź z pełnego ekranu",
 "✕ Оплату не підтверджено, час не додано": "✕ Płatność niepotwierdzona, czas nie został dodany",
-"← Назад": "← Wstecz"
+"← Назад": "← Wstecz",
+"Приставка знизила чіткість. Обери якість ще раз, і за кілька секунд картинка знову буде чіткою.": "Konsola obniżyła ostrość obrazu. Wybierz jakość jeszcze raz, a za kilka sekund obraz znów będzie ostry."
 }

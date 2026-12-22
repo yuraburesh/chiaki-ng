@@ -345,7 +345,7 @@ private:
 	int oauth_polls_ = 0;
 	QTimer oauth_timer;
 	void request(const QString &method, const QString &path, const QJsonObject &body,
-	             std::function<void(int, const QJsonObject &)> done, bool auth = true);
+	             std::function<void(int, const QJsonObject &)> done, bool auth = true, int timeoutMs = 15000);
 	void applySession(const QJsonObject &o);
 	void startClientLink(qint64 userId, const QByteArray &account, const QString &digits, const QString &host);
 	QString linkErrorText(const QString &errors) const;

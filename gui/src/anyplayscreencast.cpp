@@ -279,7 +279,7 @@ bool ScreenCaster::openEncoder(int w, int h)
 		x->pix_fmt = c.nv12 ? AV_PIX_FMT_NV12 : AV_PIX_FMT_YUV420P;
 		x->time_base = AVRational{ 1, 1000 };
 		x->framerate = AVRational{ l.fps, 1 };
-		x->gop_size = l.fps * 10;       // ключові кадри — на прохання глядача
+		x->gop_size = l.fps * 3;        // 194: ключовий кадр щонайменше раз на 3 с: після втрати картинка не стоїть до 10 с, якщо прохання глядача загубилось
 		x->max_b_frames = 0;
 		x->bit_rate = l.kbps * 1000LL;
 		x->rc_max_rate = l.kbps * 1000LL;

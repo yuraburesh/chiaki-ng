@@ -32,6 +32,8 @@ static void *congestion_control_thread_func(void *user)
 			lost = total * control->packet_loss_max;
 			received = total - lost;
 		}
+		control->received_total += received;
+		control->lost_total += lost;
 		packet.received = (uint16_t)received;
 		packet.lost = (uint16_t)lost;
 		CHIAKI_LOGV(control->takion->log, "Sending Congestion Control Packet, received: %u, lost: %u",
@@ -49,6 +51,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_congestion_control_start(ChiakiCongestionCo
 	control->stats = stats;
 	control->packet_loss_max = packet_loss_max;
 	control->packet_loss = 0;
+	control->received_total = 0;
+	control->lost_total = 0;
 
 	ChiakiErrorCode err = chiaki_bool_pred_cond_init(&control->stop_cond);
 	if(err != CHIAKI_ERR_SUCCESS)

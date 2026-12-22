@@ -8,6 +8,7 @@
 #include <chiaki/base64.h>
 #include <chiaki/audio.h>
 #include <chiaki/video.h>
+#include <chiaki/time.h>
 
 #include <string.h>
 #include <inttypes.h>
@@ -95,6 +96,10 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_init(ChiakiStreamConnecti
 	stream_connection->haptics_receiver = NULL;
 	memset(stream_connection->anyplay_audio_types_seen, 0, sizeof(stream_connection->anyplay_audio_types_seen));
 	stream_connection->anyplay_led_changes = 0;
+	chiaki_quality_watch_init(&stream_connection->quality_watch);
+	stream_connection->quality_drop = CHIAKI_QUALITY_DROP_NONE;
+	stream_connection->quality_log_received = 0;
+	stream_connection->quality_log_lost = 0;
 
 	err = chiaki_mutex_init(&stream_connection->feedback_sender_mutex, false);
 	if(err != CHIAKI_ERR_SUCCESS)
@@ -675,6 +680,41 @@ static void stream_connection_takion_data_handle_disconnect(ChiakiStreamConnecti
 	chiaki_cond_signal(&stream_connection->state_cond);
 }
 
+// AnyPlay: раз на хвилину рядок у журнал (роздільність, швидкість, втрати, які бачить приставка), щоб було видно,
+// коли саме картинка стала гіршою, і позначка для меню, що приставка знизила якість
+static void stream_connection_watch_quality(ChiakiStreamConnection *stream_connection, const tkproto_ConnectionQualityPayload *q)
+{
+	ChiakiVideoReceiver *video_receiver = stream_connection->video_receiver;
+	unsigned int width = 0, height = 0;
+	if(video_receiver->profile_cur >= 0 && (size_t)video_receiver->profile_cur < video_receiver->profiles_count)
+	{
+		width = video_receiver->profiles[video_receiver->profile_cur].width;
+		height = video_receiver->profiles[video_receiver->profile_cur].height;
+	}
+	bool minute_done;
+	ChiakiQualityDrop drop = chiaki_quality_watch_update(&stream_connection->quality_watch, chiaki_time_now_monotonic_ms(),
+			width, stream_connection->measured_bitrate, &minute_done);
+	if(drop != stream_connection->quality_drop)
+	{
+		CHIAKI_LOGI(stream_connection->log, "[anyplay-quality] drop %d -> %d (0 none, 1 bitrate, 2 resolution), now %ux%u",
+				(int)stream_connection->quality_drop, (int)drop, width, height);
+		stream_connection->quality_drop = drop;
+	}
+	if(!minute_done)
+		return;
+	const ChiakiQualityWatch *w = &stream_connection->quality_watch;
+	const uint64_t received = stream_connection->congestion_control.received_total;
+	const uint64_t lost = stream_connection->congestion_control.lost_total;
+	CHIAKI_LOGI(stream_connection->log, "[anyplay-quality] minute %u: %ux%u, %.1f Mbit/s (best %.1f), packets reported received=%llu lost=%llu, "
+			"console: target=%u rtt=%.1f loss=%llu",
+			w->minutes_n, width, height, w->minutes[(w->minutes_n - 1) % CHIAKI_QUALITY_WINDOW], w->minute_best,
+			(unsigned long long)(received - stream_connection->quality_log_received),
+			(unsigned long long)(lost - stream_connection->quality_log_lost),
+			(unsigned int)q->target_bitrate, q->rtt, (unsigned long long)q->loss);
+	stream_connection->quality_log_received = received;
+	stream_connection->quality_log_lost = lost;
+}
+
 static void stream_connection_takion_data_idle(ChiakiStreamConnection *stream_connection, uint8_t *buf, size_t buf_size)
 {
 	tkproto_TakionMessage msg;
@@ -711,6 +751,7 @@ static void stream_connection_takion_data_idle(ChiakiStreamConnection *stream_co
 		stream_connection->measured_bitrate = chiaki_stream_stats_bitrate(&stream_connection->video_receiver->frame_processor.stream_stats, stream_connection->session->connect_info.video_profile.max_fps) / 1000000.0;
 		CHIAKI_LOGV(stream_connection->log, "StreamConnection measured bitrate: %.4f MBit/s", stream_connection->measured_bitrate);
 		chiaki_stream_stats_reset(&stream_connection->video_receiver->frame_processor.stream_stats);
+		stream_connection_watch_quality(stream_connection, &q);
 		break;
 	}
 	case tkproto_TakionMessage_PayloadType_CORRUPTFRAME:

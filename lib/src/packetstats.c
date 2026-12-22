@@ -16,6 +16,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_packet_stats_init(ChiakiPacketStats *stats)
 	stats->seq_min = 0;
 	stats->seq_max = 0;
 	stats->seq_received = 0;
+	stats->seq_started = false;
 	err = chiaki_mutex_unlock(&stats->mutex);
 	return err;
 }
@@ -50,9 +51,18 @@ CHIAKI_EXPORT void chiaki_packet_stats_push_generation(ChiakiPacketStats *stats,
 
 CHIAKI_EXPORT void chiaki_packet_stats_push_seq(ChiakiPacketStats *stats, ChiakiSeqNum16 seq_num)
 {
-	stats->seq_received++;
-	if(chiaki_seq_num_16_gt(seq_num, stats->seq_max))
+	chiaki_mutex_lock(&stats->mutex);
+	if(!stats->seq_started)
+	{
+		// the stream does not have to start at 0: nothing before the first packet counts as lost
+		stats->seq_started = true;
+		stats->seq_min = (ChiakiSeqNum16)(seq_num - 1);
 		stats->seq_max = seq_num;
+	}
+	else if(chiaki_seq_num_16_gt(seq_num, stats->seq_max))
+		stats->seq_max = seq_num;
+	stats->seq_received++;
+	chiaki_mutex_unlock(&stats->mutex);
 }
 
 CHIAKI_EXPORT void chiaki_packet_stats_get(ChiakiPacketStats *stats, bool reset, uint64_t *received, uint64_t *lost)
@@ -68,8 +78,14 @@ CHIAKI_EXPORT void chiaki_packet_stats_get(ChiakiPacketStats *stats, bool reset,
 	//		(unsigned long long)stats->gen_lost);
 
 	// seq
-	uint64_t seq_diff = stats->seq_max - stats->seq_min; // overflow on purpose if max < min
-	uint64_t seq_lost = stats->seq_received > seq_diff ? seq_diff : seq_diff - stats->seq_received;
+	// AnyPlay: the difference has to be taken in 16 bits. Without the cast it is computed as int, so whenever the
+	// audio sequence number wrapped (every 65536 packets, about 11 minutes) it became a huge number and the console
+	// was told that ~75% of all packets were lost, on a perfectly clean connection. It answers by lowering the
+	// bitrate and resolution, which made the picture soft after an hour or two until the next reconnect.
+	uint64_t seq_diff = (ChiakiSeqNum16)(stats->seq_max - stats->seq_min);
+	// More packets than expected: a late one from the previous interval has arrived, nothing is lost
+	// (this used to report the whole interval as lost).
+	uint64_t seq_lost = stats->seq_received >= seq_diff ? 0 : seq_diff - stats->seq_received;
 	*received += stats->seq_received;
 	*lost += seq_lost;
 

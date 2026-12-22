@@ -18,6 +18,7 @@ extern MunitTest tests_aia[];
 #endif
 extern MunitTest tests_bitstream[];
 extern MunitTest tests_idrpolicy[];
+extern MunitTest tests_packetstats[];
 #if CHIAKI_LIB_ENABLE_FFMPEG_DECODER
 extern MunitTest tests_ffmpegdecoder[];
 #endif
@@ -112,6 +113,13 @@ static MunitSuite suites[] = {
 	{
 		"/idrpolicy",
 		tests_idrpolicy,
+		NULL,
+		1,
+		MUNIT_SUITE_OPTION_NONE
+	},
+	{
+		"/packetstats",
+		tests_packetstats,
 		NULL,
 		1,
 		MUNIT_SUITE_OPTION_NONE

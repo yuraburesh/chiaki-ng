@@ -139,9 +139,22 @@ Item {
             stack.replace(stack.get(0), mainViewComponent);
     }
 
+    // 192: коли почали підключатись (мс). Екран підключення — це кілька сторінок поспіль (ApConnect), відлік у них спільний
+    property real connectSince: Date.now()
+    function connecting() { return !!stack.currentItem && stack.currentItem.apConnecting === true; }
+    // технічна причина без нашого заголовка: «Сеанс завершено:\nUnknown Ctrl Error» -> «Unknown Ctrl Error»
+    function connectReason(text) {
+        const t = String(text || ""), i = t.indexOf(":\n");
+        return (i >= 0 ? t.slice(i + 2) : t).replace(/\n+/g, ". ").trim();
+    }
+
     function showStreamView() {
+        // 192: з екрана підключення на такий самий екран у StreamView — без переходу, щоб нічого не блимало
+        const same = connecting();
+        if (!same)
+            connectSince = Date.now();
         // 190.2: якщо попередня зміна сторінки ще йде, без анімації (накладені анімації StackView лишали «привида»)
-        if (stack.busy)
+        if (stack.busy || same)
             stack.replace(stack.get(0), streamViewComponent, {}, StackView.Immediate);
         else
             stack.replace(stack.get(0), streamViewComponent);
@@ -212,6 +225,11 @@ Item {
     }
 
     function showPsnView() {
+        // 192: екран уже показано, поки оновлювався доступ до PSN, — лишаємо його, щоб кільце не починалось спочатку
+        if (connecting() && stack.currentItem.reusable === true)
+            return;
+        if (!connecting())
+            connectSince = Date.now();
         stack.replace(stack.get(0), psnViewComponent, {}, StackView.Immediate)
     }
 
@@ -637,6 +655,7 @@ Item {
         }
 
         function onWakeupStartInitiated() {
+            root.connectSince = Date.now();
             stack.replace(stack.get(0), autoConnectViewComponent, {}, StackView.Immediate);
         }
     }

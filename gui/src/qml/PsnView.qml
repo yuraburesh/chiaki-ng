@@ -1,27 +1,42 @@
+// AnyPlay: шукаємо приставку через інтернет (PSN) і пробиваємо до неї з'єднання. Вигляд — ApConnect (192);
+// далі ту саму картинку підхоплює StreamView. Цей же екран видно під час автоматичної прив'язки (registOnly).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 
 import org.streetpea.chiaking
 
-Rectangle {
+FocusScope {          // клавіші (Esc) одразу йдуть до ApConnect усередині
     id: view
+    readonly property bool apConnecting: true     // наступну сторінку підключення показати без переходу
+    readonly property bool reusable: !cancelling && !registOnly && errorTitle === "" && !leaveTimer.running
     property bool allowClose: false
     property bool cancelling: false
-    property bool textVisible: true
     property bool registOnly: false
+    property bool registered: false
+    property string errorTitle: ""
+    property string errorText: ""
+    property string errorDetails: ""
     property list<Item> restoreFocusItems
-    color: "black"
-
-    StackView.onActivated: infoLabel.visible = false
 
     function stop() {
-        if (!allowClose)
+        if (!allowClose || cancelling)
             return;
         allowClose = false;
         cancelling = true;
-        infoLabel.text = qsTr("Скасування підключення до консолі через PSN…");
         Chiaki.psnCancel(false);
+    }
+
+    function fail(title, text, details) {
+        if (cancelling) {
+            leaveTimer.interval = 300;
+        } else {
+            errorTitle = title;
+            errorText = text;
+            errorDetails = details || "";
+            leaveTimer.interval = 10000;
+        }
+        leaveTimer.restart();
     }
 
     function grabInput(item) {
@@ -38,102 +53,41 @@ Rectangle {
             item.forceActiveFocus(Qt.TabFocusReason);
     }
 
-    Keys.onEscapePressed: view.stop()
-
     Shortcut {
         sequence: "Ctrl+Q"
-        onActivated: view.stop()
+        onActivated: view.errorTitle !== "" ? root.showMainView() : view.stop()
     }
 
-    MouseArea {
+    ApConnect {
+        id: page
         anchors.fill: parent
-        enabled: view.allowClose
-        acceptedButtons: Qt.RightButton
-        onClicked: view.stop()
-    }
-
-    Label {
-        id: infoLabel
-        anchors.centerIn: parent
-        opacity: textVisible ? 1.0: 0.0
-        visible: opacity
-        text: qsTr("Встановлюємо з'єднання з консоллю через PSN…")
-        Behavior on opacity { NumberAnimation { duration: 250 } }
-    }
-
-    Item {
-        anchors {
-            top: parent.verticalCenter
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
-
-        BusyIndicator {
-            id: spinner
-            anchors.centerIn: parent
-            width: 70
-            height: width
-        }
-
-        Label {
-            id: closeMessageLabel
-            anchors {
-                top: spinner.bottom
-                horizontalCenter: spinner.horizontalCenter
-                topMargin: 30
-            }
-            opacity: (textVisible && !cancelling) ? 1.0: 0.0
-            visible: opacity
-            text: {
-                var typeString = registOnly ? qsTr("автоматичну прив'язку") : qsTr("віддалене підключення через PSN")
-                qsTr("Натисніть %1, щоб скасувати %2").arg(Chiaki.controllers.length ? (root.controllerButton("circle").includes("deck") ? "B" : "Circle") : "escape or right-click").arg(typeString)
-            }
-        }
-
-        Label {
-            id: errorTitleLabel
-            anchors {
-                bottom: spinner.top
-                horizontalCenter: spinner.horizontalCenter
-            }
-            font.pixelSize: 24
-            visible: text
-            onVisibleChanged: {
-                if (visible) {
-                    textVisible = false
-                    view.allowClose = false
-                    view.grabInput(errorTitleLabel)
-                }
-            }
-            Keys.onReturnPressed: root.showMainView()
-            Keys.onEscapePressed: root.showMainView()
-        }
-
-        Label {
-            id: errorTextLabel
-            anchors {
-                top: errorTitleLabel.bottom
-                horizontalCenter: errorTitleLabel.horizontalCenter
-                topMargin: 10
-            }
-        }
+        focus: true
+        since: root.connectSince
+        mode: view.errorTitle !== "" ? "error" : "loading"
+        step: 1
+        steps: !view.registOnly
+        canCancel: view.allowClose
+        cancelling: view.cancelling
+        title: view.errorTitle !== "" ? view.errorTitle
+             : view.registered ? qsTr("PS5 прив'язано")
+             : view.registOnly ? qsTr("Прив'язуємо PS5") : qsTr("Підключаємось до PS5")
+        text: view.errorTitle !== "" ? view.errorText
+            : view.registered ? qsTr("Тепер програма підключатиметься до неї сама")
+            : view.registOnly ? qsTr("Це робиться один раз для кожного акаунта") : qsTr("Шукаємо приставку через інтернет")
+        details: view.errorDetails
+        onCancel: view.stop()
+        onHome: root.showMainView()
     }
 
     Timer {
-        id: closeTimer
         interval: 1500
         running: true
-        onTriggered: {
-            view.allowClose = true
-            infoLabel.visible = infoLabel.opacity
-        }
+        onTriggered: view.allowClose = true
     }
 
     Timer {
-        id: failTimer
+        id: leaveTimer
         interval: 2000
-        running: false
         onTriggered: root.showMainView()
     }
 
@@ -142,7 +96,7 @@ Rectangle {
         parent: Overlay.overlay
         x: Math.round((root.width - width) / 2)
         y: Math.round((root.height - height) / 2)
-        title: qsTr("PIN-код входу на консоль")
+        title: qsTr("PIN-код для входу на приставку")
         modal: true
         closePolicy: Popup.NoAutoClose
         standardButtons: Dialog.Ok | Dialog.Cancel
@@ -150,11 +104,9 @@ Rectangle {
             standardButton(Dialog.Ok).enabled = Qt.binding(function() {
                 return pinField.acceptableInput;
             });
-            textVisible = false
             view.grabInput(pinField);
         }
         onClosed: {
-            textVisible = true
             view.releaseInput()
         }
         onAccepted: Chiaki.enterPin(pinField.text)
@@ -176,64 +128,43 @@ Rectangle {
     Connections {
         target: Chiaki
 
-        function onConnectStateChanged() 
-        {
-            switch(Chiaki.connectState)
-            {
+        function onConnectStateChanged() {
+            const help = qsTr("PS5 не відповіла. Перевір інтернет і спробуй ще раз. Якщо не допоможе, напиши нам у «Підтримку».");
+            switch (Chiaki.connectState) {
                 case Chiaki.PsnConnectState.LinkingConsole:
-                    infoLabel.text = registOnly ? qsTr("Прив'язуємо консоль PlayStation до AnyPlay…") : qsTr("Прив'язка AnyPlay до консолі PlayStation…")
-                    view.allowClose = false
-                    break
+                    view.allowClose = false;
+                    break;
                 case Chiaki.PsnConnectState.RegisteringConsole:
                     view.registOnly = true;
-                    break
+                    break;
                 case Chiaki.PsnConnectState.RegistrationFinished:
-                    infoLabel.text = qsTr("Консоль успішно прив'язано")
-                    failTimer.restart()
-                    break
+                    view.registered = true;
+                    leaveTimer.interval = 2000;
+                    leaveTimer.restart();
+                    break;
                 case Chiaki.PsnConnectState.DataConnectionStart:
-                    infoLabel.text = qsTr("Консоль прив'язано… Встановлюємо з'єднання з консоллю через PSN…")
-                    view.allowClose = true
-                    break
+                    view.allowClose = true;
+                    break;
                 case Chiaki.PsnConnectState.DataConnectionFinished:
-                    view.allowClose = false
-                    break
+                    view.allowClose = false;
+                    break;
                 case Chiaki.PsnConnectState.ConnectFailed:
-                    if(!cancelling)
-                        infoLabel.text = qsTr("Не вдалося підключитися через PSN, закриваємо…")
-                    failTimer.running = true
-                    break
                 case Chiaki.PsnConnectState.ConnectFailedStart:
-                    if(!cancelling)
-                        infoLabel.text = qsTr("PSN не зміг з'єднатися з PlayStation. Спробуйте ще раз…")
-                    failTimer.running = true
-                    break
+                    view.fail(qsTr("Не вдалося підключитись"), help);
+                    break;
                 case Chiaki.PsnConnectState.ConnectFailedConsoleUnreachable:
-                    if(!cancelling)
-                        infoLabel.text = qsTr("Не вдалося зв'язатися з PlayStation через встановлене з'єднання — ймовірно, тип мережі не підтримується")
-                    failTimer.running = true
-                    break
-                case Chiaki.PsnConnectState.WaitingForInternet:
-                    infoLabel.text = qsTr("Підключення до PSN через інтернет…")
-                    break
+                    view.fail(qsTr("Не вдалося підключитись"), qsTr("Твоя мережа не пускає до приставки. Спробуй іншу, наприклад роздай інтернет з телефона, і підключись ще раз."));
+                    break;
             }
         }
 
-        function onSessionChanged() 
-        {
-            if (!Chiaki.session) {
-                if (errorTitleLabel.text)
-                    failTimer.start();
-                else if(!failTimer.running)
-                    root.showMainView();
-            }
+        function onSessionChanged() {
+            if (!Chiaki.session && !leaveTimer.running)
+                root.showMainView();
         }
 
-        function onSessionError(title, text)
-        {
-            errorTitleLabel.text = title;
-            errorTextLabel.text = text;
-            closeTimer.start();
+        function onSessionError(title, text) {
+            view.fail(qsTr("Не вдалося підключитись"), qsTr("PS5 не відповіла. Перевір інтернет і спробуй ще раз. Якщо не допоможе, напиши нам у «Підтримку»."), root.connectReason(text));
         }
 
         function onSessionPinDialogRequested() 

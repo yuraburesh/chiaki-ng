@@ -75,6 +75,8 @@ Pane {
 
     ToolBar {
         id: toolBar
+        // 192: старий екран під головним не малюється: інакше він просвічував, коли екрани плавно змінюються
+        opacity: anyplayHome.visible ? 0 : 1
         anchors {
             top: parent.top
             left: parent.left
@@ -186,6 +188,7 @@ Pane {
         id: hostsView
         // AnyPlay: поки відкритий головний екран, список консолей під ним не реагує ні на що
         enabled: !anyplayHome.visible
+        opacity: anyplayHome.visible ? 0 : 1
         keyNavigationWraps: true
         anchors {
             top: toolBar.bottom
@@ -401,6 +404,7 @@ Pane {
     }     
 
     RoundButton {
+        opacity: anyplayHome.visible ? 0 : 1
         anchors {
             left: parent.left
             bottom: parent.bottom
@@ -418,6 +422,7 @@ Pane {
     }
 
     Label {
+        opacity: anyplayHome.visible ? 0 : 1
         anchors {
             right: parent.right
             bottom: parent.bottom
@@ -439,6 +444,7 @@ Pane {
     // ── AnyPlay: вхід через Telegram і час броні ──
     Rectangle {
         id: anyplayPanel
+        opacity: anyplayHome.visible ? 0 : 1
         property var cloud: Chiaki.cloud
         property int tick: 0
         anchors {
@@ -638,6 +644,7 @@ Pane {
 
     Image {
         id: logoImage
+        visible: !anyplayHome.visible
         anchors.centerIn: parent
         source: "qrc:/icons/anyplay-logo.png"
         sourceSize: Qt.size(Math.min(parent.width, parent.height) / 2.4, Math.min(parent.width, parent.height) / 2.4)

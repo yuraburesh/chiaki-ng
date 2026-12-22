@@ -3398,7 +3398,7 @@ void AnyPlayCloud::applyExtras(const QJsonObject &o)
 			{
 				admin_live_until_ms_ = preview_until_ms_ + 25000;   // наступний сигнал серверу може бути аж за 20 с
 				if(AnyPlayLive *live = AnyPlayLive::instance())
-					live->adminWatch(true);
+					live->adminWatch(true, pv.value("screenTrack").toBool());
 				QTimer::singleShot(qMax<qint64>(1000, admin_live_until_ms_ - QDateTime::currentMSecsSinceEpoch() + 500), this, [this]() {
 					if(admin_live_until_ms_ && QDateTime::currentMSecsSinceEpoch() > admin_live_until_ms_)
 					{
@@ -3602,6 +3602,10 @@ void AnyPlayCloud::previewTick()
 		return;
 	}
 	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	// 192: вікно вже йде живим відео — знімки лишаються про запас, раз на 5 с
+	AnyPlayLive *live = AnyPlayLive::instance();
+	if(preview_screen_ && live && live->screenLive() && now - preview_busy_since_ms_ < 5000)
+		return;
 	if(preview_busy_)
 	{
 		if(now - preview_busy_since_ms_ < 8000)

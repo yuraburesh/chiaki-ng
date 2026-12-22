@@ -320,6 +320,8 @@ private:
     void renderPreviewIfRequested(const struct pl_frame *source);
     void pollPreviewDownload();
     void destroyPreviewResources();
+    bool renderWindowCopy(pl_renderer renderer, const struct pl_frame *source, pl_tex tex, bool whole_window);
+    void renderScreenCast(const struct pl_frame *source);
     void noteStartupFrame(bool recovered, int32_t frames_dropped);
     void finishStartupSettle(const char *reason);
     bool throttleFramePresentation(double interval_s);
@@ -505,6 +507,13 @@ private:
     pl_tex preview_tex = {};
     pl_buf preview_buf = {};
     QAtomicInteger<int> preview_encoding = 0;
+    // 192: живе відео вікна для адміна (лише потік малювання)
+    pl_renderer cast_renderer = {};
+    pl_tex cast_tex = {};
+    pl_buf cast_buf = {};
+    bool cast_pending = false;
+    int cast_w = 0, cast_h = 0, cast_failures = 0;
+    int64_t cast_us = 0;
     // К12 (115): номери запитів, щоб відповідь була одна, і запасний шлях — програмно з декодованого кадру
     QAtomicInteger<quint32> preview_request_id = 0;   // останній запит (головний потік пише, потік малювання читає)
     QAtomicInteger<quint32> preview_gpu_id = 0;       // для якого запиту працює шлях через відеокарту

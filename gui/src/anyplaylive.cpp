@@ -36,6 +36,7 @@
 #ifdef ANYPLAY_HAVE_LIVE
 #include "anyplaylivemedia.h"
 #include "anyplayrecorder.h"
+#include "anyplayscreencast.h"
 #include <SDL.h>
 #include <condition_variable>
 #include <deque>
@@ -73,6 +74,10 @@ const char *const kSfuChannels = "/api/live/sfu/datachannels/new";
 const char *const kTrackVideo = "video";
 const char *const kTrackGame = "game";
 const char *const kTrackMic = "mic";
+const char *const kTrackScreen = "screen";   // 192: усе вікно програми для власника (anyplayscreencast.h)
+// H.264 constrained baseline: його показує кожен браузер, і кодують усі відеокарти
+const char *const kScreenFmtp = "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e028";
+const int kScreenPaceKbps = 12000;
 const char *const kTrackViewerVoice = "voice";
 const char *const kChannelInput = "input";     // ввід помічника (canReply), без повторів і без порядку
 const char *const kChannelEvents = "events";   // службові повідомлення гравця всім, надійний
@@ -107,6 +112,8 @@ struct AnyPlayLiveMedia
 	anyplaylive::Forwarder fwd;                  // стиснене відео й Opus гри → WebRTC (без перекодування)
 	std::mutex peer_mutex;                       // пересилання й мікрофон шлють у peer зі своїх потоків
 	std::unique_ptr<anyplaylive::Peer> peer;
+	anyplaylive::ScreenCaster cast;              // 192: вікно програми → H.264 (лише поки адмін дивиться «Гра й меню»)
+	bool casting = false;                        // лише головний потік
 	anyplaylive::VoiceMixer mixer;
 	std::mutex mid_mutex;
 	std::map<std::string, std::string> mid_owner;   // mid треку голосу → memberId глядача
@@ -140,6 +147,8 @@ struct AnyPlayLiveMedia
 // що бачать потоки chiaki
 static std::atomic<anyplaylive::Forwarder *> g_fwd{ nullptr };
 static std::atomic<int> g_fwd_inflight{ 0 };
+static std::atomic<anyplaylive::ScreenCaster *> g_cast{ nullptr };   // 192: читає потік малювання
+static std::atomic<int> g_cast_inflight{ 0 };
 static std::atomic<AnyPlayLiveMedia *> g_game_audio{ nullptr };
 static std::atomic<unsigned> g_audio_frame{ 480 };     // тривалість пакета Opus з PS5 (48 кГц), із заголовка звуку
 static std::atomic<int64_t> g_game_bytes{ 0 };          // усі байти відео й звуку гри (для оцінки потоку до старту)
@@ -764,15 +773,17 @@ void AnyPlayLive::prepareStart()
 #endif
 }
 
-void AnyPlayLive::adminWatch(bool on)
+void AnyPlayLive::adminWatch(bool on, bool screenTrack)
 {
 #ifdef ANYPLAY_HAVE_LIVE
 	if(on)
 	{
 		if(state_ != QLatin1String("off") && state_ != QLatin1String("error"))
 			return;   // уже йде (своя трансляція гравця чи прихована): адмін приєднається до неї
-		if(!backend_->qmlSession() || !currentHeader().valid() || currentHeader().codec != anyplaylive::Codec::H264)
-			return;   // H.265 браузер адміна може не показати: лишаються знімки
+		if(!backend_->qmlSession() || !currentHeader().valid())
+			return;
+		if(currentHeader().codec != anyplaylive::Codec::H264 && !screenTrack)
+			return;   // H.265 браузер адміна може не показати: лишаються знімки (вікно програми йде в H.264 завжди)
 		hidden_ = true;
 		admin_talk_ = false;
 		game_audio_ = true;
@@ -792,6 +803,7 @@ void AnyPlayLive::adminWatch(bool on)
 	}
 #else
 	Q_UNUSED(on);
+	Q_UNUSED(screenTrack);
 #endif
 }
 
@@ -923,6 +935,7 @@ void AnyPlayLive::beginServer()
 		const QString old_code = code_;
 		token_ = token;
 		last_poll_ok_ms_ = nowMs();
+		screen_track_ = o.value(QStringLiteral("screenTrack")).toBool();
 		applyRoomState(o);
 		if(ever_live_ && !old_code.isEmpty() && code_ != old_code)
 			say(tr("Інтернету довго не було, тому трансляцію створено заново: надішли друзям нове посилання."));
@@ -1009,7 +1022,7 @@ void AnyPlayLive::negotiatePublish()
 					{
 						me->setState(QStringLiteral("live"));
 						if(me->media_)
-							me->media_->fwd.setVideoOn(true);
+							me->media_->fwd.setVideoOn(me->videoWanted());
 						me->requestKeyframe("reconnected");
 					}
 				}
@@ -1039,6 +1052,7 @@ void AnyPlayLive::negotiatePublish()
 			});
 		};
 		cb.keyframe = [post]() { post([](AnyPlayLive *me) { me->requestKeyframe("pli"); }); };
+		cb.screenKeyframe = [m]() { m->cast.requestKey(); };
 		cb.remoteAudio = [m](const std::string &mid, const uint8_t *data, size_t size) {
 			std::string who;
 			{
@@ -1078,6 +1092,8 @@ void AnyPlayLive::negotiatePublish()
 		peer->addVideo(kTrackVideo, header.codec, fmtp, pace_kbps_);
 		peer->addAudio(kTrackGame, 2);   // трек є завжди; коли звук гри вимкнено, по ньому просто нічого не йде
 		peer->addAudio(kTrackMic, 1);
+		if(screen_track_)
+			peer->addVideo(kTrackScreen, anyplaylive::Codec::H264, kScreenFmtp, kScreenPaceKbps, true);
 		qInfo().noquote() << "[anyplay-live] publish" << anyplaylive::codecName(header.codec) << QString::fromStdString(fmtp)
 		                  << "pace" << pace_kbps_ << "kbps";
 		std::unique_ptr<anyplaylive::Peer> old;
@@ -1118,8 +1134,10 @@ void AnyPlayLive::negotiatePublish()
 			sd["type"] = QStringLiteral("offer");
 			sd["sdp"] = QString::fromStdString(media_->peer->localSdp());
 			QJsonArray tracks;
-			for(const char *name : { kTrackVideo, kTrackGame, kTrackMic })
+			for(const char *name : { kTrackVideo, kTrackGame, kTrackMic, kTrackScreen })
 			{
+				if(name == kTrackScreen && !screen_track_)
+					continue;
 				QJsonObject t;
 				t["location"] = QStringLiteral("local");
 				t["mid"] = QString::fromLatin1(name);   // mid у нашому SDP збігається з назвою треку
@@ -1312,7 +1330,8 @@ void AnyPlayLive::goLive()
 	// відео: від наступного ключового кадру, який просимо в приставки зараз
 	g_fwd.store(&m->fwd);
 	m->fwd.waitKey("live");
-	m->fwd.setVideoOn(true);
+	paused_ = false;
+	m->fwd.setVideoOn(videoWanted());
 	requestKeyframe(again ? "republished" : "start");
 	if(mic_on_ && !m->mic_dev)
 		openMic();
@@ -1320,9 +1339,10 @@ void AnyPlayLive::goLive()
 	stats_timer_.start();
 	silence_timer_.start();
 	setState(QStringLiteral("live"));
+	applyAdminView();
+	m->cast.requestKey();
 	QJsonObject st;
 	st["paused"] = false;
-	paused_ = false;
 	st["muted"] = !mic_on_;
 	pushState(st);
 	poll();
@@ -1421,6 +1441,111 @@ void AnyPlayLive::requestKeyframe(const char *why)
 	QMetaObject::invokeMethod(session_.data(), "RequestLiveKeyframe", Qt::QueuedConnection);
 }
 
+void AnyPlayLive::applyAdminView()
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	if(!media_ || state_ != QLatin1String("live"))
+		return;
+	AnyPlayLiveMedia *m = media_.get();
+	const bool cast = admin_screen_ && screen_track_;
+	if(cast != m->casting)
+	{
+		m->casting = cast;
+		qInfo().noquote() << "[anyplay-live] screen for the admin:" << (cast ? "on" : "off");
+		if(cast)
+		{
+			screen_loss_ticks_ = 0;
+			m->cast.setWeak(cloud_ && cloud_->renderCapped());
+			m->cast.start([m](const std::vector<uint8_t> &au, int64_t us) {
+				std::lock_guard<std::mutex> lock(m->peer_mutex);
+				if(m->peer)
+					m->peer->sendVideo(au, us, kTrackScreen);
+			});
+			g_cast.store(&m->cast);
+		}
+		else
+		{
+			g_cast.store(nullptr);
+			while(g_cast_inflight.load())
+				std::this_thread::yield();
+			m->cast.stop();
+		}
+	}
+	// у прихованому перегляді відео гри, якого ніхто не дивиться, не шлемо: інтернет лишається клієнтові
+	if(hidden_ && m->fwd.videoOn() != videoWanted())
+	{
+		m->fwd.setVideoOn(videoWanted());
+		if(videoWanted())
+			requestKeyframe("admin-game");
+	}
+#endif
+}
+
+bool AnyPlayLive::screenLive() const
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	return media_ && media_->casting && state_ == QLatin1String("live") && !media_->cast.failed.load() && media_->cast.frames_out.load() > 0;
+#else
+	return false;
+#endif
+}
+
+bool AnyPlayLive::screenWanted()
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	return g_cast.load(std::memory_order_relaxed) != nullptr;
+#else
+	return false;
+#endif
+}
+
+bool AnyPlayLive::screenDue(int64_t us, int *maxW, int *maxH)
+{
+	bool due = false;
+#ifdef ANYPLAY_HAVE_LIVE
+	if(!g_cast.load(std::memory_order_relaxed))
+		return false;
+	g_cast_inflight.fetch_add(1);
+	if(anyplaylive::ScreenCaster *c = g_cast.load())
+		due = c->due(us, maxW, maxH);
+	g_cast_inflight.fetch_sub(1);
+#else
+	Q_UNUSED(us);
+	Q_UNUSED(maxW);
+	Q_UNUSED(maxH);
+#endif
+	return due;
+}
+
+std::vector<uint8_t> AnyPlayLive::screenBuffer(size_t bytes)
+{
+	std::vector<uint8_t> b;
+#ifdef ANYPLAY_HAVE_LIVE
+	g_cast_inflight.fetch_add(1);
+	if(anyplaylive::ScreenCaster *c = g_cast.load())
+		b = c->takeBuffer(bytes);
+	g_cast_inflight.fetch_sub(1);
+#else
+	Q_UNUSED(bytes);
+#endif
+	return b;
+}
+
+void AnyPlayLive::tapScreenFrame(std::vector<uint8_t> &&rgba, int w, int h, int64_t us)
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	g_cast_inflight.fetch_add(1);
+	if(anyplaylive::ScreenCaster *c = g_cast.load())
+		c->push(std::move(rgba), w, h, us);
+	g_cast_inflight.fetch_sub(1);
+#else
+	Q_UNUSED(rgba);
+	Q_UNUSED(w);
+	Q_UNUSED(h);
+	Q_UNUSED(us);
+#endif
+}
+
 void AnyPlayLive::teardown(bool tellServer)
 {
 	generation_++;
@@ -1460,9 +1585,11 @@ void AnyPlayLive::teardown(bool tellServer)
 		// спершу від'єднуємо гачки й чекаємо, поки потоки гри вийдуть із них
 		g_fwd.store(nullptr);
 		g_game_audio.store(nullptr);
-		while(g_fwd_inflight.load())
+		g_cast.store(nullptr);
+		while(g_fwd_inflight.load() || g_cast_inflight.load())
 			std::this_thread::yield();
 		m->fwd.stop();
+		m->cast.stop();
 		closeMic();
 		closeVoiceOut();
 		std::unique_ptr<anyplaylive::Peer> peer;
@@ -1483,6 +1610,9 @@ void AnyPlayLive::teardown(bool tellServer)
 		cloud_->apiRequest(QStringLiteral("POST"), QString::fromLatin1(kApiStop), body, [](int, const QJsonObject &) {});
 	}
 	token_.clear();
+	screen_track_ = false;
+	admin_screen_ = false;
+	admin_game_ = true;
 	people_.clear();
 	react_last_ = -1;
 	paused_ = false;
@@ -1658,6 +1788,18 @@ void AnyPlayLive::applyRoomState(const QJsonObject &o, bool fromPoll)
 		rule("allowChat", allow_chat_);
 		rule("allowCam", allow_cam_);
 		rule("chatScreen", chat_screen_);
+	}
+	// 192: що зараз дивиться адмін: вікно програми з меню, лише гру чи обидва
+	if(o.value(QStringLiteral("adminView")).isObject())
+	{
+		const QJsonObject av = o.value(QStringLiteral("adminView")).toObject();
+		const bool screen = av.value(QStringLiteral("screen")).toBool(), game = av.value(QStringLiteral("game")).toBool(true);
+		if(screen != admin_screen_ || game != admin_game_)
+		{
+			admin_screen_ = screen;
+			admin_game_ = game;
+			applyAdminView();
+		}
 	}
 	// 190: лайки й емодзі глядачів
 	if(room.contains(QStringLiteral("likes")))
@@ -2546,7 +2688,7 @@ void AnyPlayLive::setPaused(bool on)
 		else
 		{
 			media_->fwd.waitKey("resume");
-			media_->fwd.setVideoOn(true);
+			media_->fwd.setVideoOn(videoWanted());
 			requestKeyframe("resume");
 			if(mic_on_)
 				openMic();
@@ -2983,14 +3125,22 @@ void AnyPlayLive::statsTick()
 	last_frames_ = frames;
 	last_bytes_ = bytes;
 	const bool live = state_ == QLatin1String("live");
-	int rtt = 0, loss = 0;
+	int rtt = 0, loss = 0, screen_loss = 0;
 	{
 		std::lock_guard<std::mutex> lock(media_->peer_mutex);
 		if(media_->peer)
 		{
 			rtt = media_->peer->rttMs();
 			loss = media_->peer->lossPercent();
+			screen_loss = media_->peer->secondLossPercent();
+			// 192: інтернет клієнта не встигає відправляти вікно програми — менша якість, щоб не заважати його грі
+			screen_loss_ticks_ = media_->casting && screen_loss >= 6 ? screen_loss_ticks_ + 1 : 0;
 		}
+	}
+	if(screen_loss_ticks_ >= 4)
+	{
+		screen_loss_ticks_ = 0;
+		media_->cast.lower("loss");
 	}
 	// вихідний канал не встигав (кадри глядачам пропущено до ключового) — за останню хвилину
 	const int ov = f.overflows.load();
@@ -3041,6 +3191,12 @@ void AnyPlayLive::statsTick()
 		stats["rttMs"] = rtt;
 		stats["loss"] = loss;
 		stats["helper"] = remote_active_;
+		if(media_->casting)
+		{
+			stats["screenEncoder"] = QString::fromStdString(media_->cast.encoderName());
+			stats["screenFrames"] = media_->cast.frames_out.load();
+			stats["screenLoss"] = screen_loss;
+		}
 		if(media_ && media_->mic_dev)
 		{
 			stats["micSamples"] = static_cast<double>(media_->mic_samples.load());

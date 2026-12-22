@@ -100,6 +100,8 @@ if(ANYPLAY_LIVE)
 		src/anyplayvoice.cpp
 		include/anyplayrecorder.h
 		src/anyplayrecorder.cpp
+		include/anyplayscreencast.h
+		src/anyplayscreencast.cpp
 	)
 endif()
 

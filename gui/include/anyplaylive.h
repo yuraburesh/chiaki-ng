@@ -21,6 +21,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include <chiaki/controller.h>
 
@@ -190,7 +191,15 @@ public:
 	Q_INVOKABLE void start(const QString &quality = QStringLiteral("720p"), bool gameAudio = true);
 	Q_INVOKABLE void stop();
 	/** 156: адмін дивиться гру клієнта (сервер: preview.live) — прихована трансляція лише для нього; false — закрити */
-	void adminWatch(bool on);
+	// screenTrack: сервер приймає трек «screen» (192) — тоді перегляд іде наживо й тоді, коли гра в H.265
+	void adminWatch(bool on, bool screenTrack = false);
+	// 192: «Гра й меню» для адміна живим відео. screenDue і tapScreenFrame кличе потік малювання вікна: чи знімати
+	// зараз кадр вікна (і якого розміру, не більше) і готовий кадр RGBA. screenLive — відео справді йде (знімки можна рідше)
+	static bool screenWanted();
+	static bool screenDue(int64_t us, int *maxW, int *maxH);
+	static std::vector<uint8_t> screenBuffer(size_t bytes);
+	static void tapScreenFrame(std::vector<uint8_t> &&rgba, int w, int h, int64_t us);
+	bool screenLive() const;
 	Q_INVOKABLE void setQuality(const QString &quality);
 	Q_INVOKABLE void setGameAudio(bool on);
 	Q_INVOKABLE void setAudience(const QString &access, const QVariantList &allowed);   // 159: до старту й під час ефіру
@@ -254,6 +263,9 @@ private:
 	void prepareStart();
 	bool hidden_ = false;
 	bool admin_talk_ = false;
+	bool screen_track_ = false;                         // 192: трек «screen» є в цьому ефірі (сервер його приймає)
+	bool admin_screen_ = false, admin_game_ = true;    // 192: що дивиться адмін: вікно з меню, лише гру чи обидва
+	int screen_loss_ticks_ = 0;
 	bool mic_retried_ = false;   // 14.12: мікрофон уже відкривали вдруге, бо перший раз не дав звуку   // 14.12: адмін у прихованому перегляді написав чи ввімкнув мікрофон
 	static QVariantList asSupport(const QVariantList &list, bool chat);   // 156: прихована трансляція для перегляду адміном (гравець її не бачить)
 	void fail(const QString &text);
@@ -269,6 +281,8 @@ private:
 	void scheduleRepublish(int delayMs);
 	void republish();
 	void requestKeyframe(const char *why);
+	bool videoWanted() const { return !paused_ && !(hidden_ && admin_screen_ && !admin_game_); }
+	void applyAdminView();   // 192: увімкнути чи вимкнути відео вікна й відео гри — що саме зараз дивиться адмін
 	void gameTick();
 
 	// черга змін сесії SFU: кожна зміна (з її offer/answer) завершується до початку наступної

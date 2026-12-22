@@ -1,0 +1,86 @@
+name: Rezka і Liveball для Apple TV
+
+# Два застосунки-сайти для Apple TV (tv/appletv): .ipa без підпису (ставляться через Sideloadly з Apple ID власника)
+# і знімки екрана з симулятора Apple TV для перевірки. Окрема черга: не чіпає збірок AnyPlay і номера збірки.
+on:
+  workflow_dispatch:
+  push:
+    branches: [anyplay, 'claude/**']
+    paths:
+      - 'tv/appletv/**'
+      - '.github/workflows/appletv-sites.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appletv-sites-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: XcodeGen
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          unzip -q -o xcodegen.zip
+          echo "$RUNNER_TEMP/tools/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Проєкт Xcode
+        working-directory: tv/appletv
+        run: |
+          set -e
+          N="${GITHUB_RUN_NUMBER}"
+          sed -i '' "s/MARKETING_VERSION: \"1.0\"/MARKETING_VERSION: \"1.0.$N\"/; s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$N\"/" project.yml
+          xcodegen generate --spec project.yml
+          xcodebuild -version
+      - name: Застосунки для Apple TV (.ipa без підпису)
+        working-directory: tv/appletv
+        run: |
+          set -o pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          for T in Rezka Liveball; do
+            xcodebuild -project TVSites.xcodeproj -scheme "$T" -configuration Release -destination 'generic/platform=tvOS' \
+              -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/$T.log" 2>&1 \
+              || { grep -E "error:|warning:" "$RUNNER_TEMP/$T.log" | head -80; exit 1; }
+            grep -E "warning:" "$RUNNER_TEMP/$T.log" | grep -v "appintents" | head -20 || true
+            APP="$RUNNER_TEMP/dd/Build/Products/Release-appletvos/$T.app"
+            rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa/Payload"
+            cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+            (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/dist/$T-AppleTV-$GITHUB_RUN_NUMBER.ipa" Payload)
+          done
+          ls -la "$GITHUB_WORKSPACE/dist"
+      - name: Знімки в симуляторі Apple TV
+        working-directory: tv/appletv
+        run: |
+          set -e
+          RUNTIME="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="tvOS" and x["isAvailable"]]; print(r[-1]["identifier"] if r else "")')"
+          if [ -z "$RUNTIME" ]; then xcodebuild -downloadPlatform tvOS; RUNTIME="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="tvOS" and x["isAvailable"]]; print(r[-1]["identifier"])')"; fi
+          DTYPE="$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; d=[x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if "Apple-TV-4K" in x["identifier"]]; print(d[-1])')"
+          UDID="$(xcrun simctl create sites-tv "$DTYPE" "$RUNTIME")"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          mkdir -p "$GITHUB_WORKSPACE/shots"
+          for T in Rezka Liveball; do
+            xcodebuild -project TVSites.xcodeproj -scheme "$T" -configuration Debug -sdk appletvsimulator -arch "$(uname -m)" \
+              -derivedDataPath "$RUNNER_TEMP/ddsim" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/sim-$T.log" 2>&1 \
+              || { grep -E "error:" "$RUNNER_TEMP/sim-$T.log" | head -40; exit 1; }
+            xcrun simctl install "$UDID" "$RUNNER_TEMP/ddsim/Build/Products/Debug-appletvsimulator/$T.app"
+          done
+          xcrun simctl launch "$UDID" com.yura.tv.liveball -testPage 1; sleep 12
+          xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/1-тестова-сторінка-з-рекламою.png"
+          xcrun simctl terminate "$UDID" com.yura.tv.liveball
+          xcrun simctl launch "$UDID" com.yura.tv.liveball; sleep 25
+          xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/2-liveball.png"
+          xcrun simctl launch "$UDID" com.yura.tv.rezka; sleep 15
+          xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/3-rezka-без-роутера.png"
+          ls -la "$GITHUB_WORKSPACE/shots"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appletv-sites-${{ github.run_number }}
+          path: |
+            dist/*.ipa
+            shots/*.png

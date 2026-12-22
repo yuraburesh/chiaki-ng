@@ -1,0 +1,76 @@
+# Rezka і Liveball для Apple TV. Проєкт Xcode створює XcodeGen у CI (.github/workflows/appletv-sites.yml).
+name: TVSites
+options:
+  bundleIdPrefix: com.yuraburesh
+  deploymentTarget:
+    tvOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_BITCODE: NO
+    CLANG_ENABLE_OBJC_ARC: YES
+    GCC_WARN_UNDECLARED_SELECTOR: NO
+targetTemplates:
+  Site:
+    type: application
+    platform: tvOS
+    sources:
+      - path: Sources
+      - path: Resources/inject.js
+        buildPhase: resources
+      - path: Resources/blocklist.txt
+        buildPhase: resources
+      - path: Resources/test.html
+        buildPhase: resources
+    dependencies:
+      - sdk: AVKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: QuartzCore.framework
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "3"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+targets:
+  Rezka:
+    templates: [Site]
+    sources:
+      - path: Assets-Rezka.xcassets
+    info:
+      path: Info-Rezka.plist
+      properties:
+        CFBundleDisplayName: Rezka
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        SiteURL: "https://rezka-ua.tv/"
+        SiteProxyHost: "rezka-ua.tv"
+        SiteProxyBase: "http://192.168.1.2:8089"
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UIUserInterfaceStyle: Dark
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        NSLocalNetworkUsageDescription: "Rezka відкривається через ваш домашній роутер, щоб зберігати вхід в акаунт."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yura.tv.rezka
+        PRODUCT_NAME: Rezka
+  Liveball:
+    templates: [Site]
+    sources:
+      - path: Assets-Liveball.xcassets
+    info:
+      path: Info-Liveball.plist
+      properties:
+        CFBundleDisplayName: Liveball
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        SiteURL: "https://liveball.sx/ua"
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UIUserInterfaceStyle: Dark
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yura.tv.liveball
+        PRODUCT_NAME: Liveball

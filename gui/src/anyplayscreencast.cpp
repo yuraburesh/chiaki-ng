@@ -25,9 +25,10 @@ namespace anyplaylive {
 
 namespace {
 
+// 194: на третій 30 к/с замість 25: гра малюється 60 разів на секунду, і з 25 виходило лише 20 (журнал Остапа)
 // сходинки якості: на першій добре читається текст меню; нижче — коли комп'ютер чи інтернет клієнта не встигає
 struct Level { int w, h, fps, kbps; };
-const Level kLevels[] = { { 1920, 1080, 30, 5500 }, { 1600, 900, 30, 3800 }, { 1280, 720, 25, 2400 }, { 960, 540, 20, 1200 } };
+const Level kLevels[] = { { 1920, 1080, 30, 5500 }, { 1600, 900, 30, 3800 }, { 1280, 720, 30, 2800 }, { 960, 540, 20, 1200 } };
 const int kLevelCount = static_cast<int>(sizeof(kLevels) / sizeof(kLevels[0]));
 const int kSoftLevel = 2;        // програмний кодувальник навантажує процесор: не вище цієї сходинки
 const int kGiveUpFrames = 45;    // стільки кадрів без жодного пакета — кодувальник не працює, беремо наступний
@@ -279,7 +280,7 @@ bool ScreenCaster::openEncoder(int w, int h)
 		x->pix_fmt = c.nv12 ? AV_PIX_FMT_NV12 : AV_PIX_FMT_YUV420P;
 		x->time_base = AVRational{ 1, 1000 };
 		x->framerate = AVRational{ l.fps, 1 };
-		x->gop_size = l.fps * 10;       // ключові кадри — на прохання глядача
+		x->gop_size = l.fps * 3;        // 194: ключовий кадр щонайменше раз на 3 с: після втрати картинка не стоїть до 10 с, якщо прохання глядача загубилось
 		x->max_b_frames = 0;
 		x->bit_rate = l.kbps * 1000LL;
 		x->rc_max_rate = l.kbps * 1000LL;

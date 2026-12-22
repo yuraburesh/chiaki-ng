@@ -9,6 +9,9 @@
 // Завдання бере в сервера бота: POST /api/webplay/host/poll з ключем хоста. Сервер дає тимчасовий токен пристрою
 // клієнта (як у програми), з ним хост питає /api/app/session (ключі PS5) і /api/live/* (кімната й SFU).
 //
+// 192: відео йде в браузер клієнта ще й напряму (Варшава → браузер), без Cloudflare: див. «пряме з'єднання» нижче.
+// Кімната в Cloudflare лишається для глядачів і як запасний шлях, коли напряму не виходить.
+//
 // Запуск: anyplay-webhost --server https://… --key <ключ хоста> [--ps5 192.168.1.50]
 // (ключ і адресу можна дати й змінними ANYPLAY_HOST_KEY, ANYPLAY_SERVER, ANYPLAY_PS5).
 
@@ -36,21 +39,29 @@
 #include <QDateTime>
 #include <QtEndian>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <vector>
 
-static const int kBuild = 189;
+static const int kBuild = 192;
 static const char *const kTrackVideo = "video";
 static const char *const kTrackGame = "game";
 static const int kInputPacketSize = 28;
 static const uint8_t kInputMagic = 0xA7;
 static const uint8_t kInputVersion = 1;
 static const int kInputStaleMs = 500;
-static const int kKeyMinGapMs = 1500;
+static const int kKeyMinGapMs = 700;
+// 192: пряме з'єднання: канали даних з наперед відомими номерами (однакові у watch.html) і порти UDP на сервері
+static const int kDirectInput = 1;
+static const int kDirectEvents = 2;
+static const uint16_t kDirectPortBegin = 50000;
+static const uint16_t kDirectPortEnd = 50019;
+static const int kDirectSilentMs = 3000;   // сторінка не підтверджує пряму картинку довше: знову шлемо відео в SFU
 
 static qint64 nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
 
@@ -184,6 +195,16 @@ private:
 		if(lines.isEmpty())
 			return;
 		http(QStringLiteral("/api/webplay/host/log"), QJsonObject{{"key", key_}, {"lines", QJsonArray::fromStringList(lines)}}, nullptr, false, false);
+	}
+	// повідомлення клієнтові каналом даних: через SFU і напряму (він слухає той канал, яким зараз грає)
+	void tell(bool input, const QJsonObject &o)
+	{
+		const std::string text = compact(o).toStdString();
+		const int id = input ? input_channel_.load() : events_channel_;
+		if(peer_ && id >= 0)
+			peer_->send(id, text);
+		if(const auto d = direct())
+			d->peer->send(input ? kDirectInput : kDirectEvents, text);
 	}
 	void live(const char *path, QJsonObject body, Done done)
 	{
@@ -513,6 +534,10 @@ private:
 				        .arg(fwd_.frames_skipped.load()).arg(fwd_.keyframes.load()).arg(fwd_.waiting_key.load() ? "так" : "ні")
 				        .arg(peer_ ? peer_->videoBytesSent() / 1024 : -1));
 				say(QStringLiteral("керування: прийнято пакетів %1, керує учасник %2 (покоління %3)").arg(inputs_.load()).arg(control_member_).arg(control_gen_.load()));
+				if(const auto d = direct())
+					say(QStringLiteral("напряму %1: %2, туди-назад %3 мс, втрати %4 %, надіслано %5 КБ, SFU %6").arg(d->id)
+					        .arg(d->connected.load() ? "з'єднано" : "з'єднуємось").arg(d->peer->rttMs()).arg(d->peer->lossPercent())
+					        .arg(d->peer->videoBytesSent() / 1024).arg(sfu_full_.load() ? "теж" : "пауза"));
 			}
 			pollRoom();
 			if(t - last_report_ > 2000)   // 185: частіше, щоб зміна якості з меню доходила за 1–2 с
@@ -575,6 +600,7 @@ private:
 			}
 			if(ice.empty())
 				ice.push_back("stun:stun.cloudflare.com:3478");
+			ice_ = ice;
 			const anyplaylive::StreamHeader hdr = header();
 			QPointer<Host> self(this);
 			auto post = [self](std::function<void(Host *)> f) {
@@ -590,7 +616,7 @@ private:
 				});
 			};
 			cb.gathered = [post]() { post([](Host *me) { me->onGathered(); }); };
-			cb.keyframe = [post]() { post([](Host *me) { me->requestKey("pli"); }); };
+			cb.keyframe = [post]() { post([](Host *me) { if(me->sfu_full_.load()) me->requestKey("pli"); }); };
 			cb.binary = [this](int id, const uint8_t *d, size_t n) {
 				if(id == input_channel_.load())
 					onInput(d, n);   // з потоку libdatachannel: лише стан контролера під м'ютексом
@@ -602,7 +628,9 @@ private:
 						me->sendHello();
 				});
 			};
-			peer_ = std::make_unique<anyplaylive::Peer>(cb);
+			anyplaylive::Peer::Options po;
+			po.paceStepMs = 2;   // 192: кадр не чекає зайвих мілісекунд перед відправленням
+			peer_ = std::make_unique<anyplaylive::Peer>(cb, po);
 			std::string err;
 			if(!peer_->create(ice, &err))
 			{
@@ -615,8 +643,13 @@ private:
 			anyplaylive::Peer *peer = peer_.get();
 			fwd_.setPaceKbps(pace);
 			fwd_.start(hdr.codec, hdr,
-				[peer](const std::vector<uint8_t> &au, bool, int64_t us) { peer->sendVideo(au, us); },
-				[peer](const uint8_t *d, size_t n, uint32_t samples) { peer->sendAudio(kTrackGame, d, n, static_cast<int>(samples)); },
+				[this, peer](const std::vector<uint8_t> &au, bool key, int64_t us) { videoOut(peer, au, key, us); },
+				[this, peer](const uint8_t *d, size_t n, uint32_t samples) {
+					peer->sendAudio(kTrackGame, d, n, static_cast<int>(samples));
+					const auto link = direct();
+					if(link && link->connected.load())
+						link->peer->sendAudio(kTrackGame, d, n, static_cast<int>(samples));
+				},
 				[post](const char *why) { const QByteArray w(why); post([w](Host *me) { me->requestKey(w.constData()); }); });
 			fwd_.setVideoOn(false);
 			gathered_sent_ = false;
@@ -708,6 +741,241 @@ private:
 		report(QStringLiteral("live"));
 		say(QStringLiteral("в ефірі, кімната %1").arg(room_code_));
 		pollRoom();
+		directPoll();
+	}
+
+	// ───────── пряме з'єднання з клієнтом (192) ─────────
+	// Сторінка клієнта просить сервер бота (/api/webplay/direct/start), сервер передає прохання сюди (довгий запит
+	// /api/webplay/host/direct). Ми робимо offer, сторінка відповідає, і ті самі кадри та звук ідуть їй напряму з Варшави:
+	// без Cloudflare по дорозі й без запасу кадрів у браузері (Peer::Options::lowDelay). Сервер має публічну адресу, тож
+	// здебільшого вистачає STUN. Не вийшло чи обірвалось — сторінка сама вертається на шлях через SFU.
+	struct Direct
+	{
+		qint64 id = 0;
+		std::unique_ptr<anyplaylive::Peer> peer;
+		std::atomic<bool> connected{false};
+		std::atomic<bool> need_key{true};    // перший кадр — лише ключовий
+		std::atomic<qint64> seen{0};         // коли сторінка востаннє підтвердила, що показує пряму картинку
+		bool offered = false;
+	};
+	std::shared_ptr<Direct> direct()
+	{
+		std::lock_guard<std::mutex> lock(direct_mutex_);
+		return direct_;
+	}
+	void setDirect(std::shared_ptr<Direct> d)
+	{
+		std::shared_ptr<Direct> old;
+		{
+			std::lock_guard<std::mutex> lock(direct_mutex_);
+			old = std::move(direct_);
+			direct_ = std::move(d);
+		}
+		if(old)
+			old->connected.store(false);
+	}
+
+	// потік пересилання: кадр обом шляхам. Поки клієнт дивиться напряму, а глядачів немає, у SFU йдуть лише параметри
+	// відео раз на секунду (щоб Cloudflare не прибрав трек): трафік сервера не подвоюється
+	void videoOut(anyplaylive::Peer *sfu, const std::vector<uint8_t> &au, bool key, int64_t us)
+	{
+		const auto d = direct();
+		if(d && d->connected.load() && (key || !d->need_key.load()))
+		{
+			d->need_key.store(false);
+			d->peer->sendVideo(au, us);
+		}
+		if(sfu_full_.load())
+		{
+			if(key || !sfu_need_key_.load())
+			{
+				sfu_need_key_.store(false);
+				sfu->sendVideo(au, us);
+			}
+		}
+		else if(us - sfu_alive_us_ > 1000000)
+		{
+			sfu_alive_us_ = us;
+			std::vector<uint8_t> sets;
+			const anyplaylive::StreamHeader h = header();
+			for(const auto &v : anyplaylive::splitAnnexB(h.annexB.data(), h.annexB.size(), h.codec))
+			{
+				const uint32_t n = qToBigEndian(static_cast<uint32_t>(v.size));
+				const uint8_t *p = reinterpret_cast<const uint8_t *>(&n);
+				sets.insert(sets.end(), p, p + 4);
+				sets.insert(sets.end(), v.data, v.data + v.size);
+			}
+			if(!sets.empty())
+				sfu->sendVideo(sets, us);
+		}
+	}
+
+	// чи потрібне зараз відео в SFU: глядачі в кімнаті або клієнт не дивиться напряму
+	void directWatch()
+	{
+		const auto d = direct();
+		const bool shown = d && d->connected.load() && nowMs() - d->seen.load() < kDirectSilentMs;
+		const bool full = !shown || others_;
+		if(full != sfu_full_.load())
+		{
+			say(QStringLiteral("відео через SFU: %1").arg(full ? (shown ? "так (є глядачі)" : "так") : "пауза, клієнт дивиться напряму"));
+			if(full)
+				sfu_need_key_.store(true);
+			sfu_full_.store(full);
+		}
+		if((full && sfu_need_key_.load()) || (d && d->connected.load() && d->need_key.load()))
+			requestKey("resume");
+	}
+
+	void directPoll()
+	{
+		if(direct_polling_ || direct_off_ || stopping_ || !is_live_)
+			return;
+		direct_polling_ = true;
+		const qint64 job = job_id_;
+		http(QStringLiteral("/api/webplay/host/direct"), QJsonObject{{"key", key_}, {"jobId", job}}, [this, job](int st, const QJsonObject &o) {
+			direct_polling_ = false;
+			if(stopping_ || !is_live_)
+				return;
+			if(st == 404 || st == 405)
+			{
+				direct_off_ = true;   // бот старіший за 192: граємо лише через SFU
+				say(QStringLiteral("сервер не вміє прямого з'єднання"));
+				return;
+			}
+			if(job == job_id_)
+				for(const QJsonValue &v : o.value("items").toArray())
+					directItem(v.toObject());
+			QTimer::singleShot(st == 200 ? 0 : 3000, this, [this]() { directPoll(); });
+		}, false, false);
+	}
+
+	void directItem(const QJsonObject &o)
+	{
+		const qint64 id = o.value("id").toVariant().toLongLong();
+		const QString kind = o.value("kind").toString();
+		if(kind == QLatin1String("start"))
+		{
+			directStart(id);
+			return;
+		}
+		const auto d = direct();
+		if(!d || d->id != id)
+			return;
+		if(kind == QLatin1String("stop"))
+		{
+			say(QStringLiteral("напряму %1: сторінка вернулась на SFU").arg(id));
+			setDirect(nullptr);
+			directWatch();
+		}
+		else if(kind == QLatin1String("answer"))
+		{
+			std::string err;
+			if(!d->peer->applyAnswer(o.value("sdp").toString().toStdString(), &err))
+			{
+				say(QStringLiteral("напряму %1: відповідь не підійшла: %2").arg(id).arg(QString::fromStdString(err)));
+				setDirect(nullptr);
+			}
+		}
+	}
+
+	void directStart(qint64 id)
+	{
+		const anyplaylive::StreamHeader hdr = header();
+		if(!hdr.valid())
+			return;
+		say(QStringLiteral("напряму %1: готую з'єднання").arg(id));
+		QPointer<Host> self(this);
+		// події старого з'єднання, яке вже замінили, відсікає id
+		auto post = [self, id](std::function<void(Host *, Direct *)> f) {
+			QMetaObject::invokeMethod(QCoreApplication::instance(), [self, id, f]() {
+				if(!self)
+					return;
+				const auto d = self->direct();
+				if(d && d->id == id)
+					f(self.data(), d.get());
+			}, Qt::QueuedConnection);
+		};
+		auto d = std::make_shared<Direct>();
+		d->id = id;
+		anyplaylive::Peer::Callbacks cb;
+		cb.state = [post](const std::string &s) {
+			const QString st = QString::fromStdString(s);
+			post([st](Host *me, Direct *link) {
+				say(QStringLiteral("напряму %1: %2").arg(link->id).arg(st));
+				link->connected.store(st == QLatin1String("connected"));
+				if(st == QLatin1String("connected"))
+				{
+					link->need_key.store(true);
+					me->requestKey("direct");
+				}
+				else if(st == QLatin1String("failed") || st == QLatin1String("closed"))
+					me->setDirect(nullptr);
+				me->directWatch();
+			});
+		};
+		cb.gathered = [post]() { post([](Host *me, Direct *link) { me->directOffer(link); }); };
+		cb.keyframe = [post]() { post([](Host *me, Direct *) { me->requestKey("pli-direct"); }); };
+		cb.binary = [this](int ch, const uint8_t *data, size_t n) {
+			if(ch == kDirectInput)
+				onInput(data, n);
+		};
+		std::weak_ptr<Direct> weak = d;
+		cb.message = [weak](int ch, const std::string &) {
+			if(ch == kDirectEvents)
+				if(const auto link = weak.lock())
+					link->seen.store(nowMs());
+		};
+		cb.channelState = [post](int ch, bool open) {
+			post([ch, open](Host *me, Direct *) {
+				if(open && ch == kDirectInput)
+					me->sendHello();
+			});
+		};
+		anyplaylive::Peer::Options po;
+		po.lowDelay = true;
+		po.paceStepMs = 1;
+		po.portBegin = kDirectPortBegin;
+		po.portEnd = kDirectPortEnd;
+		d->peer = std::make_unique<anyplaylive::Peer>(cb, po);
+		std::string err;
+		if(!d->peer->create(ice_, &err))
+		{
+			say(QStringLiteral("напряму %1: %2").arg(id).arg(QString::fromStdString(err)));
+			return;
+		}
+		// швидше за звичайний пейсер: кадр 720p виходить за 2–3 мс, а не розтягується на весь проміжок між кадрами
+		d->peer->addVideo(kTrackVideo, hdr.codec, anyplaylive::sdpFmtp(hdr.codec, hdr.annexB), 50000);
+		d->peer->addAudio(kTrackGame, 2);
+		d->peer->openChannel(kDirectInput, "input", false, 0);
+		d->peer->openChannel(kDirectEvents, "events", true, -1);
+		setDirect(d);
+		d->peer->makeOffer(false);
+		QTimer::singleShot(1500, this, [this, id]() {   // STUN може мовчати: шлемо, що є
+			const auto link = direct();
+			if(link && link->id == id)
+				directOffer(link.get());
+		});
+	}
+
+	void directOffer(Direct *link)
+	{
+		if(link->offered || stopping_)
+			return;
+		link->offered = true;
+		// внутрішні адреси сервера браузеру ні до чого, якщо відома зовнішня
+		QStringList lines = QString::fromStdString(link->peer->localSdp()).split(QStringLiteral("\r\n"));
+		bool external = false;
+		for(const QString &l : lines)
+			external = external || (l.startsWith(QLatin1String("a=candidate:")) && l.contains(QLatin1String(" typ srflx")));
+		if(external)
+			lines.erase(std::remove_if(lines.begin(), lines.end(), [](const QString &l) {
+				return l.startsWith(QLatin1String("a=candidate:")) && l.contains(QLatin1String(" typ host"));
+			}), lines.end());
+		else
+			say(QStringLiteral("напряму %1: STUN не дав зовнішньої адреси").arg(link->id));
+		QJsonObject b{{"key", key_}, {"jobId", job_id_}, {"id", link->id}, {"sdp", lines.join(QStringLiteral("\r\n"))}};
+		http(QStringLiteral("/api/webplay/host/direct/offer"), b, nullptr, false, false);
 	}
 
 	void requestKey(const char *why)
@@ -716,7 +984,19 @@ private:
 			return;
 		const qint64 t = nowMs();
 		if(t - last_key_ < kKeyMinGapMs)
+		{
+			// 192: прохання не губимо: інакше після втрати картинка стояла б, доки браузер не попросить ще раз
+			if(!key_later_)
+			{
+				key_later_ = true;
+				const QByteArray w(why);
+				QTimer::singleShot(static_cast<int>(kKeyMinGapMs - (t - last_key_)) + 5, this, [this, w]() {
+					key_later_ = false;
+					requestKey(w.constData());
+				});
+			}
 			return;
+		}
 		last_key_ = t;
 		say(QStringLiteral("ключовий кадр: %1").arg(QString::fromLatin1(why)));
 		chiaki_session_request_idr(session_.get());
@@ -738,12 +1018,17 @@ private:
 			}
 			if(st != 200)
 				return;
-			bool someone = false;
+			int viewers = 0;
 			for(const QJsonValue &v : o.value("members").toArray())
 				if(!v.toObject().value("player").toBool())
-					someone = true;
-			if(someone)
+					viewers++;
+			if(viewers)
 				last_viewer_ = nowMs();
+			if(others_ != (viewers > 1))   // 192: крім самого клієнта, хтось ще дивиться (друг, підтримка)
+			{
+				others_ = viewers > 1;
+				directWatch();
+			}
 			const QJsonValue cv = o.value("control");
 			const qint64 ctl = cv.isObject() ? cv.toObject().value("memberId").toVariant().toLongLong() : 0;
 			const quint32 gen = static_cast<quint32>(o.value("controlGen").toVariant().toLongLong());
@@ -764,8 +1049,7 @@ private:
 				}
 				else
 					hello_timer_.stop();
-				if(peer_ && events_channel_ >= 0)
-					peer_->send(events_channel_, compact(QJsonObject{{"t", "control"}, {"memberId", ctl}, {"gen", static_cast<qint64>(gen)}}).toStdString());
+				tell(false, QJsonObject{{"t", "control"}, {"memberId", ctl}, {"gen", static_cast<qint64>(gen)}});
 			}
 		});
 	}
@@ -779,7 +1063,7 @@ private:
 			hello_timer_.stop();   // ввід іде: привітання більше не треба
 			return;
 		}
-		peer_->send(input_channel_.load(), compact(QJsonObject{{"t", "hello"}, {"gen", static_cast<qint64>(control_gen_.load())}}).toStdString());
+		tell(true, QJsonObject{{"t", "hello"}, {"gen", static_cast<qint64>(control_gen_.load())}});
 	}
 
 	// з потоку libdatachannel
@@ -826,6 +1110,7 @@ private:
 		// від клієнта нічого 0,5 с (вкладку сховали, обрив): відпустити все, щоб персонаж не біг сам
 		if(nowMs() - last_input_.load() > kInputStaleMs)
 			releaseInput();
+		directWatch();
 	}
 
 	void releaseInput()
@@ -852,9 +1137,9 @@ private:
 		input_timer_.stop();
 		hello_timer_.stop();
 		fwd_on_.store(false, std::memory_order_release);
-		if(peer_ && events_channel_ >= 0)
-			peer_->send(events_channel_, compact(QJsonObject{{"t", "bye"}}).toStdString());
+		tell(false, QJsonObject{{"t", "bye"}});
 		fwd_.stop();
+		setDirect(nullptr);
 		if(peer_)
 			peer_->close();
 		peer_.reset();
@@ -877,6 +1162,9 @@ private:
 			control_member_ = 0;
 			control_gen_.store(0);
 			is_live_ = live_started_ = ps5_connected_ = switching_ = false;
+			others_ = direct_off_ = false;
+			sfu_full_.store(true);
+			sfu_need_key_.store(false);
 			{
 				std::lock_guard<std::mutex> lock(header_mutex_);
 				header_ = anyplaylive::StreamHeader();
@@ -933,6 +1221,16 @@ private:
 	anyplaylive::Forwarder fwd_;
 	std::atomic<bool> fwd_on_{false};
 	std::unique_ptr<anyplaylive::Peer> peer_;
+	// 192: пряме з'єднання з клієнтом
+	std::vector<std::string> ice_;
+	std::mutex direct_mutex_;
+	std::shared_ptr<Direct> direct_;
+	bool direct_polling_ = false, direct_off_ = false;
+	bool others_ = false;                    // у кімнаті є ще хтось, крім клієнта
+	bool key_later_ = false;
+	std::atomic<bool> sfu_full_{true};       // відео йде й у SFU
+	std::atomic<bool> sfu_need_key_{false};  // у SFU — знову з ключового кадру
+	int64_t sfu_alive_us_ = 0;               // лише потік пересилання
 	std::atomic<int> input_channel_{-1};
 	int events_channel_ = -1;
 	qint64 control_member_ = 0;

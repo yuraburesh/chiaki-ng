@@ -56,6 +56,10 @@
         [(id)self.web setValue:@NO forKey:@"mediaPlaybackRequiresUserAction"];
     } @catch (NSException *e) {}
     self.web.backgroundColor = UIColor.blackColor;
+    // без чорних полів: Apple TV за замовчуванням відсуває вміст від країв екрана
+    UIScrollView *sv = self.web.scrollView;
+    if (sv) { sv.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever; sv.contentInset = UIEdgeInsetsZero; sv.scrollIndicatorInsets = UIEdgeInsetsZero; }
+    self.web.insetsLayoutMarginsFromSafeArea = NO;
     self.web.userInteractionEnabled = NO;   // керуємо самі: курсор і пульт
     [self.view addSubview:self.web];
 
@@ -113,7 +117,7 @@
     NSURL *u = [NSURL URLWithString:s];
     if (!u) return;
     u = [self viaProxy:u];
-    [self.web loadRequest:[NSURLRequest requestWithURL:u cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:40]];
+    [self.web loadRequest:[NSURLRequest requestWithURL:u cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:self.proxyBase.length ? 20 : 40]];
 }
 
 #pragma mark - Рушій сторінок (делегат UIWebView)
@@ -125,7 +129,7 @@
         if ([u.host isEqualToString:@"play"] && arg.length) [self playNative:arg];
         return NO;
     }
-    if (![u.scheme hasPrefix:@"http"] && ![u.scheme isEqualToString:@"about"]) return NO;
+    if (![u.scheme hasPrefix:@"http"] && ![u.scheme isEqualToString:@"about"] && ![u.scheme isEqualToString:@"file"]) return NO;
     BOOL main = [req.mainDocumentURL isEqual:u];
     NSURL *p = [self viaProxy:u];
     if (main && ![p isEqual:u]) { [self.web loadRequest:[NSURLRequest requestWithURL:p]]; return NO; }
@@ -156,7 +160,7 @@
 - (void)webView:(id)wv didFailLoadWithError:(NSError *)e {
     [self.spinner stopAnimating];
     if (e.code == NSURLErrorCancelled || e.code == 102 || e.code == 204) return;
-    if ([e.domain isEqualToString:NSURLErrorDomain] && e.code == NSURLErrorCannotConnectToHost && self.proxyBase.length)
+    if ([e.domain isEqualToString:NSURLErrorDomain] && (e.code == NSURLErrorCannotConnectToHost || e.code == NSURLErrorTimedOut) && self.proxyBase.length)
         [self toast:@"Роутер не відповідає. Перевірте, що Apple TV у домашньому Wi-Fi"];
     else [self toast:[NSString stringWithFormat:@"Не вдалося відкрити сторінку (%ld)", (long)e.code]];
 }

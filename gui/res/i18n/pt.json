@@ -1282,7 +1282,7 @@
 "Налаштувати": "Configurar",
 "Sony не дала увійти у вбудованому вікні (таке буває) — тому відкриваємо вхід у твоєму звичайному браузері.": "A Sony não permitiu o login na janela integrada (isso acontece), então vamos abri-lo no seu navegador de sempre.",
 "Вхід у PSN через твій браузер": "Login na PSN pelo seu navegador",
-"1. У браузері відкрилась сторінка Sony — увійди у свій акаунт PSN.\n": "1. A página da Sony abriu no navegador. Entre na sua conta PSN.\n",
+"1. У браузері відкрилась сторінка Sony — увійди у свій акаунт PSN.\n2. Після входу з'явиться порожня сторінка зі словом «redirect» — так і має бути.\n3. Скопіюй адресу цієї сторінки (клацни адресний рядок, потім %1) і повернись сюди — програма підхопить її сама.": "1. A página da Sony abriu no navegador. Entre na sua conta PSN.\n2. Depois do login aparece uma página vazia com a palavra “redirect”. É assim mesmo.\n3. Copie o endereço dessa página (clique na barra de endereço e depois %1) e volte aqui. O app vai pegá-lo sozinho.",
 "🔒 Пароль ти вводиш лише на сайті Sony — програма його не бачить.": "🔒 Você digita a senha só no site da Sony. O app não vê a senha.",
 "Відкрити сторінку Sony ще раз": "Abrir a página da Sony de novo",
 "Не підхопилось само? Встав скопійовану адресу сюди:": "Não continuou sozinho? Cole aqui o endereço copiado:",

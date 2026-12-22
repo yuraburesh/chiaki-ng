@@ -58,10 +58,14 @@ FocusScope {
     Settings { id: prefs; category: "anyplay" }
     property bool chatInGame: true
     function readPrefs() { const v = prefs.value("liveChatInGame", true); chatInGame = v === true || v === "true";
-                           const c = prefs.value("liveCamOn", false); camOn = c === true || c === "true"; }
+                           const c = prefs.value("liveCamOn", false); camOn = c === true || c === "true";
+                           const d = prefs.value("liveSideChat", false); sideChat = d === true || d === "true"; }
+    // 192: увесь чат збоку від гри (AnyPlayLiveSide у StreamView перечитує це, коли меню закривається; у грі — клавіша 9)
+    property bool sideChat: false
+    function setSideChat(on) { sideChat = on; prefs.setValue("liveSideChat", on); if (typeof prefs.sync === "function") prefs.sync(); }
     // 190: своя камера ведучого (кружечок поверх гри, AnyPlayLiveCams); спільне з ним налаштування liveCamOn
     property bool camOn: false
-    function setCamOn(on) { camOn = on; prefs.setValue("liveCamOn", on); if (typeof prefs.sync === "function") prefs.sync(); }
+    function setCamOn(on) { if (on && api) api.checkCamera(); camOn = on; prefs.setValue("liveCamOn", on); if (typeof prefs.sync === "function") prefs.sync(); }
     function setChatInGame(on) { chatInGame = on; prefs.setValue("liveChatInGame", on); if (typeof prefs.sync === "function") prefs.sync(); }
 
     // коротке повідомлення внизу сторінки («Посилання скопійовано»)
@@ -650,14 +654,14 @@ FocusScope {
                             visible: !!lp.api && lp.api.chat.length === 0
                             Layout.fillWidth: true
                             role: "small"; size: lp.fsSub
-                            text: lp.api && lp.api.on ? qsTr("Тут пишуть глядачі. Під час гри їхні повідомлення видно в чорній смузі під картинкою.")
+                            text: lp.api && lp.api.on ? qsTr("Тут пишуть глядачі. Під час гри їхні останні повідомлення видно праворуч.")
                                                       : qsTr("Чат з'явиться, коли почнеш трансляцію.")
                         }
-                        Column {   // останні повідомлення (до 8; давніші — у глядачів на сторінці трансляції)
+                        Column {   // останні повідомлення (до 6; давніші — у глядачів на сторінці трансляції)
                             Layout.fillWidth: true
                             spacing: 6
                             Repeater {
-                                model: lp.api ? lp.api.chat.slice(-8) : []
+                                model: lp.api ? lp.api.chat.slice(-6) : []
                                 ChatBubble { required property var modelData; m: modelData; width: parent.width }
                             }
                         }
@@ -696,7 +700,7 @@ FocusScope {
                             enabled: !!lp.api && lp.api.micReady
                             text: qsTr("Мікрофон для глядачів")
                             sub: !lp.api || !lp.api.micReady ? qsTr("мікрофона немає або система не дала дозволу")
-                                : lp.api.mic ? (lp.api.speaking ? qsTr("тебе чути зараз") : qsTr("увімкнено: глядачі чують тебе, на приставку голос не йде"))
+                                : lp.api.mic ? (lp.api.speaking ? qsTr("тебе чути зараз") : qsTr("глядачі тебе чують"))
                                 : qsTr("вимкнено")
                             checked: !!lp.api && lp.api.mic
                             onClicked: lp.api.setMic(!lp.api.mic)
@@ -728,11 +732,30 @@ FocusScope {
                             textSize: lp.fsBody; subSize: lp.fsSub
                             radio: false
                             text: qsTr("Чат під час гри")
-                            sub: lp.chatInGame ? qsTr("нові повідомлення видно кілька секунд у чорній смузі, потім згортаються")
-                                               : qsTr("згорнуто: лише число нових повідомлень")
+                            sub: lp.chatInGame ? qsTr("останні повідомлення праворуч")
+                                               : qsTr("лише число нових повідомлень")
                             checked: lp.chatInGame
                             onClicked: lp.setChatInGame(!lp.chatInGame)
                             ApSwitch { activeFocusOnTab: false; checked: lp.chatInGame; onToggled: lp.setChatInGame(!lp.chatInGame) }
+                        }
+                        ApOpt {
+                            textSize: lp.fsBody; subSize: lp.fsSub
+                            radio: false
+                            text: qsTr("Увесь чат збоку")
+                            sub: qsTr("у грі: 9 показати, 0 написати")
+                            checked: lp.sideChat
+                            onClicked: lp.setSideChat(!lp.sideChat)
+                            ApSwitch { activeFocusOnTab: false; checked: lp.sideChat; onToggled: lp.setSideChat(!lp.sideChat) }
+                        }
+                        ApOpt {
+                            visible: !!lp.api && lp.api.canChatScreen
+                            textSize: lp.fsBody; subSize: lp.fsSub
+                            radio: false
+                            text: qsTr("Чат на екрані для всіх")
+                            sub: qsTr("видно всім глядачам на картинці")
+                            checked: !!lp.api && lp.api.chatScreen
+                            onClicked: lp.api.setChatScreen(!lp.api.chatScreen)
+                            ApSwitch { activeFocusOnTab: false; checked: !!lp.api && lp.api.chatScreen; onToggled: lp.api.setChatScreen(!lp.api.chatScreen) }
                         }
                     }
                 }

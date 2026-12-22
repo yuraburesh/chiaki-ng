@@ -141,7 +141,9 @@ Item {
             "
             readonly property string permNew: "
                     onPermissionRequested: (p) => {
-                        const mic = p.permissionType === WebEnginePermission.PermissionType.MediaAudioCapture;
+                        // 192: і камера, і камера разом з мікрофоном (сторінка просить обидва одним запитом)
+                        const T = WebEnginePermission.PermissionType;
+                        const mic = p.permissionType === T.MediaAudioCapture || p.permissionType === T.MediaVideoCapture || p.permissionType === T.MediaAudioVideoCapture;
                         // 14.12: захоплення мишки — щоб глядач, якому передали керування, грав мишкою й клавіатурою
                         const lock = p.permissionType === WebEnginePermission.PermissionType.MouseLock;
                         if (((mic && v.allowMic) || lock) && v.cloud.isOwnUrl(p.origin)) p.grant(); else p.deny();
@@ -149,7 +151,8 @@ Item {
                 }"
             readonly property string permOld: "
                     onFeaturePermissionRequested: (origin, feature) => {
-                        const ok = ((feature === WebEngineView.MediaAudioCapture && v.allowMic) || feature === WebEngineView.MouseLock) && v.cloud.isOwnUrl(origin);
+                        const mic = feature === WebEngineView.MediaAudioCapture || feature === WebEngineView.MediaVideoCapture || feature === WebEngineView.MediaAudioVideoCapture;
+                        const ok = ((mic && v.allowMic) || feature === WebEngineView.MouseLock) && v.cloud.isOwnUrl(origin);
                         v.grantFeaturePermission(origin, feature, ok);
                     }
                 }"
@@ -157,6 +160,9 @@ Item {
             function create() {
                 if (!wp.cloud || wp.cloud.webEngine !== true || wp.url === "")
                     return;
+                // 192: macOS питає дозвіл на мікрофон і камеру один раз, одразу як відкрито трансляцію
+                if (wp.allowMic && Chiaki.live && Chiaki.live.askMedia)
+                    Chiaki.live.askMedia();
                 const variants = [viewHead + permNew, viewHead + permOld];
                 for (let i = 0; i < variants.length && !wp.web; i++) {
                     try {

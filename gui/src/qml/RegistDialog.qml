@@ -88,7 +88,7 @@ DialogView {
         AnyPlayStyle { id: ap }
         Flickable {
             id: flick
-            anchors.fill: parent
+            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: foot.top }
             contentHeight: (col.implicitHeight + 60) * dialog.apZoom
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -333,29 +333,43 @@ DialogView {
                             }
                         }
                     }
-                    // ── головна дія ──
-                    RowLayout {
+                }
+            }
+        }
+        // головна дія закріплена внизу, щоб кнопка була видна без прокрутки (1280x800)
+        Item {
+            id: foot
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: (footRow.implicitHeight + 28) * dialog.apZoom
+            Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: ap.hair }
+            Item {
+                width: foot.width / dialog.apZoom
+                height: foot.height / dialog.apZoom
+                scale: dialog.apZoom
+                transformOrigin: Item.TopLeft
+                RowLayout {
+                    id: footRow
+                    x: dialog.apPadX
+                    y: 14
+                    width: Math.min(parent.width - 2 * dialog.apPadX, 760)
+                    spacing: 16
+                    ApButton {
+                        id: goButton
+                        solo: true
+                        enabled: dialog.ready
+                        text: dialog.phase === "work" ? qsTr("Прив'язуємо…") : qsTr("Прив'язати PS5")
+                        onClicked: dialog.start()
+                        KeyNavigation.up: dialog.manualAddr ? addrField : manualOpt
+                    }
+                    ApText {
                         Layout.fillWidth: true
-                        Layout.topMargin: 24
-                        spacing: 16
-                        ApButton {
-                            id: goButton
-                            solo: true
-                            enabled: dialog.ready
-                            text: dialog.phase === "work" ? qsTr("Прив'язуємо…") : qsTr("Прив'язати PS5")
-                            onClicked: dialog.start()
-                            KeyNavigation.up: dialog.manualAddr ? addrField : manualOpt
-                        }
-                        ApText {
-                            Layout.fillWidth: true
-                            role: "hint"
-                            visible: dialog.phase === "edit" || dialog.phase === "error"
-                            text: !dialog.hasAccount ? qsTr("Спершу увійди в PSN (крок 1).")
-                                : dialog.code.length !== 8 ? qsTr("Введи 8 цифр коду з PS5 (крок 2).")
-                                : !dialog.addrOk ? qsTr("Вкажи адресу PS5 (крок 3).")
-                                : !dialog.pinOk ? qsTr("PIN профілю має бути з 4 цифр або порожній.")
-                                : qsTr("Усе готово.")
-                        }
+                        role: "hint"
+                        visible: dialog.phase === "edit" || dialog.phase === "error"
+                        text: !dialog.hasAccount ? qsTr("Спершу увійди в PSN (крок 1).")
+                            : dialog.code.length !== 8 ? qsTr("Введи 8 цифр коду з PS5 (крок 2).")
+                            : !dialog.addrOk ? qsTr("Вкажи адресу PS5 (крок 3).")
+                            : !dialog.pinOk ? qsTr("PIN профілю має бути з 4 цифр або порожній.")
+                            : qsTr("Усе готово.")
                     }
                 }
             }

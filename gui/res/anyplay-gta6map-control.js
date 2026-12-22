@@ -306,7 +306,7 @@
   // ── мова сайту ──
   // Сайт має свої мови (адреса /ru, /pl…; англійська без префікса). Мови, якої на сайті немає (українська),
   // показуємо так: сайт відкривається мовою-джерелом, а тексти на сторінці підміняються перекладом зі словника
-  // сервера AnyPlay (власник править його в CRM: Ще → Переклад карти). Сервер недоступний — перекладаємо самі (Google).
+  // сервера AnyPlay (власник править його в CRM: Ще → Система). Сервер недоступний — перекладаємо самі (Google).
   // Вибір клієнта (наша кнопка мови або перемикач мови самого сайту) запам'ятовується, поки мова програми та сама.
   var SITE = { en: 'English', ru: 'Русский', pl: 'Polski', de: 'Deutsch', es: 'Español', pt: 'Português', fr: 'Français',
     it: 'Italiano', ja: '日本語', ko: '한국어', 'zh-CN': '简体中文', 'zh-TW': '繁體中文' };
@@ -405,13 +405,37 @@
   var HAS = SRC === 'ru' ? /[А-Яа-яЁё]/ : /[A-Za-z]/;
   var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|CODE|PRE|INPUT|SELECT|OPTION)$/;
   var ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
-  var done = new WeakMap(), adone = new WeakMap();
+  var done = new WeakMap(), adone = new WeakMap(), orig = new WeakMap();
   var miss = {}, tries = {}, flushT = 0, scanT = 0, saveT = 0;
   function norm(s) { return s.replace(/\s+/g, ' ').trim(); }
   function mine(el) { return !!el.closest('#ap-cur,#ap-help,#ap-bar,#ap-lang,#ap-lmenu,[translate=no],[contenteditable=true]'); }
   function ask(k) { if (!dict[k] && !miss[k] && (tries[k] || 0) < 6) { miss[k] = 1; if (!flushT) flushT = setTimeout(flush, 350); } }
+  // Пошук сайту підсвічує збіг через <mark> і ділить назву на шматки: «Кокаиновые |фламинго|». Перекладаємо назву цілою
+  // і ділимо переклад там само, а не шлемо уривки слів на сервер.
+  function markRoot(p) { return p.tagName === 'MARK' ? p.parentElement : p.firstElementChild && p.querySelector(':scope > mark') ? p : null; }
+  function cutAt(full, d, i) {   // місце в перекладі, що відповідає місцю i в назві
+    if (i <= 0) return 0; if (i >= full.length) return d.length;
+    var a = full.split(' '), b = d.split(' '), x = 0, y = 0;
+    if (a.length !== b.length) return Math.round(i * d.length / full.length);
+    for (var w = 0; w < a.length; w++) {
+      if (i <= x + a[w].length) return y + Math.round((i - x) * b[w].length / (a[w].length || 1));
+      x += a[w].length + 1; y += b[w].length + 1;
+    }
+    return d.length;
+  }
+  function doMark(root) {
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [], full = '', n;
+    while ((n = w.nextNode())) { var o = done.get(n) === n.nodeValue && orig.has(n) ? orig.get(n) : n.nodeValue; list.push([n, o, full.length]); full += o; }
+    var k = norm(full); if (!k || k !== full || k.length > 300 || !HAS.test(k)) return;
+    var d = dict[k]; if (!d) { ask(k); return; }
+    list.forEach(function (x) {
+      var out = d.slice(cutAt(full, d, x[2]), cutAt(full, d, x[2] + x[1].length));
+      orig.set(x[0], x[1]); done.set(x[0], out); if (x[0].nodeValue !== out) x[0].nodeValue = out;
+    });
+  }
   function doText(n) {
     var p = n.parentElement, v = n.nodeValue; if (!p || SKIP.test(p.tagName) || done.get(n) === v || mine(p)) return;
+    var mr = markRoot(p); if (mr) { doMark(mr); return; }
     var k = norm(v); if (back[k] && back[k] !== k) k = back[k];
     if (!k || k.length > 1500 || !HAS.test(k)) return;
     var d = dict[k]; if (!d) { ask(k); return; }
@@ -452,7 +476,7 @@
       if (dict[k] !== v) { if (dict[k]) redo = true; dict[k] = v; back[v] = k; any = true; }
     }
     if (redo) { done = new WeakMap(); adone = new WeakMap(); }   // замінити вже показаний гірший переклад
-    if (any) { rescan(); clearTimeout(saveT); saveT = setTimeout(function () { lsSet('anyplay-tr2-' + want, { tr: dict }); }, 1500); }
+    if (any) { rescan(); if (canvLeft) redrawMap(0); clearTimeout(saveT); saveT = setTimeout(function () { lsSet('anyplay-tr2-' + want, { tr: dict }); }, 1500); }
   }
   function flush() {
     flushT = 0;
@@ -489,6 +513,46 @@
     });
     if (part.length) go(url, part);
   }
+  // Назви районів, вулиць і водойм сайт малює на самій карті (canvas), не текстом сторінки: «Залив Гамбит», «О К Р У Г   К Е Л Л И»
+  // (великі літери через тонкий пробіл). Підміняємо їх у момент малювання й вимірювання, щоб ширина збігалась.
+  var upper = {}, upperN = -1, canv = {};
+  // Карта могла намалюватися раніше, ніж прийшов словник (або ніж запустився цей скрипт): тоді просимо її перемалювати назви.
+  var canvLeft = true;
+  function redrawMap(n) {
+    var map = getMap();
+    if (!map) { if (n < 40) setTimeout(function () { redrawMap(n + 1); }, 300); return; }
+    canvLeft = false;
+    // сайт тримає вже намальовані назви картинками в Map з ключем «назва\nшрифт\nрозмір»: на мить підглядаємо, який це Map, і чистимо його
+    var get = Map.prototype.get, box = null, name = '';
+    try {
+      map.getAllLayers().forEach(function (l) {
+        var src = l.getSource && l.getSource(), fs = src && src.getFeatures ? src.getFeatures() : [];
+        var st = fs[0] && fs[0].get('label') && l.getStyleFunction && l.getStyleFunction(); if (!st) return;
+        var res = map.getView().getResolution(); box = null;
+        Map.prototype.get = function (k) { if (typeof k === 'string' && name && k.indexOf(name + '\n') === 0) box = this; return get.call(this, k); };
+        try { for (var i = 0; i < fs.length && !box; i++) { name = String(fs[i].get('label').n || ''); st(fs[i], res); } } finally { Map.prototype.get = get; }
+        if (box) box.clear();
+        l.changed();
+      });
+    } catch (e) { Map.prototype.get = get; }
+  }
+  function canvasTr(t) {
+    if (!trOn || typeof t !== 'string' || !HAS.test(t)) return t;
+    var n = Object.keys(dict).length;
+    if (n !== upperN) { upperN = n; canv = {}; upper = {}; for (var k in dict) if (k.length < 60) upper[k.toUpperCase()] = dict[k]; }
+    if (canv[t]) return canv[t];
+    var sep = t.length > 4 && /\s/.test(t[1]) ? t[1] : '', i, p = t;
+    if (sep) { for (p = '', i = 0; i < t.length; i++) if (i % 2 === 0) p += t[i]; else if (t[i] !== sep) { p = t; sep = ''; break; } }
+    var k2 = norm(p), d = dict[k2] || upper[k2.toUpperCase()]; if (!d) { canvLeft = true; return t; }
+    if (k2 === k2.toUpperCase()) d = d.toUpperCase();
+    return (canv[t] = sep ? d.split('').join(sep) : d);
+  }
+  if (AUTO[want]) [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D].forEach(function (C) {
+    if (C) ['measureText', 'fillText', 'strokeText'].forEach(function (f) {
+      var o = C.prototype[f];
+      C.prototype[f] = function (t) { var a = [].slice.call(arguments); a[0] = canvasTr(t); return o.apply(this, a); };
+    });
+  });
   function trStop() { trOn = false; langBtn(); }
   function serverOff() {   // власник вимкнув автопереклад у CRM: показуємо сайт мовою-джерелом
     lsSet('anyplay-tr-srvoff-' + want, 1); lsSet('anyplay-tr2-' + want, null);

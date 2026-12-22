@@ -8,6 +8,7 @@
 #include <chiaki/base64.h>
 #include <chiaki/audio.h>
 #include <chiaki/video.h>
+#include <chiaki/time.h>
 
 #include <string.h>
 #include <inttypes.h>
@@ -94,6 +95,11 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_init(ChiakiStreamConnecti
 	stream_connection->audio_receiver = NULL;
 	stream_connection->haptics_receiver = NULL;
 	memset(stream_connection->anyplay_audio_types_seen, 0, sizeof(stream_connection->anyplay_audio_types_seen));
+	stream_connection->anyplay_led_changes = 0;
+	chiaki_quality_watch_init(&stream_connection->quality_watch);
+	stream_connection->quality_drop = CHIAKI_QUALITY_DROP_NONE;
+	stream_connection->quality_log_received = 0;
+	stream_connection->quality_log_lost = 0;
 
 	err = chiaki_mutex_init(&stream_connection->feedback_sender_mutex, false);
 	if(err != CHIAKI_ERR_SUCCESS)
@@ -623,6 +629,11 @@ static void stream_connection_takion_data_pad_info(ChiakiStreamConnection *strea
 	if(led_changed)
 	{
 		CHIAKI_LOGV(stream_connection->log, "Set LED state to - red: %x, green: %x, blue: %x", stream_connection->led_state[0], stream_connection->led_state[1], stream_connection->led_state[2]);
+		// AnyPlay: у звичайний журнал перші 30 змін підсвітки, далі кожну соту (чи керує гра підсвіткою)
+		stream_connection->anyplay_led_changes++;
+		if(stream_connection->anyplay_led_changes <= 30 || stream_connection->anyplay_led_changes % 100 == 0)
+			CHIAKI_LOGI(stream_connection->log, "[anyplay-led] №%u: %02x %02x %02x", (unsigned)stream_connection->anyplay_led_changes,
+				stream_connection->led_state[0], stream_connection->led_state[1], stream_connection->led_state[2]);
 		ChiakiEvent event = { 0 };
 		event.type = CHIAKI_EVENT_LED_COLOR;
 		memcpy(event.led_state, stream_connection->led_state, 3);
@@ -669,6 +680,41 @@ static void stream_connection_takion_data_handle_disconnect(ChiakiStreamConnecti
 	chiaki_cond_signal(&stream_connection->state_cond);
 }
 
+// AnyPlay: раз на хвилину рядок у журнал (роздільність, швидкість, втрати, які бачить приставка), щоб було видно,
+// коли саме картинка стала гіршою, і позначка для меню, що приставка знизила якість
+static void stream_connection_watch_quality(ChiakiStreamConnection *stream_connection, const tkproto_ConnectionQualityPayload *q)
+{
+	ChiakiVideoReceiver *video_receiver = stream_connection->video_receiver;
+	unsigned int width = 0, height = 0;
+	if(video_receiver->profile_cur >= 0 && (size_t)video_receiver->profile_cur < video_receiver->profiles_count)
+	{
+		width = video_receiver->profiles[video_receiver->profile_cur].width;
+		height = video_receiver->profiles[video_receiver->profile_cur].height;
+	}
+	bool minute_done;
+	ChiakiQualityDrop drop = chiaki_quality_watch_update(&stream_connection->quality_watch, chiaki_time_now_monotonic_ms(),
+			width, stream_connection->measured_bitrate, &minute_done);
+	if(drop != stream_connection->quality_drop)
+	{
+		CHIAKI_LOGI(stream_connection->log, "[anyplay-quality] drop %d -> %d (0 none, 1 bitrate, 2 resolution), now %ux%u",
+				(int)stream_connection->quality_drop, (int)drop, width, height);
+		stream_connection->quality_drop = drop;
+	}
+	if(!minute_done)
+		return;
+	const ChiakiQualityWatch *w = &stream_connection->quality_watch;
+	const uint64_t received = stream_connection->congestion_control.received_total;
+	const uint64_t lost = stream_connection->congestion_control.lost_total;
+	CHIAKI_LOGI(stream_connection->log, "[anyplay-quality] minute %u: %ux%u, %.1f Mbit/s (best %.1f), packets reported received=%llu lost=%llu, "
+			"console: target=%u rtt=%.1f loss=%llu",
+			w->minutes_n, width, height, w->minutes[(w->minutes_n - 1) % CHIAKI_QUALITY_WINDOW], w->minute_best,
+			(unsigned long long)(received - stream_connection->quality_log_received),
+			(unsigned long long)(lost - stream_connection->quality_log_lost),
+			(unsigned int)q->target_bitrate, q->rtt, (unsigned long long)q->loss);
+	stream_connection->quality_log_received = received;
+	stream_connection->quality_log_lost = lost;
+}
+
 static void stream_connection_takion_data_idle(ChiakiStreamConnection *stream_connection, uint8_t *buf, size_t buf_size)
 {
 	tkproto_TakionMessage msg;
@@ -705,6 +751,7 @@ static void stream_connection_takion_data_idle(ChiakiStreamConnection *stream_co
 		stream_connection->measured_bitrate = chiaki_stream_stats_bitrate(&stream_connection->video_receiver->frame_processor.stream_stats, stream_connection->session->connect_info.video_profile.max_fps) / 1000000.0;
 		CHIAKI_LOGV(stream_connection->log, "StreamConnection measured bitrate: %.4f MBit/s", stream_connection->measured_bitrate);
 		chiaki_stream_stats_reset(&stream_connection->video_receiver->frame_processor.stream_stats);
+		stream_connection_watch_quality(stream_connection, &q);
 		break;
 	}
 	case tkproto_TakionMessage_PayloadType_CORRUPTFRAME:
@@ -901,6 +948,59 @@ static bool pb_decode_resolution(pb_istream_t *stream, const pb_field_t *field, 
 	return true;
 }
 
+// заголовок аудіоканалу будь-якої довжини: у buf лягає початок, у size — справжня довжина
+typedef struct
+{
+	size_t size;
+	uint8_t *buf;
+	size_t buf_size;
+} AnyPlayChannelHeader;
+
+static bool pb_decode_channel_header(pb_istream_t *stream, const pb_field_t *field, void **arg)
+{
+	(void)field;
+	AnyPlayChannelHeader *h = *arg;
+	h->size = stream->bytes_left;
+	const size_t n = h->size < h->buf_size ? h->size : h->buf_size;
+	return pb_read(stream, h->buf, n) && pb_read(stream, NULL, stream->bytes_left);
+}
+
+// AnyPlay: PS5 перелічує свої аудіоканали (звук гри, тактильний звук, можливо інші). chiaki їх не читав —
+// записуємо в журнал, щоб побачити, чи є серед них звук для динаміка джойстика. Це лише журнал: канал, який
+// не вдалося прочитати, пропускаємо й завжди повертаємо true, інакше через запис у журнал не підключилась би гра.
+static bool pb_decode_audio_channel(pb_istream_t *stream, const pb_field_t *field, void **arg)
+{
+	(void)field;
+	ChiakiStreamConnection *stream_connection = *arg;
+	tkproto_AudioChannelPayload channel;
+	memset(&channel, 0, sizeof(channel));
+	uint8_t header[64];
+	AnyPlayChannelHeader header_buf = { 0, header, sizeof(header) };
+	channel.audio_header.arg = &header_buf;
+	channel.audio_header.funcs.decode = pb_decode_channel_header;
+	if(!pb_decode(stream, tkproto_AudioChannelPayload_fields, &channel))
+	{
+		CHIAKI_LOGW(stream_connection->log, "[anyplay-audio] канал PS5 не прочитано: %s", PB_GET_ERROR(stream));
+		pb_read(stream, NULL, stream->bytes_left);   // решту каналу пропускаємо
+		return true;
+	}
+	if(header_buf.size == CHIAKI_AUDIO_HEADER_SIZE)
+	{
+		ChiakiAudioHeader h;
+		chiaki_audio_header_load(&h, header);
+		CHIAKI_LOGI(stream_connection->log, "[anyplay-audio] канал PS5: тип %u, pcm %d, %u кан., %u біт, %u Гц, кадр %u",
+			(unsigned)channel.audio_channel_type, channel.has_is_raw_pcm ? (int)channel.is_raw_pcm : -1,
+			(unsigned)h.channels, (unsigned)h.bits, (unsigned)h.rate, (unsigned)h.frame_size);
+	}
+	else
+	{
+		CHIAKI_LOGI(stream_connection->log, "[anyplay-audio] канал PS5: тип %u, pcm %d, заголовок %zu байт",
+			(unsigned)channel.audio_channel_type, channel.has_is_raw_pcm ? (int)channel.is_raw_pcm : -1, header_buf.size);
+		chiaki_log_hexdump(stream_connection->log, CHIAKI_LOG_INFO, header, header_buf.size < sizeof(header) ? header_buf.size : sizeof(header));
+	}
+	return true;
+}
+
 static void stream_connection_takion_data_expect_streaminfo(ChiakiStreamConnection *stream_connection, uint8_t *buf, size_t buf_size)
 {
 	tkproto_TakionMessage msg;
@@ -917,6 +1017,8 @@ static void stream_connection_takion_data_expect_streaminfo(ChiakiStreamConnecti
 	decode_resolutions_context.video_profiles_count = 0;
 	msg.stream_info_payload.resolution.arg = &decode_resolutions_context;
 	msg.stream_info_payload.resolution.funcs.decode = pb_decode_resolution;
+	msg.stream_info_payload.audio_channel.arg = stream_connection;
+	msg.stream_info_payload.audio_channel.funcs.decode = pb_decode_audio_channel;
 
 	pb_istream_t stream = pb_istream_from_buffer(buf, buf_size);
 	bool r = pb_decode(&stream, tkproto_TakionMessage_fields, &msg);

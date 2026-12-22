@@ -12,4 +12,7 @@ typedef void (*MacMicPermissionCb)(Authorization authorization, void *user);
 
 void macMicPermission(MacMicPermissionCb cb, void *user);
 
+// 192: камера (кружечок з обличчям у трансляції). Питає лише раз; далі macOS пам'ятає відповідь
+void macCameraPermission(MacMicPermissionCb cb, void *user);
+
 #endif

@@ -33,6 +33,7 @@
         <file>AnyPlayLivePanel.qml</file>
         <file>AnyPlayLiveHud.qml</file>
         <file>AnyPlayLiveCams.qml</file>
+        <file>AnyPlayLiveSide.qml</file>
         <file>AnyPlayFriends.qml</file>
         <file>AnyPlayAuth.qml</file>
         <file>AnyPlayProfile.qml</file>
@@ -70,6 +71,7 @@
     <file>PSNLoginDialog.qml</file>
     <file>PSNTokenDialog.qml</file>
     <file>ControllerMappingDialog.qml</file>
+    <file>ApConnect.qml</file>
     <file>AutoConnectView.qml</file>
     <file>PsnView.qml</file>
     <file>controls/Button.qml</file>

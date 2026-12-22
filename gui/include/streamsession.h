@@ -168,6 +168,9 @@ class StreamSession : public QObject
 	// AnyPlay: «віддача на екрані» — сила вібрації 0..1 з плавним згасанням (0, коли вимкнено або грають геймпадом)
 	Q_PROPERTY(double rumbleLevel READ GetRumbleLevel NOTIFY RumbleLevelChanged)
 	Q_PROPERTY(double averagePacketLoss READ GetAveragePacketLoss NOTIFY AveragePacketLossChanged)
+	// AnyPlay: приставка знизила якість під час гри (0 ні, 1 схоже на те за швидкістю, 2 так, менша роздільність);
+	// повертає її лише нове підключення
+	Q_PROPERTY(int qualityDrop READ GetQualityDrop NOTIFY QualityDropChanged)
 	Q_PROPERTY(bool muted READ GetMuted WRITE SetMuted NOTIFY MutedChanged)
 	Q_PROPERTY(bool cantDisplay READ GetCantDisplay NOTIFY CantDisplayChanged)
 	Q_PROPERTY(int framesLost READ GetFramesLost NOTIFY FramesLostChanged)
@@ -216,6 +219,7 @@ class StreamSession : public QObject
 		qint64 rumble_trackpad_ms = 0;
 		void UpdateScreenRumbleEnabled();
 		double average_packet_loss = 0;
+		int quality_drop = 0;
 		int32_t frames_lost = 0;
 		int32_t pending_frames_lost = 0;
 		// AnyPlay: «кадр позначено зламаним» від декодера — запобіжник, якщо декодер позначає так усе підряд
@@ -274,6 +278,7 @@ class StreamSession : public QObject
 		bool menu_sticks_held = false;
 		// 191: Create + △ — одразу карта GTA VI (AnyPlayMapRequested). △ на приставку не йде, поки його тримають після комбінації
 		bool menu_map_held = false;
+		bool menu_map_enabled = false;   // 192: лише в GTA VI (SetMapCombo); в інших іграх △ і Create йдуть на приставку
 		bool menu_pyramid_before = false;   // △ уже тримали, коли натиснули Create: це не комбінація
 		QTimer menu_hold_timer;
 		ChiakiControllerState menu_tap_state;
@@ -429,6 +434,7 @@ class StreamSession : public QObject
 		// тому зміна потрапляє на екран разом з кадром і окремих перемальовувань не додає
 		void TickScreenRumble();
 		double GetAveragePacketLoss()	{ return average_packet_loss; }
+		int GetQualityDrop() const	{ return quality_drop; }
 		quint64 DecoderFlushGeneration() const { return decoder_flush_generation.loadRelaxed(); }
 		int GetFramesLost()		{ return frames_lost; }
 		// AnyPlay К14: скільки разів просили ключовий кадр і скільки помилок декодера (від початку гри)
@@ -482,6 +488,8 @@ class StreamSession : public QObject
 		QVariantMap GetAnyplayMinigame() const { return anyplay && !gamepad_mode ? anyplay->MinigameState() : QVariantMap(); }
 		bool AnyPlayControlsActive() const { return anyplay != nullptr; }
 		bool AnyPlayKeyFree(const QString &name) const { return !anyplay || !anyplay->KeyUsed(name); }
+		// 192: чи забирати Create + △ для карти GTA VI (Chiaki.cloud.gta6; оновлює QmlBackend)
+		void SetMapCombo(bool enabled) { menu_map_enabled = enabled; }
 		// 191 «Маршрут у грі»: поки програма сама веде курсор на карті гри, на приставку йде лише її стан
 		void SetRouteState(const ChiakiControllerState &state) { route_state = state; route_active = true; SendFeedbackState(); }
 		void EndRoute() { if(!route_active) return; route_active = false; chiaki_controller_state_set_idle(&route_state); SendFeedbackState(); }
@@ -529,6 +537,7 @@ class StreamSession : public QObject
 		void MeasuredBitrateReadyChanged();
 		void RumbleLevelChanged();
 		void AveragePacketLossChanged();
+		void QualityDropChanged();
 		void FramesLostChanged();
 		void MutedChanged();
 		void CantDisplayChanged(bool cant_display);

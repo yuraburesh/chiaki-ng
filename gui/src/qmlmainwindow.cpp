@@ -1,3 +1,4 @@
+#include "anyplaylive.h"
 #include "anyplayi18n.h"
 #include "qmlmainwindow.h"
 #include "qmlbackend.h"
@@ -3136,6 +3137,20 @@ void QmlMainWindow::setVideoMode(VideoMode mode)
 {
     video_mode = mode;
     emit videoModeChanged();
+}
+
+void QmlMainWindow::setRightInset(double part)
+{
+    const int v = qRound(qBound(0.0, part, 0.5) * 1000000.0);
+    if (right_inset.fetchAndStoreOrdered(v) == v)
+        return;
+    emit rightInsetChanged();
+    requestOverlayUpdate();
+}
+
+bool QmlMainWindow::liveChatKeysFree() const
+{
+    return session && session->AnyPlayKeyFree(QStringLiteral("9")) && session->AnyPlayKeyFree(QStringLiteral("0"));
 }
 
 float QmlMainWindow::zoomFactor() const
@@ -8240,6 +8255,9 @@ void QmlMainWindow::render()
 
     if (hint_frame) {
         pl_rect2df crop = hint_frame->crop;
+        // 192: праворуч відкрито чат трансляції — гра займає решту вікна
+        if (const int inset = right_inset.loadAcquire())
+            target_frame.crop.x1 -= pl_rect_w(target_frame.crop) * inset / 1000000.0f;
         switch (video_mode) {
         case VideoMode::Normal:
             pl_rect2df_aspect_copy(&target_frame.crop, &crop, 0.0);
@@ -8401,6 +8419,9 @@ void QmlMainWindow::render()
     // AnyPlay К12: зменшений кадр для адміна — уже після показу, щоб не затримувати кадр гри
     if ((preview_request_width.loadAcquire() > 0 || preview_download_pending) && stream_session_active.loadAcquire() != 0)
         renderPreviewIfRequested(bypass_frame_queue ? &direct_render_frame : hint_frame);
+    // AnyPlay 192: живе відео вікна для адміна (коли він не дивиться — одна перевірка вказівника)
+    if (stream_session_active.loadAcquire() != 0)
+        renderScreenCast(bypass_frame_queue ? &direct_render_frame : hint_frame);
     // AnyPlay «Підказки клавіш»: зменшений кадр для пошуку значків кнопок (раз на ~0,3 с, копія без очікування)
     if ((key_hint_request.loadAcquire() != 0 || key_hint_download_pending) && stream_session_active.loadAcquire() != 0)
         renderKeyHintsIfRequested(bypass_frame_queue ? &direct_render_frame : hint_frame, &target_frame);
@@ -8440,6 +8461,15 @@ bool QmlMainWindow::handleShortcut(QKeyEvent *event)
         if (!event->isAutoRepeat())
             emit mapRequested();
         return true;
+    }
+    // AnyPlay 192: 9 — увесь чат трансляції збоку, 0 — написати в нього (лише поки йде ефір і клавіші вільні в розкладці)
+    if (session && !grab_input) {
+        const int write = AnyPlayInput::LiveChatKey(event);
+        if (write >= 0 && AnyPlayLive::instance() && AnyPlayLive::instance()->onAir() && session->AnyPlayKeyFree(write ? QStringLiteral("0") : QStringLiteral("9"))) {
+            if (!event->isAutoRepeat())
+                emit liveChatRequested(write == 1);
+            return true;
+        }
     }
     if (event->modifiers() == Qt::NoModifier) {
         switch (event->key()) {
@@ -9040,8 +9070,13 @@ void QmlMainWindow::destroyPreviewResources()
     if (gpu) {
         pl_buf_destroy(gpu, &preview_buf);
         pl_tex_destroy(gpu, &preview_tex);
+        pl_buf_destroy(gpu, &cast_buf);
+        pl_tex_destroy(gpu, &cast_tex);
     }
     pl_renderer_destroy(&preview_renderer);
+    pl_renderer_destroy(&cast_renderer);
+    cast_pending = false;
+    cast_failures = 0;
     preview_download_pending = false;
 }
 
@@ -9088,6 +9123,144 @@ void QmlMainWindow::previewGpuFailed(quint32 id, const char *step)
     preview_gpu_broken.storeRelease(1);
     const QString why = QStringLiteral("відеокарта: помилка на кроці %1").arg(QString::fromLatin1(step));
     QMetaObject::invokeMethod(this, [this, id, why]() { armPreviewCpuFallback(id, why); }, Qt::QueuedConnection);
+}
+
+// зменшена копія того, що бачить клієнт: гра (whole_window — у межах вікна, з інтерфейсом AnyPlay поверх) у текстуру tex
+bool QmlMainWindow::renderWindowCopy(pl_renderer renderer, const struct pl_frame *source, pl_tex tex, bool whole_window)
+{
+    const float w = static_cast<float>(tex->params.w), h = static_cast<float>(tex->params.h);
+    struct pl_frame target = {};
+    target.num_planes = 1;
+    target.planes[0].texture = tex;
+    target.planes[0].components = 4;
+    target.planes[0].component_mapping[0] = 0;
+    target.planes[0].component_mapping[1] = 1;
+    target.planes[0].component_mapping[2] = 2;
+    target.planes[0].component_mapping[3] = 3;
+    target.repr = pl_color_repr_rgb;
+    target.color = pl_color_space_srgb;
+    target.crop.x0 = 0;
+    target.crop.y0 = 0;
+    target.crop.x1 = w;
+    target.crop.y1 = h;
+    struct pl_overlay_part overlay_part = {};
+    struct pl_overlay overlay = {};
+    if (whole_window) {
+        // гра в межах вікна так само, як у клієнта (звичайний режим — з чорними смугами, «Заповнити» — обрізано)
+        pl_rect2df crop = source->crop;
+        target.crop.x1 -= w * right_inset.loadAcquire() / 1000000.0f;
+        if (video_mode == VideoMode::Normal)
+            pl_rect2df_aspect_copy(&target.crop, &crop, 0.0);
+        else if (video_mode == VideoMode::Zoom)
+            pl_rect2df_aspect_copy(&target.crop, &crop, 1.0);
+        // інтерфейс AnyPlay (меню, підказки, панелі) — та сама текстура, що накладається на гру у вікні клієнта
+        overlay_part.src = {0, 0, static_cast<float>(swapchain_size.width()), static_cast<float>(swapchain_size.height())};
+        if (render_backend == RenderBackend::OpenGL) {
+            overlay_part.src.y0 = static_cast<float>(swapchain_size.height());
+            overlay_part.src.y1 = 0.0f;
+        }
+        overlay_part.dst = {0, 0, w, h};
+        struct pl_color_repr overlay_repr = pl_color_repr_rgb;
+        overlay_repr.alpha = PL_ALPHA_PREMULTIPLIED;
+        overlay.tex = quick_tex;
+        overlay.repr = overlay_repr;
+        overlay.color = pl_color_space_srgb;
+        overlay.parts = &overlay_part;
+        overlay.num_parts = 1;
+        target.overlays = &overlay;
+        target.num_overlays = 1;
+    } else if (source->crop.x1 != source->crop.x0 && source->crop.y1 != source->crop.y0) {
+        pl_rect2df crop = source->crop;
+        pl_rect2df_aspect_copy(&target.crop, &crop, 0.0);   // лише гра: не розтягуємо, якщо кадр іншої форми
+    }
+    struct pl_render_params params = pl_render_fast_params;   // найпростіша обробка: кадр маленький і рідкий
+    params.color_adjustment = &anyplay_color_adj;              // адмін бачить ті самі кольори, що й клієнт
+    return pl_render_image(renderer, source, &target, &params);
+}
+
+// AnyPlay 192: живе відео вікна для адміна («Гра й меню»). До 30 разів на секунду після показу кадру гри малюється
+// копія вікна, копіюється з відеокарти без очікування і віддається кодувальнику (anyplayscreencast.h).
+// Поки відкрито екран оплати (setPreviewPrivate), у відео лише гра.
+void QmlMainWindow::renderScreenCast(const struct pl_frame *source)
+{
+    if (!cast_pending && !AnyPlayLive::screenWanted())
+        return;
+    pl_gpu gpu = placeboGpu();
+    if (!gpu)
+        return;
+    if (render_backend == RenderBackend::OpenGL && !makeOpenGLContextCurrent())
+        return;
+    if (cast_pending) {
+        if (pl_buf_poll(gpu, cast_buf, 0))
+            return;   // відеокарта ще копіює
+        cast_pending = false;
+        const size_t bytes = static_cast<size_t>(cast_w) * cast_h * 4;
+        std::vector<uint8_t> rgba = AnyPlayLive::screenBuffer(bytes);
+        if (rgba.size() == bytes && pl_buf_read(gpu, cast_buf, 0, rgba.data(), bytes))
+            AnyPlayLive::tapScreenFrame(std::move(rgba), cast_w, cast_h, cast_us);
+    }
+    if (!source || source->num_planes <= 0 || cast_failures >= 5)
+        return;
+    const int64_t now = static_cast<int64_t>(chiaki_time_now_monotonic_us());
+    int max_w = 0, max_h = 0;
+    if (!AnyPlayLive::screenDue(now, &max_w, &max_h))
+        return;
+    const bool whole_window = preview_private.loadAcquire() == 0 && quick_tex && swapchain_size.width() > 0 && swapchain_size.height() > 0;
+    float out_w = static_cast<float>(swapchain_size.width()), out_h = static_cast<float>(swapchain_size.height());
+    if (out_w <= 0 || out_h <= 0)
+        return;
+    const float scale = qMin(1.0f, qMin(max_w / out_w, max_h / out_h));
+    const int w = qMax(64, static_cast<int>(out_w * scale)) & ~1, h = qMax(64, static_cast<int>(out_h * scale)) & ~1;
+    auto failed = [this](const char *step) {
+        if (++cast_failures == 5)
+            qCWarning(chiakiGui).nospace() << "[anyplay-preview] live window video stopped at " << step << ", snapshots only";
+    };
+    pl_fmt fmt = pl_find_named_fmt(gpu, "rgba8");
+    if (!fmt || !(fmt->caps & PL_FMT_CAP_RENDERABLE) || !(fmt->caps & PL_FMT_CAP_HOST_READABLE)) {
+        failed("rgba8 format");
+        return;
+    }
+    if (!cast_renderer)
+        cast_renderer = pl_renderer_create(placebo_log, gpu);
+    struct pl_tex_params tex_params = {};
+    tex_params.w = w;
+    tex_params.h = h;
+    tex_params.format = fmt;
+    tex_params.renderable = true;
+    tex_params.host_readable = true;
+    if (!cast_renderer || !pl_tex_recreate(gpu, &cast_tex, &tex_params)) {
+        failed("texture");
+        return;
+    }
+    const size_t bytes = static_cast<size_t>(w) * h * 4;
+    if (!cast_buf || cast_buf->params.size != bytes) {
+        pl_buf_destroy(gpu, &cast_buf);
+        struct pl_buf_params buf_params = {};
+        buf_params.size = bytes;
+        buf_params.host_readable = true;
+        cast_buf = pl_buf_create(gpu, &buf_params);
+    }
+    if (!cast_buf) {
+        failed("buffer");
+        return;
+    }
+    if (!renderWindowCopy(cast_renderer, source, cast_tex, whole_window)) {
+        failed("pl_render_image");
+        return;
+    }
+    struct pl_tex_transfer_params transfer = {};
+    transfer.tex = cast_tex;
+    transfer.buf = cast_buf;
+    transfer.row_pitch = static_cast<size_t>(w) * 4;
+    if (!pl_tex_download(gpu, &transfer)) {
+        failed("pl_tex_download");
+        return;
+    }
+    cast_failures = 0;
+    cast_w = w;
+    cast_h = h;
+    cast_us = now;
+    cast_pending = true;
 }
 
 void QmlMainWindow::renderPreviewIfRequested(const struct pl_frame *source)
@@ -9151,49 +9324,7 @@ void QmlMainWindow::renderPreviewIfRequested(const struct pl_frame *source)
         previewGpuFailed(id, "buffer");
         return;
     }
-    struct pl_frame target = {};
-    target.num_planes = 1;
-    target.planes[0].texture = preview_tex;
-    target.planes[0].components = 4;
-    target.planes[0].component_mapping[0] = 0;
-    target.planes[0].component_mapping[1] = 1;
-    target.planes[0].component_mapping[2] = 2;
-    target.planes[0].component_mapping[3] = 3;
-    target.repr = pl_color_repr_rgb;
-    target.color = pl_color_space_srgb;
-    target.crop.x0 = 0;
-    target.crop.y0 = 0;
-    target.crop.x1 = static_cast<float>(w);
-    target.crop.y1 = static_cast<float>(h);
-    struct pl_overlay_part overlay_part = {};
-    struct pl_overlay overlay = {};
-    if (whole_window) {
-        // гра в межах вікна так само, як у клієнта (звичайний режим — з чорними смугами, «Заповнити» — обрізано)
-        pl_rect2df crop = source->crop;
-        if (video_mode == VideoMode::Normal)
-            pl_rect2df_aspect_copy(&target.crop, &crop, 0.0);
-        else if (video_mode == VideoMode::Zoom)
-            pl_rect2df_aspect_copy(&target.crop, &crop, 1.0);
-        // інтерфейс AnyPlay (меню, підказки, панелі) — та сама текстура, що накладається на гру у вікні клієнта
-        overlay_part.src = {0, 0, static_cast<float>(swapchain_size.width()), static_cast<float>(swapchain_size.height())};
-        if (render_backend == RenderBackend::OpenGL) {
-            overlay_part.src.y0 = static_cast<float>(swapchain_size.height());
-            overlay_part.src.y1 = 0.0f;
-        }
-        overlay_part.dst = {0, 0, static_cast<float>(w), static_cast<float>(h)};
-        struct pl_color_repr overlay_repr = pl_color_repr_rgb;
-        overlay_repr.alpha = PL_ALPHA_PREMULTIPLIED;
-        overlay.tex = quick_tex;
-        overlay.repr = overlay_repr;
-        overlay.color = pl_color_space_srgb;
-        overlay.parts = &overlay_part;
-        overlay.num_parts = 1;
-        target.overlays = &overlay;
-        target.num_overlays = 1;
-    }
-    struct pl_render_params params = pl_render_fast_params;   // найпростіша обробка: кадр маленький і рідкий
-    params.color_adjustment = &anyplay_color_adj;              // адмін бачить ті самі кольори, що й клієнт
-    if (!pl_render_image(preview_renderer, source, &target, &params)) {
+    if (!renderWindowCopy(preview_renderer, source, preview_tex, whole_window)) {
         previewGpuFailed(id, "pl_render_image");
         return;
     }

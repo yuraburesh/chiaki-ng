@@ -134,7 +134,7 @@ jobs:
           if [[ ! "$build" =~ ^[0-9]+$ ]]; then echo "У anyplay-build.txt має бути лише номер збірки"; exit 1; fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
           # «Що нового» для клієнтів (сервер бере цей рядок, коли власник публікує з Telegram)
-          echo "notes=$(head -c 600 anyplay-notes.txt 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g')" >> "$GITHUB_OUTPUT"
+          echo "notes=$(head -c 3500 anyplay-notes.txt 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g')" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:

@@ -181,6 +181,7 @@ class AnyPlayInput : public QObject
 		static bool IsMenuKey(const QKeyEvent *event);
 		// 191: клавіша швидкої карти GTA VI (Y за фізичним місцем, без Ctrl/Cmd/Alt). Працює, лише поки Y не стоїть на дію
 		static bool IsMapKey(const QKeyEvent *event);
+		static int LiveChatKey(const QKeyEvent *event);   // 192: 0 — клавіша 9 (чат збоку), 1 — клавіша 0 (написати), −1 — інша
 		static QString MapKeyName() { return QStringLiteral("Y"); }
 		bool KeyUsed(const QString &name) const;   // ця клавіша стоїть на якусь дію в будь-якому режимі розкладки
 		static QString MenuKeyName() { return QStringLiteral("`"); }

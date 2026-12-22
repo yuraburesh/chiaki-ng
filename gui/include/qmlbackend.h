@@ -15,6 +15,7 @@
 #include <QObject>
 #include <QMutex>
 #include <QThread>
+#include <QElapsedTimer>
 #include <QJSValue>
 #include <QSet>
 #include <QUrl>
@@ -139,9 +140,11 @@ public:
     bool discoveryEnabled() const;
     void setDiscoveryEnabled(bool enabled);
     void refreshAuth();
+    void refreshPsnTokenAhead();
 
     PsnConnectState connectState() const;
     void setConnectState(PsnConnectState connect_state);
+    void logConnectStage(const char *stage);
     QVariantList hosts() const;
 
     QVariantList hiddenHosts() const;
@@ -379,6 +382,11 @@ private:
     QString anyplay_relay;
     bool relay_tried = false;
     bool relay_psn_pending = false;
+    // AnyPlay 192: екран підключення вже видно, чекаємо оновлення доступу до PSN; час підключення по частинах
+    bool psn_token_wait = false;
+    bool psn_token_ahead = false;
+    QElapsedTimer connect_clock;
+    qint64 connect_stage_ms = 0;
     StreamSessionConnectInfo relay_psn_info;
     bool wakeup_start = false;
     QMap<QString, PsnHost> psn_hosts = {};

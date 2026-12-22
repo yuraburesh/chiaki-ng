@@ -28,6 +28,7 @@
 #include <QUuid>
 #include <QSettings>
 #include <QMetaObject>
+#include <QMetaEnum>
 #include <QtGlobal>
 #include <QGuiApplication>
 #include <QPixmap>
@@ -222,6 +223,9 @@ static bool frame_can_use_direct_render(const AVFrame *frame, bool use_opengl_re
 #define PSN_DEVICES_TRIES 2
 #define MAX_PSN_RECONNECT_TRIES 6
 #define PSN_INTERNET_WAIT_SECONDS 5
+// AnyPlay 192: раз на 5 хв дивимось, чи не спливає доступ до PSN, і оновлюємо за 12 хв до кінця
+#define PSN_TOKEN_AHEAD_CHECK_MS (5 * 60 * 1000)
+#define PSN_TOKEN_AHEAD_SECONDS (12 * 60)
 #define WAKEUP_PSN_IGNORE_SECONDS 10
 #define WAKEUP_WAIT_SECONDS 25
 // A wakeup is one UDP packet, so it is resent this often while a session waits for the console to wake
@@ -463,6 +467,15 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     connect(windows_wake_sleep, &WindowsWakeSleep::sleeping, this, &QmlBackend::goToSleep);
 #endif
     refreshPsnToken();
+    auto *token_ahead_timer = new QTimer(this);
+    connect(token_ahead_timer, &QTimer::timeout, this, &QmlBackend::refreshPsnTokenAhead);
+    token_ahead_timer->start(PSN_TOKEN_AHEAD_CHECK_MS);
+    connect(window, &QmlMainWindow::loadingTransitionCompleteChanged, this, [this]() {
+        if(!session || !this->window->loadingTransitionComplete())
+            return;
+        logConnectStage("FirstPicture");
+        connect_clock.invalidate();
+    }, Qt::QueuedConnection);
 }
 
 bool QmlBackend::prepareFrameForPresentation(ChiakiFfmpegFrame &frame, bool use_opengl_renderer)
@@ -772,9 +785,20 @@ void QmlBackend::checkNickname(QString nickname)
     }
 }
 
+// AnyPlay 192: скільки триває кожна частина підключення; за цими рядками видно, що саме ще можна прискорити
+void QmlBackend::logConnectStage(const char *stage)
+{
+    if(!connect_clock.isValid())
+        return;
+    const qint64 total = connect_clock.elapsed();
+    qCInfo(chiakiGui).nospace() << "[anyplay-connect] stage=" << stage << " total_ms=" << total << " step_ms=" << (total - connect_stage_ms);
+    connect_stage_ms = total;
+}
+
 void QmlBackend::setConnectState(PsnConnectState connect_state)
 {
     psn_connect_state = connect_state;
+    logConnectStage(QMetaEnum::fromType<PsnConnectState>().valueToKey(static_cast<int>(connect_state)));
     if(connect_state == PsnConnectState::ConnectFailed)
     {
         if(!this->settings->GetGeometry().isEmpty())
@@ -908,6 +932,15 @@ bool QmlBackend::autoConnect() const
 
 void QmlBackend::psnCancel(bool stop_thread)
 {
+    // 192: екран підключення вже видно, а сеансу ще немає (оновлюємо доступ до PSN) — просто не починаємо його
+    if(psn_token_wait)
+    {
+        psn_token_wait = false;
+        setConnectState(PsnConnectState::ConnectFailed);
+        return;
+    }
+    if(!session)
+        return;
     session->CancelPsnConnection(stop_thread);
 }
 
@@ -1194,6 +1227,15 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
     connect(session, &StreamSession::AnyPlayMenuRequested, window, &QmlMainWindow::menuRequested);
     // 191: Create + △ — одразу карта GTA VI (те саме, що клавіша Y)
     connect(session, &StreamSession::AnyPlayMapRequested, window, &QmlMainWindow::mapRequested);
+    // 192: комбінацію забираємо в гри лише тоді, коли карта справді відкриється (та сама умова, що в StreamView.onMapRequested)
+    auto sync_map_combo = [this, s = session]() {
+        s->SetMapCombo(anyplay_cloud && anyplay_cloud->loggedIn() && anyplay_cloud->gta6());
+    };
+    sync_map_combo();
+    if (anyplay_cloud) {
+        connect(anyplay_cloud, &AnyPlayCloud::gameChanged, session, sync_map_combo);
+        connect(anyplay_cloud, &AnyPlayCloud::changed, session, sync_map_combo);
+    }
 
     connect(session, &StreamSession::FfmpegFrameAvailable, frame_thread->parent(), [this, use_opengl_renderer]() {
         ChiakiFfmpegDecoder *decoder = session->GetFfmpegDecoder();
@@ -1310,6 +1352,7 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
 
         if (session_for_connections->IsConnected()) {
             relay_psn_pending = false;
+            logConnectStage("Connected");
             setDiscoveryEnabled(false);
         }
     });
@@ -1634,6 +1677,10 @@ void QmlBackend::connectToHost(int index, QString nickname)
 {
     if (!anyplayMayPlay())
         return;
+    if (psn_token_wait)
+        return;
+    connect_clock.start();
+    connect_stage_ms = 0;
     window->setWindowAdjustable(false);
     auto server = displayServerAt(index);
     if (!server.valid)
@@ -1740,18 +1787,30 @@ void QmlBackend::connectToHost(int index, QString nickname)
         QDateTime now = QDateTime::currentDateTime().addSecs(60);
         if(now.secsTo(expiry) < 1)
         {
+            // 192: екран підключення показуємо одразу, а не після відповіді PSN — інакше кілька секунд нічого не відбувається
+            psn_token_wait = true;
+            emit showPsnView();
+            setConnectState(PsnConnectState::InitiatingConnection);
             PSNToken *psnToken = new PSNToken(settings, this);
             connect(psnToken, &PSNToken::PSNTokenError, this, [this](const QString &error) {
                 qCWarning(chiakiGui) << "Could not refresh token. Automatic PSN Connection Unavailable!" << error;
+                if(!psn_token_wait)
+                    return;
+                psn_token_wait = false;
+                setConnectState(PsnConnectState::ConnectFailed);
             });
             connect(psnToken, &PSNToken::UnauthorizedError, this, &QmlBackend::psnCredsExpired);
-            connect(psnToken, &PSNToken::PSNTokenSuccess, this, []() {
-                qCWarning(chiakiGui) << "PSN Remote Connection Tokens Refreshed.";
-            });
             connect(psnToken, &PSNToken::PSNTokenSuccess, this, [this, info]() {
+                qCInfo(chiakiGui) << "PSN Remote Connection Tokens Refreshed.";
+                if(!psn_token_wait)
+                    return;     // людина вже натиснула «Скасувати»
+                psn_token_wait = false;
+                logConnectStage("TokenRefreshed");
                 createSession(info);
+                if(!session)
+                    setConnectState(PsnConnectState::ConnectFailed);
             });
-                connect(psnToken, &PSNToken::Finished, psnToken, &QObject::deleteLater);
+            connect(psnToken, &PSNToken::Finished, psnToken, &QObject::deleteLater);
             QString refresh_token = settings->GetPsnRefreshToken();
             psnToken->RefreshPsnToken(std::move(refresh_token));
         }
@@ -1764,6 +1823,8 @@ void QmlBackend::stopSession(bool sleep)
 {
     if (!session)
         return;
+
+    relay_psn_pending = false;      // 192: людина скасувала — не починати ще раз через PSN
 
     if (!session_info.nickname.isEmpty())
     {
@@ -2854,6 +2915,32 @@ void QmlBackend::updatePsnHostsThread()
     qCInfo(chiakiGui) << "Updated PSN hosts";
     if(device_info_ps5)
         chiaki_holepunch_free_device_list(&device_info_ps5);
+}
+
+// AnyPlay 192: доступ до PSN живе близько години. Оновлюємо його заздалегідь, поки людина на головному екрані,
+// щоб після «Грати» не чекати ще й цього. Якщо не вийшло, нічого не показуємо: спробує саме підключення.
+void QmlBackend::refreshPsnTokenAhead()
+{
+    if(session || psn_token_wait || psn_token_ahead || (psn_reconnect_timer && psn_reconnect_timer->isActive()))
+        return;
+    const QString expiry_s = settings->GetPsnAuthTokenExpiry();
+    QString refresh_token = settings->GetPsnRefreshToken();
+    if(expiry_s.isEmpty() || refresh_token.isEmpty())
+        return;
+    const QDateTime expiry = QDateTime::fromString(expiry_s, settings->GetTimeFormat());
+    if(QDateTime::currentDateTime().secsTo(expiry) > PSN_TOKEN_AHEAD_SECONDS)
+        return;
+    psn_token_ahead = true;
+    PSNToken *psnToken = new PSNToken(settings, this);
+    connect(psnToken, &PSNToken::PSNTokenError, this, [](const QString &error) {
+        qCWarning(chiakiGui) << "Could not refresh PSN token ahead of time:" << error;
+    });
+    connect(psnToken, &PSNToken::PSNTokenSuccess, this, []() {
+        qCInfo(chiakiGui) << "PSN token refreshed ahead of time.";
+    });
+    connect(psnToken, &PSNToken::Finished, this, [this]() { psn_token_ahead = false; });
+    connect(psnToken, &PSNToken::Finished, psnToken, &QObject::deleteLater);
+    psnToken->RefreshPsnToken(std::move(refresh_token));
 }
 
 void QmlBackend::refreshPsnToken()

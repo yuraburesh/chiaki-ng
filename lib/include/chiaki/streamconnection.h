@@ -11,6 +11,7 @@
 #include "audioreceiver.h"
 #include "videoreceiver.h"
 #include "congestioncontrol.h"
+#include "qualitywatch.h"
 
 #include <stdbool.h>
 
@@ -44,6 +45,7 @@ typedef struct chiaki_stream_connection_t
 	ChiakiAudioReceiver *haptics_receiver;
 	// AnyPlay: які типи аудіопотоків уже бачили (для журналу: чи шле PS5 окремо звук динаміка джойстика)
 	uint32_t anyplay_audio_types_seen[8];
+	uint32_t anyplay_led_changes;
 	double packet_loss_max;
 	uint8_t motion_counter[4];
 	uint8_t led_state[3];
@@ -80,6 +82,12 @@ typedef struct chiaki_stream_connection_t
 	char *remote_disconnect_reason;
 
 	double measured_bitrate;
+
+	// AnyPlay: чи знизила приставка якість під час гри (див. qualitywatch.h)
+	ChiakiQualityWatch quality_watch;
+	ChiakiQualityDrop quality_drop;
+	uint64_t quality_log_received; // лічильники на час минулого рядка журналу
+	uint64_t quality_log_lost;
 } ChiakiStreamConnection;
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_init(ChiakiStreamConnection *stream_connection, ChiakiSession *session, double packet_loss_max);

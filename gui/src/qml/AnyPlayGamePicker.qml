@@ -59,7 +59,7 @@ Item {
     // затемнення: клік повз вікно закриває вибір
     Rectangle {
         anchors.fill: parent
-        color: "#cc0a0516"
+        color: ap.veil
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
@@ -75,20 +75,20 @@ Item {
         readonly property real k: Math.max(1, Math.min(2.2, Math.min(picker.width / 1600, picker.height / 1000)))
         readonly property bool compact: width < 520
         width: Math.min(680, picker.width / k - 32)
-        height: body.implicitHeight + 36
+        height: body.implicitHeight + 48
         scale: k
         anchors.centerIn: parent
-        radius: 6
-        color: "#f52a2639"
+        radius: ap.cardRadius
+        color: ap.dialog
         border.width: 1
-        border.color: "#33ffffff"
+        border.color: ap.edge
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }   // клік у вікні його не закриває
 
         Column {
             id: body
-            x: 18; y: 18
-            width: dlg.width - 36
-            spacing: 12
+            x: 24; y: 24
+            width: dlg.width - 48
+            spacing: 14
 
             Text {
                 text: qsTr("У що граєш?")
@@ -100,8 +100,8 @@ Item {
                 width: parent.width
                 text: qsTr("Обери розкладку клавіш під свою гру. Змінити її можна будь-коли, навіть під час гри.")
                 wrapMode: Text.WordWrap
-                color: "#c9c3d6"
-                font.family: ap.body; font.pixelSize: 12
+                color: ap.mute
+                font.family: ap.body; font.pixelSize: ap.fsSub
             }
 
             Row {
@@ -118,10 +118,10 @@ Item {
                         readonly property real pad: dlg.compact ? 6 : 10
                         width: cards.cardW
                         height: cardCol.implicitHeight + 2 * pad
-                        radius: 4
-                        color: cur ? "#1fffffff" : cardArea.containsMouse ? "#14ffffff" : "#0dffffff"
-                        border.width: 1
-                        border.color: cur ? "#ffffff" : cardArea.containsMouse ? "#80ffffff" : "#33ffffff"
+                        radius: ap.radius
+                        color: cur || cardArea.containsMouse ? ap.glassHi : ap.glass
+                        border.width: cur ? 2 : 1
+                        border.color: cur ? ap.accent : cardArea.containsMouse ? ap.edgeHi : ap.edge
                         Column {
                             id: cardCol
                             x: card.pad; y: card.pad
@@ -130,7 +130,7 @@ Item {
                             // логотип: квадрат, однаковий для всіх трьох
                             Rectangle {
                                 width: parent.width; height: width
-                                radius: 3
+                                radius: ap.radiusSmall
                                 color: "#000000"
                                 clip: true
                                 Image {
@@ -154,7 +154,7 @@ Item {
                                 width: parent.width
                                 text: card.modelData.info
                                 elide: Text.ElideRight
-                                color: "#c9c3d6"
+                                color: ap.mute
                                 font.family: ap.body; font.pixelSize: 12
                             }
                         }
@@ -179,12 +179,12 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
                     Rectangle {
-                        width: 16; height: 16; radius: 2
+                        width: 18; height: 18; radius: 5
                         anchors.verticalCenter: parent.verticalCenter
-                        color: picker.remember ? "#ffffff" : "transparent"
+                        color: picker.remember ? ap.accent : "transparent"
                         border.width: 1
-                        border.color: picker.remember || remArea.containsMouse ? "#ffffff" : "#80ffffff"
-                        Text { anchors.centerIn: parent; visible: picker.remember; text: "✓"; color: ap.dark; font.family: ap.body; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        border.color: picker.remember ? ap.accent : remArea.containsMouse ? ap.edgeHi : ap.edge
+                        Text { anchors.centerIn: parent; visible: picker.remember; text: "✓"; color: ap.inkAccent; font.family: ap.body; font.pixelSize: 12; font.weight: Font.DemiBold }
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -203,34 +203,12 @@ Item {
                 }
             }
 
-            // головна кнопка: біла, темний текст
-            Item {
+            // головна кнопка на всю ширину, як у решті вікон AnyPlay
+            ApButton {
                 width: parent.width
-                height: playBtn.height
-                Rectangle {
-                    id: playBtn
-                    anchors.right: parent.right
-                    width: playText.implicitWidth + 36
-                    height: playText.implicitHeight + 14
-                    radius: ap.radius
-                    color: playArea.pressed ? "#d9d5de" : playArea.containsMouse ? "#ffffff" : ap.ink
-                    Text {
-                        id: playText
-                        anchors.centerIn: parent
-                        text: picker.actionText
-                        color: ap.dark
-                        font.family: ap.display; font.weight: Font.DemiBold; font.pixelSize: 18; font.letterSpacing: 2.4
-                        font.capitalization: Font.AllUppercase
-                    }
-                    MouseArea {
-                        id: playArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        Accessible.name: picker.actionText.replace("▶ ", "")
-                        onClicked: picker.play()
-                    }
-                }
+                text: picker.actionText
+                Accessible.name: picker.actionText.replace("▶ ", "")
+                onClicked: picker.play()
             }
         }
     }

@@ -139,9 +139,22 @@ Item {
             stack.replace(stack.get(0), mainViewComponent);
     }
 
+    // 192: коли почали підключатись (мс). Екран підключення — це кілька сторінок поспіль (ApConnect), відлік у них спільний
+    property real connectSince: Date.now()
+    function connecting() { return !!stack.currentItem && stack.currentItem.apConnecting === true; }
+    // технічна причина без нашого заголовка: «Сеанс завершено:\nUnknown Ctrl Error» -> «Unknown Ctrl Error»
+    function connectReason(text) {
+        const t = String(text || ""), i = t.indexOf(":\n");
+        return (i >= 0 ? t.slice(i + 2) : t).replace(/\n+/g, ". ").trim();
+    }
+
     function showStreamView() {
+        // 192: з екрана підключення на такий самий екран у StreamView — без переходу, щоб нічого не блимало
+        const same = connecting();
+        if (!same)
+            connectSince = Date.now();
         // 190.2: якщо попередня зміна сторінки ще йде, без анімації (накладені анімації StackView лишали «привида»)
-        if (stack.busy)
+        if (stack.busy || same)
             stack.replace(stack.get(0), streamViewComponent, {}, StackView.Immediate);
         else
             stack.replace(stack.get(0), streamViewComponent);
@@ -212,6 +225,11 @@ Item {
     }
 
     function showPsnView() {
+        // 192: екран уже показано, поки оновлювався доступ до PSN, — лишаємо його, щоб кільце не починалось спочатку
+        if (connecting() && stack.currentItem.reusable === true)
+            return;
+        if (!connecting())
+            connectSince = Date.now();
         stack.replace(stack.get(0), psnViewComponent, {}, StackView.Immediate)
     }
 
@@ -494,42 +512,65 @@ Item {
             sourceComponent: placeboColorMappingDialogComponent
         }
     }
+    // 192: повідомлення про помилку в стилі AnyPlay (було синє віконце старої програми, що зникало за 2 с)
     Rectangle {
+        id: errorToast
+        AnyPlayStyle { id: toastAp }
         anchors {
             bottom: parent.bottom
             horizontalCenter: parent.horizontalCenter
             bottomMargin: 30
         }
-        color: Material.accent
-        width: errorLayout.width + 40
-        height: errorLayout.height + 20
-        radius: 8
-        opacity: errorHideTimer.running ? 0.8 : 0.0
+        z: 1000
+        width: Math.min(620, root.width - 48)
+        height: errorLayout.implicitHeight + 32
+        radius: toastAp.cardRadius
+        color: toastAp.dialog
+        border.width: 1
+        border.color: toastAp.bad
+        opacity: errorHideTimer.running ? 1 : 0
+        visible: opacity > 0
 
-        Behavior on opacity { NumberAnimation { duration: 500 } }
+        Behavior on opacity { NumberAnimation { duration: 300 } }
 
-        ColumnLayout {
+        Column {
             id: errorLayout
             anchors.centerIn: parent
+            width: parent.width - 48
+            spacing: 6
 
-            Label {
+            Text {
                 id: errorTitleLabel
-                Layout.alignment: Qt.AlignCenter
-                font.bold: true
-                font.pixelSize: 24
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: toastAp.bad
+                font.family: toastAp.display; font.weight: Font.DemiBold; font.pixelSize: 20; font.letterSpacing: 1.2
+                font.capitalization: Font.AllUppercase
             }
 
-            Label {
+            Text {
                 id: errorTextLabel
-                Layout.alignment: Qt.AlignCenter
+                width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 20
+                wrapMode: Text.Wrap
+                maximumLineCount: 5
+                elide: Text.ElideRight
+                visible: text !== ""
+                color: toastAp.ink
+                font.family: toastAp.body; font.pixelSize: toastAp.fsBody
             }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: errorHideTimer.stop()
         }
 
         Timer {
             id: errorHideTimer
-            interval: 2000
+            interval: 6000
         }
     }
 
@@ -621,7 +662,7 @@ Item {
         function onError(title, text) {
             errorTitleLabel.text = title;
             errorTextLabel.text = text;
-            errorHideTimer.start();
+            errorHideTimer.restart();
         }
 
         function onRegistDialogRequested(host, ps5, duid) {
@@ -637,6 +678,7 @@ Item {
         }
 
         function onWakeupStartInitiated() {
+            root.connectSince = Date.now();
             stack.replace(stack.get(0), autoConnectViewComponent, {}, StackView.Immediate);
         }
     }

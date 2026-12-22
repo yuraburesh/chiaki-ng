@@ -433,6 +433,14 @@ static void *ctrl_thread_func(void *user)
 	}
 
 	CHIAKI_LOGI(ctrl->session->log, "Ctrl connected");
+	// AnyPlay 192: lets the session thread stop waiting early. Only a hint: if that thread is already busy with the
+	// next step (it keeps the mutex meanwhile), don't make ctrl wait for it
+	if(chiaki_mutex_trylock(&ctrl->session->state_mutex) == CHIAKI_ERR_SUCCESS)
+	{
+		ctrl->session->ctrl_connected = true;
+		chiaki_mutex_unlock(&ctrl->session->state_mutex);
+		chiaki_cond_signal(&ctrl->session->state_cond);
+	}
 
 	uint64_t rudp_error_since_ms = 0; // 0 while receiving cleanly
 	while(true)

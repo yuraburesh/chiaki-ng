@@ -36,6 +36,7 @@ typedef struct chiaki_frame_processor_t
 	size_t buf_stride_per_unit;
 	unsigned int units_source_expected;
 	unsigned int units_fec_expected;
+	bool fec_placeholder; // the frame came without FEC units, units_fec_expected is 1 only to have a slot
 	unsigned int units_source_received;
 	unsigned int units_fec_received;
 	ChiakiFrameUnit *unit_slots;

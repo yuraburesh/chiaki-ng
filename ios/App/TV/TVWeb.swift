@@ -1,0 +1,546 @@
+// AnyPlay для Apple TV: та сама сторінка програми (app.html), що на телефоні й Android TV: бронювання, оплата, баланс,
+// друзі, підтримка, карта, профіль, якість, налаштування. На Apple TV немає відкритого WebKit, тож сторінку показує
+// FakeWebKit (вбудований у систему UIWebView під виглядом WKWebView). Програма ставиться не з App Store, тож це можна.
+//
+// Пульт і геймпад: у сторінці немає подій клавіатури від пульта, тож програма сама передає стрілки, OK і «Назад»
+// у tv.js (window.__anyplayTvKey). Текст (повідомлення в підтримку, пошта, пароль) вводиться клавіатурою системи.
+// Посилання на інші сайти (оплата, Telegram) показуються QR-кодом: їх відкривають на телефоні.
+import UIKit
+import FakeWebKit
+
+/** Головний екран, що живить сторінку програми */
+protocol TVWebHost: AnyObject
+{
+	/** JSON зі станом для сторінки */
+	func info() -> String
+	/** Команда сторінки (гра, вихід, акаунти тощо) */
+	func action(_ name: String, _ arg: String)
+}
+
+/** Рядок як літерал JS */
+func jsQuote(_ s: String) -> String
+{
+	let d = try? JSONSerialization.data(withJSONObject: [s])
+	let t = d.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+	return String(t.dropFirst().dropLast())
+}
+
+func jsonText(_ o: Any) -> String
+{
+	(try? JSONSerialization.data(withJSONObject: o)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+}
+
+final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate
+{
+	enum Kind
+	{
+		/** сторінка програми з пакета (app.html#page) */
+		case app(String)
+		/** сторінка нашого сервера (/app/…) */
+		case server(String)
+	}
+
+	let kind: Kind
+	weak var host: TVWebHost?
+	var onClose: (() -> Void)?
+	private(set) var web: WKWebView!
+	private var handler: TVWeakHandler?
+	/** знімки для перевірки: перша вкладка після завантаження */
+	var demoTab: String?
+	private var demoShown = false
+
+	init(_ kind: Kind, host: TVWebHost?)
+	{
+		self.kind = kind
+		self.host = host
+		super.init(nibName: nil, bundle: nil)
+		modalPresentationStyle = .fullScreen
+	}
+
+	required init?(coder: NSCoder) { fatalError() }
+
+	private var isApp: Bool { if case .app = kind { return true }; return false }
+
+	override func viewDidLoad()
+	{
+		super.viewDidLoad()
+		view.backgroundColor = TV.bg1
+		WKWebView.isHiddenByDefault = false
+		let cfg = WKWebViewConfiguration()
+		let uc = cfg.userContentController
+		let h = TVWeakHandler(self)
+		handler = h
+		uc.add(h, name: "anyplaytv")
+		// мова сторінки = мова програми (вибір у програмі або мова системи)
+		let lang = I18n.choice == "auto" ? "try{localStorage.removeItem('anyplay_lang')}catch(e){}" : "try{localStorage.setItem('anyplay_lang',\(jsQuote(I18n.choice)))}catch(e){}"
+		uc.addUserScript(WKUserScript(source: lang + TVWebController.tvStart, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+		switch kind
+		{
+		case .app:
+			uc.add(h, name: "anyplay")
+			uc.addUserScript(WKUserScript(source: TVWebController.shim(initial: state()), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+		case .server:
+			uc.addUserScript(WKUserScript(source: serverScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+			// сторінки сервера самі tv.js не підключають: додаємо (він сам не вмикається вдруге)
+			if let u = Bundle.main.url(forResource: "tv", withExtension: "js", subdirectory: "web"), let js = try? String(contentsOf: u)
+			{
+				uc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+			}
+		}
+		web = WKWebView(frame: view.bounds, configuration: cfg)
+		web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+		web.isHidden = false
+		web.isOpaque = true
+		web.backgroundColor = TV.bg1
+		web.scrollView.backgroundColor = TV.bg1
+		web.scrollView.contentInsetAdjustmentBehavior = .never
+		web.scrollView.bounces = false
+		// прокручує tv.js (до вибраного елемента), а свайпи пульта — це стрілки
+		web.scrollView.panGestureRecognizer.allowedTouchTypes = []
+		web.navigationDelegate = self
+		// сторінка шириною 960 точок, збільшена вдвічі на весь екран: так само, як на Android TV (960×540)
+		let fit = NSSelectorFromString("setScalesPageToFit:")
+		for v in web.subviews where v.responds(to: fit) { v.setValue(true, forKey: "scalesPageToFit") }
+		view.addSubview(web)
+
+		// свайпи по сенсорній панелі пульта — як стрілки
+		for (d, n) in [(UISwipeGestureRecognizer.Direction.up, "up"), (.down, "down"), (.left, "left"), (.right, "right")]
+		{
+			let g = TVSwipe(target: self, action: #selector(swipe(_:)))
+			g.direction = d
+			g.name = n
+			view.addGestureRecognizer(g)
+		}
+
+		switch kind
+		{
+		case .app(let page):
+			if let url = Bundle.main.url(forResource: "app", withExtension: "html", subdirectory: "web")
+			{
+				var c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+				c?.fragment = page
+				web.loadFileURL(c?.url ?? url, allowingReadAccessTo: url.deletingLastPathComponent())
+			}
+		case .server(let path):
+			if path.hasPrefix("/app/"), !path.contains(".."), let u = URL(string: Cloud.server + path) { web.load(URLRequest(url: u)) }
+		}
+	}
+
+	/** Позначка «телевізор» і масштаб сторінки: до будь-якого скрипту сторінки */
+	private static let tvStart = """
+	(function(){
+	  window.__anyplayTvApp = true;
+	  try { sessionStorage.setItem('anyplay_tv', '1'); } catch(e) {}
+	  var post = function(m){ try { window.webkit.messageHandlers.anyplaytv.postMessage(m); } catch(e) {} };
+	  window.__anyplayTvNative = {
+	    input: function(j){ post({t: 'input', j: String(j)}); },
+	    open: function(u){ post({t: 'open', u: String(u)}); }
+	  };
+	  // сторінка шириною 960 точок (як на Android TV), збільшена вдвічі на весь екран 1920×1080.
+	  // Якщо система не послухала viewport (ширина лишилась 1920), збільшуємо через zoom.
+	  var VP = 'width=960, initial-scale=2, minimum-scale=2, maximum-scale=2, user-scalable=no';
+	  function fit(){
+	    var ms = document.querySelectorAll('meta[name=viewport]');
+	    if(!ms.length){ var m = document.createElement('meta'); m.name = 'viewport'; (document.head || document.documentElement).appendChild(m); ms = [m]; }
+	    for (var i = 0; i < ms.length; i++) ms[i].setAttribute('content', VP);
+	  }
+	  function zoom(){
+	    fit();
+	    var w = window.innerWidth || 960;
+	    if (w > 1200) document.documentElement.style.zoom = String(Math.round(w / 960 * 100) / 100);
+	  }
+	  fit();
+	  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ fit(); setTimeout(zoom, 50); }); else setTimeout(zoom, 50);
+	  // посилання в нове вікно — показуємо QR-кодом
+	  window.open = function(u){ if (u) post({t: 'open', u: String(u)}); return null; };
+	})();
+	"""
+
+	/** Сторінка нашого сервера отримує вхід (token) лише на своїй адресі */
+	private func serverScript() -> String
+	{
+		let app = jsonText(["token": Cloud.token, "platform": "tvos", "build": Cloud.build, "native": false])
+		let o = URLComponents(string: Cloud.server)
+		let w = jsonText(["host": o?.host ?? "", "protocol": (o?.scheme ?? "https") + ":"])
+		return "(function(){var w=\(w);if(location.protocol!==w.protocol||location.hostname!==w.host)return;"
+			+ "try{Object.defineProperty(window,'AnyPlayApp',{value:Object.freeze(\(app)),writable:false,configurable:false});}catch(e){}})();"
+	}
+
+	// ── стан для сторінки програми (як на iPhone: синхронні читання беруть останні значення) ──
+	private func state() -> [String: String]
+	{
+		[
+			"info": host?.info() ?? "{}",
+			"quality": jsonText(Quality.json),
+			"picture": jsonText(Prefs.picture),
+			"feel": jsonText(Prefs.feel.merging(["amp": true]) { a, _ in a }),
+			"hud": String(Prefs.hud),
+			"live": "{}"
+		]
+	}
+
+	/** Оновити значення в сторінці (стан програми змінився) */
+	func push()
+	{
+		guard isApp, web != nil else { return }
+		var js = ""
+		for (k, v) in state() { js += "window.__apSet&&window.__apSet(\(jsQuote(k)),\(jsQuote(v)));" }
+		web.evaluateJavaScript(js, completionHandler: nil)
+	}
+
+	/** Новий стан головного екрана */
+	func pushHome(_ json: String)
+	{
+		push()
+		eval("window.__anyplayHome && window.__anyplayHome(\(jsQuote(json)))")
+	}
+
+	func eval(_ js: String) { web?.evaluateJavaScript(js, completionHandler: nil) }
+
+	func toast(_ text: String) { eval("typeof toast === 'function' && toast(\(jsQuote(text)))") }
+
+	private static func shim(initial: [String: String]) -> String
+	{
+		"""
+		(function(){
+		const st = \(jsonText(initial));
+		window.__apSet = function(k, v){ st[k] = v; };
+		const post = function(m){ try { window.webkit.messageHandlers.anyplay.postMessage(m); } catch(e) {} };
+		const J = function(k){ try { return JSON.parse(st[k] || '{}'); } catch(e) { return {}; } };
+		window.AnyPlay = {
+		  req: function(id, method, path, body){ post({t: 'req', id: id, method: method, path: path, body: body || ''}); },
+		  info: function(){ return st.info; },
+		  action: function(n, a){ post({t: 'action', n: String(n), a: String(a == null ? '' : a)}); },
+		  haptic: function(){},
+		  copy: function(x){ post({t: 'copy', x: String(x)}); },
+		  open: function(u){ post({t: 'open', u: String(u)}); },
+		  mapCookies: function(id){ post({t: 'mapCookies', id: id}); },
+		  setMapCookies: function(id, j){ post({t: 'setMapCookies', id: id, j: String(j)}); },
+		  close: function(){ post({t: 'close'}); },
+		  share: function(x){ post({t: 'share', x: String(x)}); },
+		  sendLog: function(){ post({t: 'sendLog'}); },
+		  watch: function(c){ post({t: 'watch', c: String(c)}); },
+		  page: function(p){ post({t: 'page', p: String(p)}); },
+		  psnLogin: function(c){ post({t: 'psnLogin', c: !!c}); },
+		  quality: function(){ return st.quality; },
+		  setQuality: function(c){
+		    const q = J('quality'); q.auto = c < 0; if(c >= 0) q.level = c;
+		    q.name = (q.auto ? 'Авто: ' : '') + ((q.levels || [])[q.level] || {}).title;
+		    st.quality = JSON.stringify(q); post({t: 'setQuality', c: c}); return st.quality; },
+		  picture: function(){ return st.picture; },
+		  setPicture: function(j){ const p = Object.assign(J('picture'), JSON.parse(j || '{}')); st.picture = JSON.stringify(p); post({t: 'setPicture', j: st.picture}); return st.picture; },
+		  resetPicture: function(){ const p = Object.assign(J('picture'), {brightness: 0, contrast: 0, saturation: 0, warmth: 0}); st.picture = JSON.stringify(p); post({t: 'setPicture', j: st.picture}); return st.picture; },
+		  feel: function(){ return st.feel; },
+		  setFeel: function(j){ const f = Object.assign(J('feel'), JSON.parse(j || '{}')); st.feel = JSON.stringify(f); post({t: 'setFeel', j: st.feel}); return st.feel; },
+		  feelTest: function(w){},
+		  hud: function(){ return +st.hud || 0; },
+		  setHud: function(n){ st.hud = String(n); post({t: 'setHud', n: +n}); return +n; },
+		  live: function(){ return st.live; },
+		  liveDo: function(n, a){ post({t: 'liveDo', n: String(n), a: String(a)}); }
+		};
+		})();
+		"""
+	}
+
+	override func viewDidAppear(_ animated: Bool)
+	{
+		super.viewDidAppear(animated)
+		becomeFirstResponder()
+	}
+
+	override var canBecomeFirstResponder: Bool { true }
+
+	// ── пульт і геймпад ──
+	/** «Назад» на головній, коли в сторінці нічого закривати: віддаємо системі (вона згортає програму, як заведено на Apple TV) */
+	private var menuToSystem = false
+
+	override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?)
+	{
+		var rest = Set<UIPress>()
+		for p in presses
+		{
+			switch p.type
+			{
+			case .upArrow: key("up")
+			case .downArrow: key("down")
+			case .leftArrow: key("left")
+			case .rightArrow: key("right")
+			case .select: key("ok")
+			case .menu:
+				menuToSystem = false
+				if !back() { menuToSystem = true; rest.insert(p) }
+			default: rest.insert(p)
+			}
+		}
+		if !rest.isEmpty { super.pressesBegan(rest, with: event) }
+	}
+
+	override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?)
+	{
+		// стрілки, OK і «Назад» ми обробили самі: системі віддаємо лише «Назад» на головній
+		let mine: [UIPress.PressType] = [.upArrow, .downArrow, .leftArrow, .rightArrow, .select, .menu]
+		let rest = presses.filter { !mine.contains($0.type) || ($0.type == .menu && menuToSystem) }
+		if !rest.isEmpty { super.pressesEnded(Set(rest), with: event) }
+	}
+
+	override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?)
+	{
+		let mine: [UIPress.PressType] = [.upArrow, .downArrow, .leftArrow, .rightArrow, .select, .menu]
+		let rest = presses.filter { !mine.contains($0.type) || ($0.type == .menu && menuToSystem) }
+		if !rest.isEmpty { super.pressesCancelled(Set(rest), with: event) }
+	}
+
+	@objc private func swipe(_ g: UISwipeGestureRecognizer) { if let n = g.name { key(n) } }
+
+	private func key(_ n: String) { eval("window.__anyplayTvKey && window.__anyplayTvKey(\(jsQuote(n)))") }
+
+	/** Одразу виконати JS і отримати відповідь (FakeWebKit виконує лише пізніше, а «Назад» треба вирішити зараз) */
+	private func evalNow(_ js: String) -> String?
+	{
+		let sel = NSSelectorFromString("stringByEvaluatingJavaScriptFromString:")
+		for v in web.subviews where v.responds(to: sel) { return v.perform(sel, with: js)?.takeUnretainedValue() as? String }
+		return nil
+	}
+
+	/** «Назад»: спершу сторінка (вікно, вкладка). Інакше сторінку сервера закриваємо, а на головній — false (системі) */
+	private func back() -> Bool
+	{
+		if evalNow("(window.__anyplayTvKey && window.__anyplayTvKey('back') === true) ? '1' : '0'") == "1" { return true }
+		if case .app(let page) = kind, page == "home" { return false }
+		close()
+		return true
+	}
+
+	func close()
+	{
+		let done = onClose
+		if presentingViewController != nil { dismiss(animated: true) { done?() } } else { done?() }
+	}
+
+	// ── повідомлення від сторінки ──
+	func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage)
+	{
+		guard let m = message.body as? [String: Any], let t = m["t"] as? String else { return }
+		if message.name == "anyplaytv"
+		{
+			if t == "input" { textInput(m["j"] as? String ?? "{}") }
+			if t == "open", let u = m["u"] as? String { openLink(u) }
+			return
+		}
+		switch t
+		{
+		case "req":
+			let id = m["id"] as? Int ?? 0
+			let method = (m["method"] as? String) == "POST" ? "POST" : "GET"
+			let path = m["path"] as? String ?? ""
+			guard Cloud.pagePaths.contains(where: { path.hasPrefix($0) }), !path.contains("..") else { return }
+			let body = m["body"] as? String ?? ""
+			Task { @MainActor in
+				let (status, text) = await Cloud.requestRaw(method, path, body: body)
+				self.eval("window.__anyplayResp(\(id), \(status), \(jsQuote(text)))")
+			}
+		case "action":
+			host?.action(m["n"] as? String ?? "", m["a"] as? String ?? "")
+		case "copy", "share":
+			// на Apple TV немає буфера обміну: посилання — QR-кодом, текст — у вікні
+			let x = m["x"] as? String ?? ""
+			if let r = x.range(of: "https://[^\\s]+", options: .regularExpression) { openLink(String(x[r]), text: x) }
+			else { alert(x) }
+		case "open":
+			if let s = m["u"] as? String { openLink(s) }
+		case "mapCookies":
+			let id = m["id"] as? Int ?? 0
+			web.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] (all: [HTTPCookie]) in
+				let list: [[String: Any]] = all.filter { TVWebController.isMapAuth($0) }.map {
+					["name": $0.name, "value": $0.value, "expires": Int($0.expiresDate?.timeIntervalSince1970 ?? 0)]
+				}
+				self?.eval("window.__apMapCk&&window.__apMapCk(\(id), \(jsQuote(jsonText(list))))")
+			}
+		case "setMapCookies":
+			let id = m["id"] as? Int ?? 0
+			let arr = (try? JSONSerialization.jsonObject(with: Data((m["j"] as? String ?? "[]").utf8))) as? [[String: Any]] ?? []
+			for c in arr.prefix(8)
+			{
+				let name = c["name"] as? String ?? "", value = c["value"] as? String ?? ""
+				guard !value.isEmpty, !value.contains(";"), name.range(of: "^[A-Za-z0-9_.\\-]+$", options: .regularExpression) != nil,
+				      name.range(of: "auth|session", options: [.regularExpression, .caseInsensitive]) != nil else { continue }
+				let exp = (c["expires"] as? NSNumber)?.doubleValue ?? 0
+				let props: [HTTPCookiePropertyKey: Any] = [
+					.domain: "gta6map.io", .path: "/", .name: name, .value: value, .secure: "TRUE",
+					.expires: Date(timeIntervalSince1970: exp > Date().timeIntervalSince1970 ? exp : Date().timeIntervalSince1970 + 7 * 86400)
+				]
+				if let ck = HTTPCookie(properties: props) { HTTPCookieStorage.shared.setCookie(ck) }
+			}
+			eval("window.__apMapCk&&window.__apMapCk(\(id), 'ok')")
+		case "close":
+			close()
+		case "sendLog":
+			Cloud.uploadLog(reason: "complaint", note: "Клієнт сам надіслав журнал (Apple TV)")
+			toast(tr("Журнал надіслано, дякуємо"))
+		case "watch":
+			// перегляд трансляції друга потребує WebRTC, якого на Apple TV немає: відкриваємо на телефоні
+			let code = String((m["c"] as? String ?? "").uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(12))
+			if !code.isEmpty { openLink(Cloud.server + "/app/watch.html?r=" + code, text: tr("Трансляцію друга дивись на телефоні або комп'ютері: на Apple TV вона поки не показується.")) }
+		case "page":
+			// друзі й подарунки (book.html) — сторінка сервера тут же, на телевізорі
+			let path = m["p"] as? String ?? ""
+			if path.hasPrefix("/app/"), !path.contains("..") { present(TVWebController(.server(path), host: nil), animated: true) }
+		case "psnLogin":
+			alert(tr("Увійти у свій PSN можна в програмі AnyPlay на телефоні або комп'ютері (там відкривається сторінка Sony). Після входу свій PSN працює й на Apple TV."))
+		case "setQuality":
+			_ = Quality.select(m["c"] as? Int ?? -1)
+			push()
+		case "setPicture":
+			if let j = m["j"] as? String, let o = (try? JSONSerialization.jsonObject(with: Data(j.utf8))) as? [String: Any] { Prefs.picture = o }
+		case "setFeel":
+			if let j = m["j"] as? String, var o = (try? JSONSerialization.jsonObject(with: Data(j.utf8))) as? [String: Any]
+			{
+				o.removeValue(forKey: "amp")
+				Prefs.feel = o
+			}
+		case "setHud":
+			Prefs.hud = m["n"] as? Int ?? 0
+		default:
+			break
+		}
+	}
+
+	static func isMapAuth(_ c: HTTPCookie) -> Bool
+	{
+		let d = c.domain.hasPrefix(".") ? String(c.domain.dropFirst()) : c.domain
+		return (d == "gta6map.io" || d.hasSuffix(".gta6map.io")) && c.name.range(of: "auth|session", options: [.regularExpression, .caseInsensitive]) != nil
+	}
+
+	// ── текст з клавіатури системи ──
+	private func textInput(_ j: String)
+	{
+		let o = (try? JSONSerialization.jsonObject(with: Data(j.utf8))) as? [String: Any] ?? [:]
+		let value = o["v"] as? String ?? "", hint = o["p"] as? String ?? "", kindName = (o["k"] as? String ?? "text").lowercased()
+		let a = UIAlertController(title: hint.isEmpty ? tr("Введи текст") : hint, message: nil, preferredStyle: .alert)
+		a.addTextField { f in
+			f.text = value
+			f.placeholder = hint
+			f.isSecureTextEntry = kindName == "password"
+			f.keyboardType = kindName == "email" ? .emailAddress : (kindName == "number" || kindName == "tel") ? .numberPad : .default
+			f.autocapitalizationType = kindName == "email" || kindName == "password" || kindName == "url" ? .none : .sentences
+		}
+		a.addAction(UIAlertAction(title: tr("Скасувати"), style: .cancel))
+		a.addAction(UIAlertAction(title: tr("Готово"), style: .default) { [weak self, weak a] _ in
+			let t = a?.textFields?.first?.text ?? ""
+			self?.eval("window.__anyplayTvSet && window.__anyplayTvSet(\(jsQuote(t)))")
+		})
+		present(a, animated: true)
+	}
+
+	// ── посилання: QR-код для телефона ──
+	func openLink(_ s: String, text: String? = nil)
+	{
+		guard s.hasPrefix("https://") || s.hasPrefix("tg:") else { return }
+		let tg = s.hasPrefix("tg:") || s.contains("t.me/")
+		let title = tg ? tr("Відкрий у Telegram на телефоні") : tr("Відкрий на телефоні")
+		present(TVLinkViewController(title: title, link: s, text: text ?? tr("Наведи камеру телефона на QR-код.")), animated: true)
+	}
+
+	func alert(_ text: String)
+	{
+		let a = UIAlertController(title: nil, message: text, preferredStyle: .alert)
+		a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .default))
+		present(a, animated: true)
+	}
+
+	// ── переходи сторінки ──
+	func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void)
+	{
+		guard let u = action.request.url else { decisionHandler(.cancel); return }
+		if u.isFileURL || u.scheme == "about" || u.scheme == "data" || u.scheme == "blob" { decisionHandler(.allow); return }
+		// рамки (карта GTA VI) вантажаться самі
+		if let f = action.targetFrame, !f.isMainFrame { decisionHandler(.allow); return }
+		// свої сторінки сервера — тут же
+		if let o = URLComponents(string: Cloud.server), u.scheme == o.scheme, u.host == o.host, u.path.hasPrefix("/app/") { decisionHandler(.allow); return }
+		decisionHandler(.cancel)
+		openLink(u.absoluteString)
+	}
+
+	func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!)
+	{
+		// стан міг змінитись, поки сторінка вантажилась
+		if isApp, let h = host { pushHome(h.info()) }
+		if let t = demoTab, !t.isEmpty { demoTab = nil; eval("typeof go === 'function' && go(\(jsQuote(t)))") }
+		if !demoShown, ProcessInfo.processInfo.arguments.contains("-demo")
+		{
+			demoShown = true
+			// знімки для перевірки: розмір сторінки в куті (чи спрацював масштаб)
+			DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+				guard let s = self else { return }
+				let m = s.evalNow("innerWidth+'×'+innerHeight+' dpr '+devicePixelRatio+' zoom '+(document.documentElement.style.zoom||'-')+' '+document.documentElement.lang") ?? "?"
+				let l = UILabel()
+				l.text = m
+				l.font = .systemFont(ofSize: 18)
+				l.textColor = .yellow
+				l.backgroundColor = UIColor(white: 0, alpha: 0.6)
+				l.sizeToFit()
+				l.frame.origin = CGPoint(x: s.view.bounds.width - l.frame.width - 10, y: s.view.bounds.height - l.frame.height - 10)
+				s.view.addSubview(l)
+			}
+		}
+	}
+}
+
+/** Свайп пульта з назвою напрямку */
+private final class TVSwipe: UISwipeGestureRecognizer {}
+
+/** WKUserContentController тримає обробник сильно: розриваємо цикл */
+private final class TVWeakHandler: NSObject, WKScriptMessageHandler
+{
+	weak var target: TVWebController?
+	init(_ t: TVWebController) { target = t }
+	func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage)
+	{
+		target?.userContentController(uc, didReceive: message)
+	}
+}
+
+/** Посилання для телефона: QR-код і пояснення */
+final class TVLinkViewController: UIViewController
+{
+	private let titleText: String, link: String, text: String
+
+	init(title: String, link: String, text: String)
+	{
+		titleText = title; self.link = link; self.text = text
+		super.init(nibName: nil, bundle: nil)
+		modalPresentationStyle = .overFullScreen
+	}
+
+	required init?(coder: NSCoder) { fatalError() }
+
+	private var okButton: TVButton?
+
+	override func viewDidLoad()
+	{
+		super.viewDidLoad()
+		view.backgroundColor = UIColor(white: 0, alpha: 0.72)
+		let card = TVCard()
+		card.translatesAutoresizingMaskIntoConstraints = false
+		view.addSubview(card)
+		let t = UILabel()
+		t.attributedText = TV.spaced(titleText.uppercased(), font: TV.display(44), color: TV.ink, kern: 2)
+		t.textAlignment = .center
+		t.numberOfLines = 2
+		let qr = QRView(side: 440)
+		qr.set(link)
+		let l = UILabel()
+		l.attributedText = TV.paragraph(text, size: 28, color: TV.mute, align: .center)
+		l.numberOfLines = 0
+		let ok = TVButton(tr("Зрозуміло"), kind: .primary) { [weak self] in self?.dismiss(animated: true) }
+		okButton = ok
+		for v in [t, qr, l, ok] as [UIView] { card.stack.addArrangedSubview(v) }
+		card.stack.alignment = .center
+		NSLayoutConstraint.activate([
+			card.centerXAnchor.constraint(equalTo: view.centerXAnchor), card.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+			card.widthAnchor.constraint(equalToConstant: 900),
+			l.widthAnchor.constraint(equalToConstant: 760), ok.widthAnchor.constraint(equalToConstant: 380)])
+	}
+
+	override var preferredFocusEnvironments: [UIFocusEnvironment] { okButton.map { [$0] } ?? [] }
+}

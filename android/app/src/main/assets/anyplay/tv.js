@@ -4,7 +4,7 @@
    Джерело — chiaki-ng android/app/src/main/assets/anyplay/tv.js; у бот його копіює tools/sync_app_page.py. */
 (function () {
   var ua = navigator.userAgent || '';
-  var isTV = /AnyPlayTV|SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|AFTB|AFTS|AFTM|BRAVIA|Android TV|GoogleTV|CrKey|VIDAA|Hisense|Philips|TV Safari/i.test(ua) ||
+  var isTV = !!window.__anyplayTvApp || /AnyPlayTV|SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|AFTB|AFTS|AFTM|BRAVIA|Android TV|GoogleTV|CrKey|VIDAA|Hisense|Philips|TV Safari/i.test(ua) ||
     /[?&#]tv=1/.test(location.href);
   try { if (/[?&#]tv=1/.test(location.href)) sessionStorage.setItem('anyplay_tv', '1'); if (sessionStorage.getItem('anyplay_tv') === '1') isTV = true; } catch (e) {}
   if (!isTV || window.__anyplayTV) return;
@@ -92,23 +92,52 @@
   function press() {
     if (!cur || !document.contains(cur)) { move('down'); return; }
     var t = cur.tagName;
+    if ((t === 'INPUT' || t === 'TEXTAREA') && textual(cur) && window.__anyplayTvNative && typeof __anyplayTvNative.input === 'function') {
+      // Apple TV: у сторінці немає своєї клавіатури — текст вводиться клавіатурою системи (програма поверне його в __anyplayTvSet)
+      __anyplayTvNative.input(JSON.stringify({ v: cur.value || '', p: cur.placeholder || cur.getAttribute('aria-label') || '', k: cur.type || 'text', m: t === 'TEXTAREA' }));
+      return;
+    }
     if (t === 'INPUT' || t === 'TEXTAREA') { cur.focus(); try { cur.click(); } catch (e) {} return; }
     if (t === 'SELECT') { cur.focus(); return; }
     cur.click();
     setTimeout(function () { if (!cur || !document.contains(cur) || !visible(cur)) { cur = null; move('down'); } }, 400);
   }
+  function textual(el) { var k = (el.type || 'text').toLowerCase(); return el.tagName === 'TEXTAREA' || ['text', 'search', 'email', 'password', 'tel', 'url', 'number'].indexOf(k) >= 0; }
+  // текст від програми (Apple TV): кладемо в поле, як після набору
+  window.__anyplayTvSet = function (v) {
+    var el = cur; if (!el || !document.contains(el)) return;
+    var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    try { Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, String(v)); } catch (e) { el.value = String(v); }
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  // повзунок (яскравість тощо): вліво-вправо міняє значення
+  function slide(el, dir) {
+    var st = +el.step || 1, v = +el.value + (dir === 'right' ? st : -st);
+    if (el.min !== '') v = Math.max(+el.min, v); if (el.max !== '') v = Math.min(+el.max, v);
+    el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
   function back() {
-    try { if (typeof window.__anyplayBack === 'function' && window.__anyplayBack()) return; } catch (e) {}
+    try { if (typeof window.__anyplayBack === 'function' && window.__anyplayBack()) return true; } catch (e) {}
     // відкрите вікно: шукаємо кнопку закриття
     var close = [].slice.call(document.querySelectorAll('[data-close],.close,.x,[aria-label="Закрити"],[aria-label="Close"]')).filter(visible)[0];
-    if (close) { close.click(); return; }
-    if (history.length > 1) { history.back(); return; }
+    if (close) { close.click(); return true; }
+    if (window.__anyplayTvApp) return false;   // Apple TV: далі вирішує програма (закрити сторінку)
+    if (history.length > 1) { history.back(); return true; }
     try { tizen.application.getCurrentApplication().exit(); } catch (e) {}
     try { if (window.webOS && webOS.platformBack) webOS.platformBack(); } catch (e) {}
+    return false;
   }
 
   // гра відкрита (watch.html): стрілки й OK там керують приставкою через геймпад, тож пульт лише «Назад»
   var playing = /watch\.html/.test(location.pathname);
+
+  // кнопки пульта від самої програми (Apple TV: у сторінці немає подій клавіатури від пульта)
+  window.__anyplayTvKey = function (n) {
+    if (n === 'back') return back();
+    if (playing) return;
+    if ((n === 'left' || n === 'right') && cur && cur.tagName === 'INPUT' && cur.type === 'range') { slide(cur, n); return; }
+    if (n === 'ok') press(); else move(n);
+  };
 
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode, a = document.activeElement, typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.type !== 'checkbox' && a.type !== 'radio';

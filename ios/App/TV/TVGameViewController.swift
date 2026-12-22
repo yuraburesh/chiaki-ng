@@ -233,7 +233,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		connectedAt = Date(); heavyLoss = 0
 		relayPsnTarget = nil
 		watchAt = Date(); watchShown = false
-		Log.add(2, tr("Apple TV: гра почалась, геймпад {0}", GamepadInput.shared.connected ? "є" : "немає"))
+		Log.add(2, "Apple TV: гра почалась, геймпад " + (GamepadInput.shared.connected ? "є" : "немає"))
 		if switching { finishSwitch() } else { setLoading(nil) }
 		Haptics.shared.resetTriggers()
 		heartbeat()
@@ -307,7 +307,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		if !inputLogged && phys != PadState()
 		{
 			inputLogged = true
-			Log.add(2, tr("Ввід: перше натискання пішло в гру (кнопки 0x{0})", String(phys.buttons, radix: 16)))
+			Log.add(2, "Ввід: перше натискання пішло в гру (кнопки 0x" + String(phys.buttons, radix: 16) + ")")
 		}
 	}
 
@@ -747,7 +747,7 @@ final class TVGameMenu: UIView
 		{
 			titleL.attributedText = TV.spaced(tr("Якість картинки"), font: TV.display(56), color: TV.ink, kern: 5, align: .center)
 			let cur = Quality.auto ? -1 : Quality.level
-			let opts: [(Int, String)] = [(-1, tr("Авто"))] + Quality.levels.enumerated().map { ($0.offset, $0.element.title + " \($0.element.h)p") }
+			let opts: [(Int, String)] = [(-1, tr("Авто (радимо)"))] + Quality.levels.enumerated().map { ($0.offset, $0.element.title + " \($0.element.h)p") }
 			for (v, name) in opts
 			{
 				items.append(TVButton((v == cur ? "✓ " : "") + name, kind: v == cur ? .primary : .secondary) { [weak self] in self?.onAction?(.quality(v)) })

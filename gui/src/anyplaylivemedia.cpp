@@ -802,7 +802,7 @@ static uint32_t randomSsrc()
 class RtcpWatch final : public rtc::MediaHandler
 {
 public:
-	explicit RtcpWatch(Peer *peer) : peer_(peer) {}
+	explicit RtcpWatch(Peer *peer, bool second = false) : peer_(peer), second_(second) {}
 	void incoming(rtc::message_vector &messages, const rtc::message_callback &) override
 	{
 		for(const auto &m : messages)
@@ -832,6 +832,11 @@ private:
 				for(int i = 0; i < count && blocks + 24 <= len; i++, blocks += 24)
 				{
 					const uint8_t *b = h + blocks;
+					if(second_)
+					{
+						peer_->second_loss_.store(b[4]);
+						continue;
+					}
 					peer_->loss_frac_.store(b[4]);
 					const uint32_t lsr = be32(b + 16), dlsr = be32(b + 20);
 					if(lsr)
@@ -849,22 +854,24 @@ private:
 		}
 	}
 	Peer *peer_;
+	bool second_;
 };
 
-void Peer::addVideo(const std::string &mid, Codec codec, const std::string &fmtp, double paceKbps)
+void Peer::addVideo(const std::string &mid, Codec codec, const std::string &fmtp, double paceKbps, bool second)
 {
 	if(!pc_)
 		return;
 	const uint32_t ssrc = randomSsrc();
 	rtc::Description::Video media(mid, rtc::Description::Direction::SendOnly);
 	// той самий кодек і профіль, що прийшов з PS5 (fmtp з її SPS): браузер глядача розкодовує те саме, що й гравець
+	// в одному з'єднанні той самий номер не може означати два різні формати, тож у другого треку він свій
+	const int pt = (codec == Codec::H265 ? 98 : 96) + (second ? 4 : 0);
 	if(codec == Codec::H265)
-		media.addH265Codec(98, fmtp);
+		media.addH265Codec(pt, fmtp);
 	else
-		media.addH264Codec(96, fmtp);
+		media.addH264Codec(pt, fmtp);
 	media.addSSRC(ssrc, std::string("anyplay-") + mid, std::string("anyplay"), mid);
 	auto track = pc_->addTrack(media);
-	const int pt = codec == Codec::H265 ? 98 : 96;
 	auto cfg = std::make_shared<rtc::RtpPacketizationConfig>(ssrc, "anyplay-" + mid, static_cast<uint8_t>(pt), rtc::H264RtpPacketizer::ClockRate);
 	std::shared_ptr<rtc::RtpPacketizer> pack;
 	// кадри приходять з 4-байтовими довжинами NAL (Forwarder): без пошуку стартових кодів наново
@@ -874,11 +881,12 @@ void Peer::addVideo(const std::string &mid, Codec codec, const std::string &fmtp
 		pack = std::make_shared<rtc::H264RtpPacketizer>(rtc::NalUnit::Separator::Length, cfg, 1100);
 	pack->addToChain(std::make_shared<rtc::RtcpSrReporter>(cfg));
 	pack->addToChain(std::make_shared<rtc::RtcpNackResponder>(2048));
-	pack->addToChain(std::make_shared<rtc::PliHandler>([this]() {
-		if(cb_.keyframe)
-			cb_.keyframe();
+	pack->addToChain(std::make_shared<rtc::PliHandler>([this, second]() {
+		const auto &ask = second ? cb_.screenKeyframe : cb_.keyframe;
+		if(ask)
+			ask();
 	}));
-	pack->addToChain(std::make_shared<RtcpWatch>(this));
+	pack->addToChain(std::make_shared<RtcpWatch>(this, second));
 	// ключовий кадр не вилітає одним шматком: рівно, не швидше межі з перевірки інтернету (Forwarder рахує ту саму чергу)
 	pack->addToChain(std::make_shared<rtc::PacingHandler>(paceKbps * 1000.0, std::chrono::milliseconds(5)));
 	track->setMediaHandler(pack);
@@ -1065,14 +1073,15 @@ size_t Peer::buffered(int id) const
 	return it == channels_.end() ? 0 : it->second->bufferedAmount();
 }
 
-void Peer::sendVideo(const std::vector<uint8_t> &au, int64_t captureUs)
+void Peer::sendVideo(const std::vector<uint8_t> &au, int64_t captureUs, const char *mid)
 {
-	auto it = out_.find("video");
+	auto it = out_.find(mid);
 	if(it == out_.end() || !it->second.track || !it->second.track->isOpen())
 		return;
-	if(!video_start_us_ || captureUs < video_start_us_)
-		video_start_us_ = captureUs;
-	const double sec = static_cast<double>(captureUs - video_start_us_) / 1e6;
+	int64_t &start = it->second.start_us;
+	if(!start || captureUs < start)
+		start = captureUs;
+	const double sec = static_cast<double>(captureUs - start) / 1e6;
 	try
 	{
 		it->second.track->sendFrame(reinterpret_cast<const rtc::byte *>(au.data()), au.size(),

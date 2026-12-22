@@ -97,6 +97,7 @@ public:
 
 	void setPaceKbps(int kbps);           // межа швидкості відправлення (з перевірки інтернету)
 	void setVideoOn(bool on);             // false — кадри не беремо (перепідключення)
+	bool videoOn() const { return video_on_.load(); }
 	void setAudioOn(bool on) { audio_on_.store(on); }
 	void waitKey(const char *why);        // далі лише з ключового кадру (новий з'єднання, обрив)
 
@@ -212,6 +213,7 @@ public:
 		std::function<void(const std::string &state)> state;         // new|connecting|connected|disconnected|failed|closed
 		std::function<void()> gathered;                              // кандидати зібрано (можна брати localSdp)
 		std::function<void()> keyframe;                              // глядач просить ключовий кадр (PLI/FIR)
+		std::function<void()> screenKeyframe;                        // те саме для другого відеотреку («screen»)
 		std::function<void(const std::string &mid, const uint8_t *, size_t)> remoteAudio;   // пакет Opus від глядача
 		std::function<void(int id, const std::string &text)> message;   // текст із каналу даних
 		std::function<void(int id, const uint8_t *, size_t)> binary;   // двійкове повідомлення (ввід помічника)
@@ -222,7 +224,8 @@ public:
 	bool create(const std::vector<std::string> &iceUrls, std::string *err);
 	void close();
 	// треки гравця (до першого offer). Відео — у кодеку гри (H.264 або H.265) з fmtp із SPS приставки.
-	void addVideo(const std::string &mid, Codec codec, const std::string &fmtp, double paceKbps);
+	// second — другий відеотрек того самого з'єднання (192, екран програми): свій номер формату в SDP, свої звіти
+	void addVideo(const std::string &mid, Codec codec, const std::string &fmtp, double paceKbps, bool second = false);
 	void addAudio(const std::string &mid, int channels);
 	// offer → sdp (після gathered) | застосувати answer.
 	// withData: у першому offer одразу є m=application (канали даних) — так радить Cloudflare
@@ -240,7 +243,7 @@ public:
 	bool send(int id, const std::string &text);
 	size_t buffered(int id) const;
 	// медіа: кадр з 4-байтовими довжинами NAL; звук — готовий пакет Opus (size 0 — лише зсув часу)
-	void sendVideo(const std::vector<uint8_t> &au, int64_t captureUs);
+	void sendVideo(const std::vector<uint8_t> &au, int64_t captureUs, const char *mid = "video");
 	bool sendAudio(const std::string &mid, const uint8_t *data, size_t size, int samples);   // true — пакет пішов
 	// 19.12: тиша (крихітний пакет Opus) у звукових треках, по яких довше idleUs нічого не йшло. Cloudflare не віддає
 	// глядачам трек, по якому від публікації не прийшло жодного пакета (not_found_track_error): мікрофон, увімкнений
@@ -251,6 +254,7 @@ public:
 	// звіти SFU про наше відео (RTCP RR): втрати (0…255 / 256) і час туди-назад
 	int rttMs() const { return rtt_ms_.load(); }
 	int lossPercent() const { return (loss_frac_.load() * 100) / 256; }
+	int secondLossPercent() const { return (second_loss_.load() * 100) / 256; }
 
 private:
 	Callbacks cb_;
@@ -262,6 +266,7 @@ private:
 		uint32_t ts = 0;
 		bool audio = false;
 		int64_t last_us = 0;   // коли пішов останній звуковий пакет
+		int64_t start_us = 0;  // відео: час першого кадру
 	};
 	std::map<std::string, Out> out_;
 	mutable std::mutex mutex_;
@@ -272,7 +277,7 @@ private:
 	std::atomic<int64_t> video_bytes_{0};
 	std::atomic<int> rtt_ms_{0};
 	std::atomic<int> loss_frac_{0};
-	int64_t video_start_us_ = 0;
+	std::atomic<int> second_loss_{0};
 	friend class RtcpWatch;
 };
 

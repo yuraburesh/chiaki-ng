@@ -10,6 +10,8 @@ ColumnLayout {
     property string emailSent: ""
     property string error: ""
     readonly property var m: cloud ? cloud.authMethods : ({})
+    // 192: відкрито форму (нік, пошта, новий акаунт): головний екран ховає кнопки Telegram, щоб форма вміщалась на екран
+    readonly property bool formOpen: mode !== ""
     readonly property bool busy: !!cloud && cloud.authBusy && !cloud.oauthWaiting   // 169: очікування браузера не блокує форму
     readonly property bool waiting: !!cloud && cloud.oauthWaiting
     spacing: 10
@@ -88,9 +90,10 @@ ColumnLayout {
 
     // ── форма ──
     ColumnLayout {
-        visible: auth.mode !== ""
+        visible: auth.formOpen
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: Math.min(auth.width, 480)
+        Layout.fillWidth: true
+        Layout.maximumWidth: 480   // поля й усі кнопки форми однакової ширини
         Layout.topMargin: 4
         spacing: 10
         ApText {
@@ -171,28 +174,27 @@ ColumnLayout {
                 : qsTr("Увійти")
             onClicked: auth.submit()
         }
-        Item {   // дві малі кнопки в один ряд по центру (раніше Flow ставив їх стовпчиком і форма не вміщалась у 800 px)
+        // 192: другорядні дії того ж розміру, що й головна кнопка, одна під одною
+        ApButton {
+            visible: auth.mode === "password" || auth.mode === "register"
             Layout.fillWidth: true
-            implicitHeight: linkRow.height
-            Row {
-            id: linkRow
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 18
-            ApButton {
-                visible: auth.mode === "password" || auth.mode === "register"
-                ghost: true; small: true
-                text: auth.mode === "register" ? qsTr("Уже є акаунт") : qsTr("Створити акаунт")
-                onClicked: { auth.error = ""; auth.mode = auth.mode === "register" ? "password" : "register"; }
-            }
-            ApButton {
-                visible: auth.mode === "code"
-                ghost: true; small: true
-                text: qsTr("Надіслати ще раз")
-                enabled: !auth.busy
-                onClicked: auth.cloud.emailStart(auth.emailSent)
-            }
-            ApButton { ghost: true; small: true; text: qsTr("Інший спосіб"); onClicked: auth.reset() }
-            }
+            ghost: true
+            text: auth.mode === "register" ? qsTr("Уже є акаунт") : qsTr("Створити акаунт")
+            onClicked: { auth.error = ""; auth.mode = auth.mode === "register" ? "password" : "register"; }
+        }
+        ApButton {
+            visible: auth.mode === "code"
+            Layout.fillWidth: true
+            ghost: true
+            text: qsTr("Надіслати ще раз")
+            enabled: !auth.busy
+            onClicked: auth.cloud.emailStart(auth.emailSent)
+        }
+        ApButton {
+            Layout.fillWidth: true
+            ghost: true
+            text: qsTr("Інший спосіб")
+            onClicked: auth.reset()
         }
     }
 }

@@ -3072,7 +3072,7 @@ function liveBoxWeb(l){
       : '<p class="small">' + T('Поки нікого. Надішли посилання друзям.') + '</p>';
     h += '<div class="lvsws"><div class="lvp lvsw"><span class="t">' + T('Звук гри для глядачів') + '</span>' + '<button type="button" class="sw' + (l.gameAudio ? ' on' : '') + '" data-live="gameAudio" data-arg="' + (l.gameAudio ? '0' : '1') + '" aria-pressed="' + !!l.gameAudio + '"><i></i></button></div>';
     // 186: трансляція для всіх у AnyPlay і що можна глядачам
-    if('public' in l) [['public', T('Для всіх у AnyPlay'), T('видно на головній у кожного')], ['allowMic', T('Глядачі можуть говорити'), ''], ['allowChat', T('Глядачі можуть писати в чат'), '']].concat('allowCam' in l ? [['allowCam', T('Глядачі можуть вмикати камери'), T('обличчя в кружечках поверх гри')]] : []).forEach(([k, t, sub]) => {
+    if('public' in l) [['public', T('Для всіх у AnyPlay'), T('видно на головній у кожного')], ['allowMic', T('Глядачі можуть говорити'), ''], ['allowChat', T('Глядачі можуть писати в чат'), '']].concat('allowCam' in l ? [['allowCam', T('Глядачі можуть вмикати камери'), T('обличчя в кружечках поверх гри')]] : []).concat('chatScreen' in l ? [['chatScreen', T('Чат на екрані для всіх'), T('останні повідомлення видно поверх гри')]] : []).forEach(([k, t, sub]) => {
       h += '<div class="lvp lvsw"><span class="t">' + t + (sub ? '<small>' + sub + '</small>' : '') + '</span><button type="button" class="sw' + (l[k] ? ' on' : '') + '" data-live="rule" data-arg="' + k + ':' + (l[k] ? '0' : '1') + '" aria-pressed="' + !!l[k] + '"><i></i></button></div>'; });
     if(l.camOk) h += '<div class="lvp lvsw"><span class="t">' + T('Моя камера') + '<small>' + (l.cam ? T('глядачі бачать твоє обличчя') : T('вимкнено')) + '</small></span><button type="button" class="sw' + (l.cam ? ' on' : '') + '" data-live="cam" data-arg="' + (l.cam ? '0' : '1') + '" aria-pressed="' + !!l.cam + '"><i></i></button></div>';
     return h + '</div>';
@@ -3080,11 +3080,12 @@ function liveBoxWeb(l){
   if(lvTab === 'voice'){
     h += '<div class="lvp lvsw"><span class="t">' + T('Мікрофон для глядачів') + '<small>' + (l.mic ? T('глядачі тебе чують') : T('вимкнено')) + '</small></span>'
       + '<button type="button" class="sw' + (l.mic ? ' on' : '') + '" data-live="mic" data-arg="' + (l.mic ? '0' : '1') + '" aria-pressed="' + !!l.mic + '"' + (l.micOk && on ? '' : ' disabled') + '><i></i></button></div>';
-    h += '<div class="lvvol"><label>' + T('Гра') + '<input type="range" min="0" max="100" value="' + (+l.volGame || 0) + '" data-vol="g"></label><label>' + T('Голоси') + '<input type="range" min="0" max="100" value="' + (+l.volVoice || 0) + '" data-vol="v"></label></div>';
+    h += '<div class="lvvol"><label>' + T('Гра') + '<input type="range" min="0" max="100" value="' + (+l.volGame || 0) + '" data-vol="g"></label><label>' + T('Голоси') + '<input type="range" min="0" max="200" value="' + (+l.volVoice || 0) + '" data-vol="v"></label></div>';
     if(!on) return h + '<p class="small">' + T('Чат і голос з\'являться, коли почнеш трансляцію.') + '</p>';
     const chat = (l.chat || []).slice(matchMedia('(max-height:560px)').matches ? -3 : -7);
     h += '<p class="cap lvcap">' + T('Чат') + '</p>' + (chat.length ? '<div class="lvchat">' + chat.map(c => c.name ? '<p class="small"><b>' + esc(c.name) + ':</b> ' + esc(c.text) + '</p>' : '<p class="small sysline">' + esc(c.text) + '</p>').join('') + '</div>' : '<p class="small">' + T('Повідомлень ще немає.') + '</p>')
-      + '<div class="actions lvin"><input id="liveMsg" class="field" type="text" maxlength="300" placeholder="' + esc(T('Написати глядачам')) + '"><button type="button" class="btn ghost" data-live="chat">' + T('Надіслати') + '</button></div>';
+      + '<div class="actions lvin"><input id="liveMsg" class="field" type="text" maxlength="300" placeholder="' + esc(T('Написати глядачам')) + '"><button type="button" class="btn ghost" data-live="chat">' + T('Надіслати') + '</button></div>'
+      + (l.sideChat ? '<div class="actions"><button type="button" class="btn ghost" data-live="sideChat">' + T('Відкрити чат збоку') + '</button></div>' : '');
     return h;
   }
   // друзі: запросити дивитись, дати керування тим, хто дивиться, додати й прибрати

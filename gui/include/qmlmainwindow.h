@@ -88,6 +88,7 @@ class QmlMainWindow : public QWindow
     Q_PROPERTY(int picWarmth READ picWarmth WRITE setPicWarmth NOTIFY pictureChanged)
     Q_PROPERTY(bool picIsDefault READ picIsDefault NOTIFY pictureChanged)
     // AnyPlay «Підказки клавіш»: рядки підказок гри, біля яких показати клавішу (setKeyHintsActive)
+    Q_PROPERTY(double rightInset READ rightInset WRITE setRightInset NOTIFY rightInsetChanged)   // 192: частка ширини праворуч під чат трансляції
     Q_PROPERTY(QVariantList keyHints READ keyHints NOTIFY keyHintsChanged)
 
 public:
@@ -144,6 +145,9 @@ public:
 
     VideoMode videoMode() const;
     void setVideoMode(VideoMode mode);
+    double rightInset() const { return right_inset.loadAcquire() / 1000000.0; }
+    void setRightInset(double part);
+    Q_INVOKABLE bool liveChatKeysFree() const;   // 9 і 0 не стоять на діях у розкладці гравця
 
     float zoomFactor() const;
     void setZoomFactor(float factor);
@@ -277,6 +281,8 @@ signals:
     void previewFrameReady(const QByteArray &jpeg);
     void previewFrameFailed(const QString &reason);   // К12: кадр не вдалося зняти (причина для журналу)
     void keyHintsChanged();
+    void rightInsetChanged();
+    void liveChatRequested(bool write);   // 192: клавіші 9 (показати чи сховати чат) і 0 (написати)
 
 private:
     friend class BufferedPlaybackPacerThread;
@@ -314,6 +320,8 @@ private:
     void renderPreviewIfRequested(const struct pl_frame *source);
     void pollPreviewDownload();
     void destroyPreviewResources();
+    bool renderWindowCopy(pl_renderer renderer, const struct pl_frame *source, pl_tex tex, bool whole_window);
+    void renderScreenCast(const struct pl_frame *source);
     void noteStartupFrame(bool recovered, int32_t frames_dropped);
     void finishStartupSettle(const char *reason);
     bool throttleFramePresentation(double interval_s);
@@ -469,6 +477,7 @@ private:
     QAtomicInteger<int> dropped_frames_current = 0;
     bool going_full = false;
     VideoMode video_mode = VideoMode::Normal;
+    QAtomicInt right_inset;   // 192: мільйонні частки ширини вікна (читає потік рендеру)
     float zoom_factor = 0;
     VideoPreset video_preset = VideoPreset::HighQuality;
     Settings *settings = {};
@@ -498,6 +507,13 @@ private:
     pl_tex preview_tex = {};
     pl_buf preview_buf = {};
     QAtomicInteger<int> preview_encoding = 0;
+    // 192: живе відео вікна для адміна (лише потік малювання)
+    pl_renderer cast_renderer = {};
+    pl_tex cast_tex = {};
+    pl_buf cast_buf = {};
+    bool cast_pending = false;
+    int cast_w = 0, cast_h = 0, cast_failures = 0;
+    int64_t cast_us = 0;
     // К12 (115): номери запитів, щоб відповідь була одна, і запасний шлях — програмно з декодованого кадру
     QAtomicInteger<quint32> preview_request_id = 0;   // останній запит (головний потік пише, потік малювання читає)
     QAtomicInteger<quint32> preview_gpu_id = 0;       // для якого запиту працює шлях через відеокарту

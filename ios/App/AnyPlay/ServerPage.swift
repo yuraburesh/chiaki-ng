@@ -103,7 +103,7 @@ final class ServerPageViewController: UIViewController, WKNavigationDelegate, WK
 	func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
 		type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void)
 	{
-		decisionHandler(origin.host == ServerPageViewController.own?.host && type == .microphone ? .grant : .deny)
+		decisionHandler(origin.host == ServerPageViewController.own?.host ? .grant : .deny)   // 192: мікрофон, камера або обидва
 	}
 
 	func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void)

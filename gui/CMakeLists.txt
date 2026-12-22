@@ -96,8 +96,12 @@ if(ANYPLAY_LIVE)
 	list(APPEND SOURCE_FILES
 		include/anyplaylivemedia.h
 		src/anyplaylivemedia.cpp
+		include/anyplayvoice.h
+		src/anyplayvoice.cpp
 		include/anyplayrecorder.h
 		src/anyplayrecorder.cpp
+		include/anyplayscreencast.h
+		src/anyplayscreencast.cpp
 	)
 endif()
 

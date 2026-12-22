@@ -324,8 +324,12 @@ Item {
     // from — рівень ДО вибору (до 115 сюди потрапляв уже новий рівень, тож «Оптимальна» → «Максимальна» не
     // перепідключала гру і потік лишався 720p, хоча на екрані було «Максимальна»).
     function qualityPicked(level, from) {
-        if (level === -1 || level === -2) return;   // «Авто» чи той самий рівень: лишаємося в меню
-        if (level === from || (from >= 2 && level >= 2)) return;
+        // приставка знизила якість посеред гри: повертає її лише нове підключення, тож будь-який вибір перепідключає
+        const refresh = !!panel.sess && panel.sess.qualityDrop > 0;
+        if (!refresh) {
+            if (level === -1 || level === -2) return;   // «Авто» чи той самий рівень: лишаємося в меню
+            if (level === from || (from >= 2 && level >= 2)) return;
+        }
         if (panel.demo) {
             panel.demoEvent(qsTr("У грі тут гра перепідключилась би на кілька секунд з новою якістю (прогрес у грі не зникає)."));
             return;
@@ -802,7 +806,14 @@ Item {
                             .arg(((isFinite(panel.sess.averagePacketLoss) ? panel.sess.averagePacketLoss : 0) * 100).toFixed(1).replace(".", ","))
                 }
                 Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
-                FootText { text: qsTr("Esc: назад (у головному списку — закрити меню). Відкрити й закрити: `") }
+                // 192: клавіші в рамках: сам знак ` у кінці рядка здавався обрізаним текстом
+                RowLayout {
+                    spacing: 8
+                    FootKey { text: "Esc" }
+                    FootText { text: qsTr("назад") }
+                    FootKey { Layout.leftMargin: 14; text: "`"; name: qsTr("клавіша ` (під Esc)") }
+                    FootText { text: qsTr("відкрити й закрити меню") }
+                }
             }
         }
     }
@@ -839,6 +850,25 @@ Item {
         }
     }
 
+    component FootKey: Rectangle {
+        property alias text: fkText.text
+        property string name: text   // для читача екрана
+        implicitWidth: Math.max(implicitHeight, fkText.implicitWidth + 12)
+        implicitHeight: 20
+        radius: 5
+        color: "#14ffffff"
+        border.width: 1; border.color: "#55ffffff"
+        Accessible.role: Accessible.StaticText
+        Accessible.name: name
+        Text {
+            id: fkText
+            anchors.centerIn: parent
+            // сам знак ` стоїть високо в рядку: опускаємо, щоб був посередині клавіші
+            anchors.verticalCenterOffset: text === "`" ? 3 : 0
+            font.family: ap.body; font.weight: Font.DemiBold; font.pixelSize: text === "`" ? 16 : 11
+            color: ap.ink
+        }
+    }
     component FootText: Text {
         font.family: ap.display; font.weight: Font.Medium; font.pixelSize: 12
         font.letterSpacing: 1.2; font.capitalization: Font.AllUppercase

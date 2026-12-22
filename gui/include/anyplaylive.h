@@ -21,6 +21,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include <chiaki/controller.h>
 
@@ -88,6 +89,7 @@ class AnyPlayLive : public QObject
 	Q_PROPERTY(bool paused READ paused NOTIFY changed)                // ефір на паузі: глядачі бачать «Пауза», гра й голос не йдуть
 	Q_PROPERTY(int likes READ likes NOTIFY likesChanged)              // лайки за цей ефір
 	Q_PROPERTY(int ownerLikes READ ownerLikes NOTIFY likesChanged)    // лайки ведучого за всі ефіри
+	Q_PROPERTY(bool chatScreen READ chatScreen NOTIFY changed)        // 192: останні повідомлення поверх гри в усіх глядачів
 	Q_PROPERTY(bool allowCam READ allowCam NOTIFY changed)            // глядачам можна вмикати камери
 	Q_PROPERTY(QVariantList cams READ cams NOTIFY camsChanged)        // чиї камери зараз увімкнені: [{memberId, name}]
 	Q_PROPERTY(QString camPageUrl READ camPageUrl NOTIFY changed)     // сторінка камери ведучого (livecam.html); "" — ефіру немає
@@ -176,6 +178,8 @@ public:
 	int likes() const { return likes_; }
 	int ownerLikes() const { return owner_likes_; }
 	bool allowCam() const { return allow_cam_; }
+	bool chatScreen() const { return chat_screen_; }
+	bool onAir() const { return !hidden_ && (state_ == QLatin1String("live") || state_ == QLatin1String("reconnecting")); }
 	QVariantList cams() const { return hidden_ ? QVariantList() : cams_; }
 	QString camPageUrl() const;
 	bool recordSupported() const;
@@ -187,7 +191,15 @@ public:
 	Q_INVOKABLE void start(const QString &quality = QStringLiteral("720p"), bool gameAudio = true);
 	Q_INVOKABLE void stop();
 	/** 156: адмін дивиться гру клієнта (сервер: preview.live) — прихована трансляція лише для нього; false — закрити */
-	void adminWatch(bool on);
+	// screenTrack: сервер приймає трек «screen» (192) — тоді перегляд іде наживо й тоді, коли гра в H.265
+	void adminWatch(bool on, bool screenTrack = false);
+	// 192: «Гра й меню» для адміна живим відео. screenDue і tapScreenFrame кличе потік малювання вікна: чи знімати
+	// зараз кадр вікна (і якого розміру, не більше) і готовий кадр RGBA. screenLive — відео справді йде (знімки можна рідше)
+	static bool screenWanted();
+	static bool screenDue(int64_t us, int *maxW, int *maxH);
+	static std::vector<uint8_t> screenBuffer(size_t bytes);
+	static void tapScreenFrame(std::vector<uint8_t> &&rgba, int w, int h, int64_t us);
+	bool screenLive() const;
 	Q_INVOKABLE void setQuality(const QString &quality);
 	Q_INVOKABLE void setGameAudio(bool on);
 	Q_INVOKABLE void setAudience(const QString &access, const QVariantList &allowed);   // 159: до старту й під час ефіру
@@ -217,6 +229,9 @@ public:
 	// 190
 	Q_INVOKABLE void setPaused(bool on);                          // пауза ефіру (глядачі бачать «Пауза»)
 	Q_INVOKABLE void setAllowCam(bool on);                        // глядачам можна вмикати камери
+	Q_INVOKABLE void setChatScreen(bool on);
+	Q_INVOKABLE void askMedia();                                  // 192: macOS: дозвіл на мікрофон і камеру (питає лише раз)
+	Q_INVOKABLE void checkCamera();                               // 192: камеру вмикають: немає дозволу — кажемо, де його дати
 	Q_INVOKABLE void blockCam(qint64 uid, bool block = true);     // вимкнути камеру глядачу (uid = memberId)
 	Q_INVOKABLE QString camViewUrl(qint64 uid) const;             // сторінка, що показує камеру учасника (віконце обличчя)
 	Q_INVOKABLE void startRecording();                            // запис гри у файл (тека «Фільми/AnyPlay»)
@@ -248,6 +263,9 @@ private:
 	void prepareStart();
 	bool hidden_ = false;
 	bool admin_talk_ = false;
+	bool screen_track_ = false;                         // 192: трек «screen» є в цьому ефірі (сервер його приймає)
+	bool admin_screen_ = false, admin_game_ = true;    // 192: що дивиться адмін: вікно з меню, лише гру чи обидва
+	int screen_loss_ticks_ = 0;
 	bool mic_retried_ = false;   // 14.12: мікрофон уже відкривали вдруге, бо перший раз не дав звуку   // 14.12: адмін у прихованому перегляді написав чи ввімкнув мікрофон
 	static QVariantList asSupport(const QVariantList &list, bool chat);   // 156: прихована трансляція для перегляду адміном (гравець її не бачить)
 	void fail(const QString &text);
@@ -263,6 +281,8 @@ private:
 	void scheduleRepublish(int delayMs);
 	void republish();
 	void requestKeyframe(const char *why);
+	bool videoWanted() const { return !paused_ && !(hidden_ && admin_screen_ && !admin_game_); }
+	void applyAdminView();   // 192: увімкнути чи вимкнути відео вікна й відео гри — що саме зараз дивиться адмін
 	void gameTick();
 
 	// черга змін сесії SFU: кожна зміна (з її offer/answer) завершується до початку наступної
@@ -273,7 +293,7 @@ private:
 	void answerSfuOffer(const QJsonObject &o, std::function<void(bool)> done);
 
 	void poll();
-	void applyRoomState(const QJsonObject &o);
+	void applyRoomState(const QJsonObject &o, bool fromPoll = false);
 	bool rebuildViewers();
 	void reconcileVoices();
 	void subscribeVoice(qint64 member, const QString &sessionId);
@@ -315,6 +335,7 @@ private:
 	bool allow_mic_ = true;
 	bool allow_chat_ = true;
 	bool allow_cam_ = true;
+	bool chat_screen_ = false;
 	bool paused_ = false;
 	int likes_ = 0, owner_likes_ = 0;
 	qint64 react_last_ = -1;
@@ -369,6 +390,9 @@ private:
 	QStringList ice_urls_;
 	int input_channel_ = -1, events_channel_ = -1;
 	qint64 last_chat_id_ = -1;
+	qint64 poll_ver_ = 0;        // 192: версія кімнати на сервері; запит чекає, доки вона зміниться
+	qint64 poll_since_ms_ = 0;   // коли пішов запит, що ще чекає (0 — немає)
+	quint32 poll_seq_ = 0;
 
 	struct Member
 	{

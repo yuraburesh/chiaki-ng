@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -96,6 +97,7 @@ Item {
 
     Component.onCompleted: {
         updateSeparateMenuGeometry();
+        readSideChat();
         updateOverlayInteractionActive();
         Chiaki.window.setStatsOverlayActive(streamStatsVisible);
     }
@@ -152,11 +154,12 @@ Item {
     }
 
     // AnyPlay: «віддача на екрані» (краї картинки пульсують разом з вібрацією); під усіма написами й меню
-    AnyPlayRumbleEdge { }
+    AnyPlayRumbleEdge { anchors.rightMargin: view.sideW }
 
     // AnyPlay «Підказки клавіш»: біля підказок гри з кнопками геймпада — клавіша з розкладки (лише клавіатура й миша)
     AnyPlayKeyHints {
         z: 40
+        anchors.rightMargin: view.sideW
         hidden: menuController.open || menuController.closing || view.sessionLoading || view.sessionError
     }
 
@@ -455,6 +458,7 @@ Item {
     // Режим керування («Транспорт», «Пішки»), перемикання геймпад/клавіатура, картинка, зв'язок — угорі по центру.
     // Одна черга: нове повідомлення замінює попереднє, таймер усередині (show(label, text, ms, detail)).
     AnyPlayHud {
+        anchors.rightMargin: view.sideW
         id: anyplayHud
         z: 100
         edge: "top"
@@ -474,6 +478,7 @@ Item {
     // AnyPlay input4: злам машини з клавіатури (тримаєш V). Обидва стіки зведені назустріч, миша веде точку дотику:
     // тут видно, де вона зараз (і вібрація від гри, якщо приставка її шле). Уперше за гру — порада про налаштування GTA VI.
     AnyPlayHud {
+        anchors.rightMargin: view.sideW
         id: anyplayHotwire
         z: 101
         edge: "bottom"
@@ -507,6 +512,7 @@ Item {
     // швидкість зв'язку, втрати і рівень якості. У верхній смузі ліворуч; пігулку режиму не перекриває:
     // на вузькому вікні спершу ховає рівень якості, а якщо й так тісно — стає під пігулку.
     AnyPlayHud {
+        anchors.rightMargin: view.sideW
         id: anyplayStats
         z: 49
         edge: "top"; align: "left"
@@ -565,6 +571,7 @@ Item {
     // Мишка під час гри йде в гру, тож кнопки тут немає: клавіша меню відкриває меню одразу на «Продовжити гру».
     // Не показуємо адміну і коли наступна бронь клієнта йде одразу, без перерви (сервер каже «continues»).
     AnyPlayHud {
+        anchors.rightMargin: view.sideW
         id: anyplayEndBanner
         property int tick: 0
         property int mark: 0                 // 10 — уже нагадали перед цим кінцем, 0 — ще ні
@@ -612,15 +619,61 @@ Item {
     // AnyPlay 116: трансляція для друзів — «ЕФІР 3 глядачі» / «КЕРУЄ ДРУГ» угорі праворуч і чат у нижній смузі.
     // Без модуля трансляції (Chiaki.live) нічого не створюється й не показується.
     AnyPlayLiveApi { id: anyplayLiveApi }
+    // 192: увесь чат збоку. Картинку гри звужує вікно (rightInset), а написи поверх гри — anchors.rightMargin: view.sideW
+    Settings { id: livePrefs; category: "anyplay" }
+    property bool sideChatOn: false
+    function readSideChat() { const v = livePrefs.value("liveSideChat", false); sideChatOn = v === true || v === "true"; }
+    function setSideChat(on) { sideChatOn = on; livePrefs.setValue("liveSideChat", on); if (typeof livePrefs.sync === "function") livePrefs.sync(); }
+    readonly property bool sideChat: sideChatOn && anyplayLiveApi.available && anyplayLiveApi.on && !sessionLoading && !sessionError
+    readonly property real sideW: sideChat ? Math.round(Math.min(view.width * 0.25, 380 * anyplayHudK)) : 0
+    onSideChatChanged: if (!sideChat) sideTypingEnd()
+    onAnyplayHudHiddenChanged: if (!anyplayHudHidden) readSideChat()
+    Binding { target: Chiaki.window; property: "rightInset"; value: view.width > 0 ? view.sideW / view.width : 0 }
+    Component.onDestruction: Chiaki.window.rightInset = 0
+    function sideTypingStart() {
+        const p = sideLoader.item;
+        if (!p || p.typing || menuController.open || menuController.closing) return;
+        p.typing = true;
+        view.grabInput(p.field);
+    }
+    function sideTypingEnd() {
+        const p = sideLoader.item;
+        if (!p || !p.typing) return;
+        p.typing = false;
+        view.releaseInput();
+    }
+    // поки пишеш, клацання по грі повертає в неї
+    MouseArea {
+        z: 58
+        anchors.fill: parent
+        enabled: !!sideLoader.item && sideLoader.item.typing
+        visible: enabled
+        onPressed: view.sideTypingEnd()
+    }
+    Loader {
+        id: sideLoader
+        z: 59
+        anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+        width: view.sideW
+        active: view.sideChat
+        sourceComponent: AnyPlayLiveSide {
+            api: anyplayLiveApi
+            k: view.anyplayHudK
+            keys: Chiaki.window.liveChatKeysFree()
+            onDone: view.sideTypingEnd()
+        }
+    }
     Loader {
         z: 60
         anchors.fill: parent
+        anchors.rightMargin: view.sideW
         active: anyplayLiveApi.available
         sourceComponent: AnyPlayLiveHud {
             api: anyplayLiveApi
             fits: view.anyplayHudFits
             k: view.anyplayHudK
             hidden: view.anyplayHudHidden
+            sideOpen: view.sideChat
             onNotice: (label, text, ms) => anyplayHud.show(label, text, ms)
         }
     }
@@ -628,6 +681,7 @@ Item {
     Loader {
         z: 61
         anchors.fill: parent
+        anchors.rightMargin: view.sideW
         active: anyplayLiveApi.available && anyplayLiveApi.on && anyplayLiveApi.canCams
         sourceComponent: AnyPlayLiveCams {
             api: anyplayLiveApi
@@ -1567,6 +1621,7 @@ Item {
                 Chiaki.window.requestOverlayUpdate();
                 return;
             }
+            view.sideTypingEnd();
             if (!menuController.open)
                 view.anyplayMenuPage = anyplayEndBanner.shown ? "extend" : "";
             menuController.toggle();
@@ -1575,6 +1630,18 @@ Item {
         // 191 «Маршрут у грі»: хід і результат над грою
         function onRouteStatus(text, done) {
             anyplayHud.show(qsTr("Маршрут"), text, done ? 5000 : 20000);
+        }
+        // 192: 9 — чат трансляції збоку, 0 — написати в нього (лише поки йде ефір)
+        function onLiveChatRequested(write) {
+            if (!anyplayLiveApi.available || !anyplayLiveApi.on || menuController.open || menuController.closing)
+                return;
+            if (!write)
+                view.setSideChat(!view.sideChatOn);
+            else {
+                if (!view.sideChatOn) view.setSideChat(true);
+                Qt.callLater(view.sideTypingStart);
+            }
+            Chiaki.window.requestOverlayUpdate();
         }
         // 191: клавіша Y або Create + △ — одразу карта GTA VI на весь екран; ще раз (геймпадом) — назад у гру
         function onMapRequested() {
@@ -1626,6 +1693,7 @@ Item {
 
     // AnyPlay: підказка новачку в нижній смузі — де меню, клавіші й вихід (12 с після підключення)
     AnyPlayHud {
+        anchors.rightMargin: view.sideW
         id: anyplayStartHint
         z: 100
         edge: "bottom"

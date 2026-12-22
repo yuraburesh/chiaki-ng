@@ -290,15 +290,21 @@ void AnyPlayRoute::Cancel(const QString &why)
 void AnyPlayRoute::Fail(const QString &text)
 {
 	qCInfo(apRoute).noquote() << "[anyplay-route] стоп:" << text << "кроків" << moves << "fit" << fit.score << fit.s << fit.cx << fit.cy;
-	const bool map_open = step == Step::Locating || step == Step::Moving || step == Step::Settling;
+	// Opening: кнопку вже натиснуто, карта гри саме відкривається — закриваємо, щойно вона відкриється
+	const bool opening = step == Step::Opening;
+	const bool map_open = opening || step == Step::Locating || step == Step::Moving || step == Step::Settling || step == Step::Marking;
+	const int wait = opening ? qMax(0, timer->remainingTime()) : 0;
 	timer->stop();
 	Release();
 	step = Step::Idle;
 	frame_wanted = false;
 	// карта гри відкрита — закрити, щоб клієнт не лишився в меню гри
 	if(map_open)
-		Press(Button(cfg["close"].toString()), 120);
-	Finish(map_open ? 400 : 0);
+		QTimer::singleShot(wait, this, [this]() {
+			if(!Busy())
+				Press(Button(cfg["close"].toString()), 120);
+		});
+	Finish(map_open ? wait + 400 : 0);
 	emit Status(text, true);
 }
 

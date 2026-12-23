@@ -112,11 +112,6 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		pp.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
 		pp.allowedTouchTypes = []
 		view.addGestureRecognizer(pp)
-		// легкий дотик до сенсора пульта нахиляє вибрану картку (як постери в самій Apple TV); довгий свайп — стрілка
-		let pan = UIPanGestureRecognizer(target: self, action: #selector(touchTilt(_:)))
-		pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
-		pan.delegate = self
-		view.addGestureRecognizer(pan)
 
 		// свайпи по сенсорній панелі пульта — як стрілки
 		for (d, n) in [(UISwipeGestureRecognizer.Direction.up, "up"), (.down, "down"), (.left, "left"), (.right, "right")]
@@ -428,17 +423,6 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 
 	@objc private func nextTab() { key("nextTab") }
 
-	@objc private func touchTilt(_ g: UIPanGestureRecognizer)
-	{
-		switch g.state
-		{
-		case .began, .changed:
-			let t = g.translation(in: view)
-			eval("window.__anyplayTvTilt && __anyplayTvTilt(\(max(-1, min(1, t.x / 260))), \(max(-1, min(1, t.y / 260))))")
-		default:
-			eval("window.__anyplayTvTilt && __anyplayTvTilt(0, 0)")
-		}
-	}
 
 	func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 

@@ -24,9 +24,9 @@
     // з дивана бліді написи не читаються: на телевізорі другорядний текст і рамки яскравіші
     'html.anyplay-tv{--mute:#ffffffdb;--faint:#ffffffb8;--edge:#ffffff70;--hair:#ffffff38;--panel:#ffffff17}' +
     '.anyplay-tv :focus{outline:none}' +
-    '.anyplay-tv .tile,.anyplay-tv .btn,.anyplay-tv .row.click,.anyplay-tv .card{transition:transform .26s cubic-bezier(.2,.9,.25,1.15),box-shadow .22s ease}' +
+    '.anyplay-tv .tile,.anyplay-tv .btn,.anyplay-tv .row.click,.anyplay-tv .card{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease}' +
     '.anyplay-tv .tv-focus{position:relative;z-index:6;outline:3px solid #8fe3ff!important;outline-offset:-3px!important;' +
-    'transform:perspective(600px) scale(var(--tv-s,1.1)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));-webkit-font-smoothing:antialiased;' +
+    'transform:scale(var(--tv-s,1.1));-webkit-font-smoothing:antialiased;' +
     'box-shadow:0 18px 38px rgba(0,0,0,.5),0 0 28px rgba(143,227,255,.5),inset 0 0 0 999px rgba(143,227,255,.09)!important}' +
     // кнопки й рядки — менше збільшення; вкладки вгорі — без збільшення (смуга вкладок обрізала б), лише підсвічування
     '.anyplay-tv .btn.tv-focus,.anyplay-tv button.tv-focus:not(.tile){--tv-s:1.07}.anyplay-tv .row.tv-focus{--tv-s:1.03}' +
@@ -48,7 +48,6 @@
       'html.anyplay-tv>body{width:50vw!important;height:50vh!important;min-height:0!important;overflow:hidden!important;transform:scale(2);transform-origin:0 0}' +
       '.anyplay-tv *{-webkit-overflow-scrolling:auto!important;animation:none!important;transition-property:box-shadow,left,background-color,color,border-color!important}' +
       '.anyplay-tv #sheet,.anyplay-tv #mapOv,.anyplay-tv #tv-hint{position:absolute!important}' +
-      '.anyplay-tv .tv-focus{transform:scale(var(--tv-s,1.1)) skewX(calc(var(--ry,0deg) * -.3)) skewY(calc(var(--rx,0deg) * .15))}' +
       '.anyplay-tv .nav button.tv-focus{transform:none}'
     : '');
   (document.head || document.documentElement).appendChild(css);
@@ -110,8 +109,6 @@
     if (!inNav(el)) mem[viewKey()] = lastSig;
     try { el.focus({ preventScroll: true }); } catch (e) {}
     // нахил у бік руху, потім м'яко назад
-    var t = quiet ? [0, 0] : { left: [0, -9], right: [0, 9], up: [9, 0], down: [-9, 0] }[lastDir] || [0, 0];
-    tilt.x = t[1] / 9; tilt.y = -t[0] / 9; tilt.t = Date.now();
     if (!inNav(el) && /^(BUTTON|A|DIV|LABEL)$/.test(el.tagName) && getComputedStyle(el).display !== 'inline') {
       var sh = document.createElement('tv-shine');
       el.appendChild(sh);
@@ -123,26 +120,9 @@
       if (r.top < 80 || r.bottom > innerHeight - 80) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   }
-  // нахил: від руху стрілками, від пальця на сенсорі пульта Apple TV (__anyplayTvTilt) і легке «дихання» вибраної картки
-  var tilt = { x: 0, y: 0, t: 0, touch: false };
-  window.__anyplayTvTilt = function (x, y) {
-    tilt.touch = !(x === 0 && y === 0); tilt.x = Math.max(-1, Math.min(1, +x || 0)); tilt.y = Math.max(-1, Math.min(1, +y || 0)); tilt.t = Date.now();
-  };
-  var reduce = false; try { reduce = matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) {}
-  function frame() {
-    if (cur && !inNav(cur) && !reduce) {
-      var now = Date.now(), age = (now - tilt.t) / 1000, x = tilt.x, y = tilt.y;
-      if (!tilt.touch) { var k = Math.max(0, 1 - age / 0.45); x *= k; y *= k; }   // після руху нахил згасає
-      var w = now / 1000;
-      x += Math.sin(w * 1.3) * 0.22; y += Math.cos(w * 1.05) * 0.17;   // «дихання»
-      cur.style.setProperty('--ry', (x * 10).toFixed(2) + 'deg');
-      cur.style.setProperty('--rx', (y * 10).toFixed(2) + 'deg');
-      var sh = cur.querySelector(':scope > tv-shine');
-      if (sh && tilt.touch) sh.style.setProperty('--shx', (35 + x * 55).toFixed(0) + '%');
-    }
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+  // 23.12 Юрій: нахил за пальцем на сенсорі й «дихання» виглядали як тремтіння екрана — прибрано.
+  // Вибрана картка спокійно більшає й світиться, без руху самої по собі.
+  window.__anyplayTvTilt = function () {};
   function center(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
   // вкладки вгорі: вліво-вправо одразу перемикає вкладку (з малою затримкою, щоб не вантажити кожну проміжну)
   var navTimer = 0;

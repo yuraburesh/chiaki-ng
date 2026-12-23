@@ -30,7 +30,7 @@ enum Cloud
 	static var accounts: [[String: String]]
 	{
 		get { UserDefaults.standard.array(forKey: "accounts") as? [[String: String]] ?? [] }
-		set { UserDefaults.standard.set(newValue, forKey: "accounts") }
+		set { if demoToken == nil { UserDefaults.standard.set(newValue, forKey: "accounts") } }   // демо список акаунтів не чіпає
 	}
 
 	/** Запам'ятати (або оновити) акаунт із цим токеном; той самий id двічі — лишається один */

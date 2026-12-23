@@ -753,7 +753,12 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			{
 				for (i, k) in t.dropFirst(2).split(separator: "-").enumerated()
 				{
-					DispatchQueue.main.asyncAfter(deadline: .now() + 3 + Double(i) * 0.7) { [weak self] in self?.key(String(k)) }
+					// на карті сайт вантажиться довше: перша кнопка за 8 с, далі через 1,5 с
+					let at = isMap ? 8 + Double(i) * 1.5 : 3 + Double(i) * 0.7
+					DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
+						guard let s = self else { return }
+						switch k { case "back": _ = s.back(); case "playpause": s.playPause(); default: s.key(String(k)) }
+					}
 				}
 			}
 			else { eval("typeof go === 'function' && go(\(jsQuote(t)))") }

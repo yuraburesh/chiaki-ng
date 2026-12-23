@@ -596,6 +596,9 @@ final class TVHomeViewController: UIViewController
 		case "nobooking": state = "wait"
 		case "play", "game", "menu": state = "play"; session["next"] = ["start": now - hour, "end": now + 2 * hour]
 		case "other": state = "other_device"; session["otherDevice"] = "iPhone (27.2)"; session["canTakeover"] = true
+		case let w where w.hasPrefix("map"):
+			// карта GTA VI: «map:k-right-ok-out-back*3» — кнопки пульта по черзі, карту відкрити й закрити 3 рази
+			state = "play"; session["next"] = ["start": now - hour, "end": now + 2 * hour]
 		case let w where w.hasPrefix("web"):
 			// сторінка програми: гра йде, бронь до вечора, баланс
 			state = "play"; session["next"] = ["start": now - hour, "end": now + 2 * hour]
@@ -610,6 +613,23 @@ final class TVHomeViewController: UIViewController
 				self?.show(g, animated: false)
 			}
 		}
+		if d.hasPrefix("map")
+		{
+			var steps = d.hasPrefix("map:") ? String(d.dropFirst(4)) : ""
+			var times = 1
+			if let star = steps.lastIndex(of: "*") { times = max(1, Int(steps[steps.index(after: star)...]) ?? 1); steps = String(steps[..<star]) }
+			DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.demoMap(steps, times) }
+		}
+	}
+
+	/** Знімки карти: відкрити, натиснути кнопки, після «back» відкрити знову (перевірка пам'яті) */
+	private func demoMap(_ steps: String, _ left: Int)
+	{
+		guard left > 0, let u = URL(string: "https://gta6map.io/" + (I18n.choice == "uk" || I18n.choice == "auto" ? "ru" : I18n.choice)) else { return }
+		let w = TVWebController(.map(u), host: nil)
+		w.demoTab = steps
+		w.onClose = { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self?.demoMap(steps, left - 1) } }
+		show(w)
 	}
 }
 

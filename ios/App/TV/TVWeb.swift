@@ -257,7 +257,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	static let fit: Fit = {
 		let a = ProcessInfo.processInfo.arguments
 		if let i = a.firstIndex(of: "-tvfit"), i + 1 < a.count, let f = Fit(rawValue: a[i + 1]) { return f }
-		return .fixed
+		// x2: заміри на Apple TV 4K (23.12) — край літери 1,5 px проти 3 px у fixed і transform
+		return .x2
 	}()
 	/** Рядок перевірки внизу екрана: лише в симуляторі (знімки CI) або з -tvdebug, у звичайній програмі його немає */
 	#if targetEnvironment(simulator)

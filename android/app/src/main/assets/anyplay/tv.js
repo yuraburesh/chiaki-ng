@@ -23,6 +23,8 @@
     '.anyplay-tv *{cursor:none!important}' +
     // з дивана бліді написи не читаються: на телевізорі другорядний текст і рамки яскравіші
     'html.anyplay-tv{--mute:#ffffffdb;--faint:#ffffffb8;--edge:#ffffff70;--hair:#ffffff38;--panel:#ffffff17}' +
+    // вкладки вгорі щільніші (усі 7 вміщаються будь-якою мовою поруч з іменем) і яскравіші
+    '.anyplay-tv .nav button{padding-left:7px!important;padding-right:7px!important;letter-spacing:.7px!important;opacity:.82}.anyplay-tv .nav button.on{opacity:1}' +
     '.anyplay-tv :focus{outline:none}' +
     '.anyplay-tv .tile,.anyplay-tv .btn,.anyplay-tv .row.click,.anyplay-tv .card{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease}' +
     '.anyplay-tv .tv-focus{position:relative;z-index:6;outline:3px solid #8fe3ff!important;outline-offset:-3px!important;' +

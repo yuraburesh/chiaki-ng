@@ -100,6 +100,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		web.navigationDelegate = self
 		view.addSubview(web)
 		quietWebGestures()
+		sharpenEngine()
 
 		// OK на пульті й A на геймпаді. Окремий розпізнавач: інакше натискання забирав сам веб-перегляд і нічого не натискалось
 		let ok = UITapGestureRecognizer(target: self, action: #selector(selectTap))
@@ -276,6 +277,35 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		sharpen(web, UIScreen.main.scale * k)
 	}
 
+	/** Рушій сторінки (старий WebKit) малює в роздільності екрана; сторінку ми збільшуємо вдвічі (transform), тож без цього
+	 *  текст мильний (23.12, фото Юрія). Кажемо рушію, що екран удвічі щільніший: він малює все вдвічі детальніше. */
+	private(set) var engineScale = "-"
+	private func sharpenEngine()
+	{
+		let want = UIScreen.main.scale * (TVWebController.fit == .transform ? max(1, view.bounds.width / 960) : 1)
+		guard let ui = web.subviews.first(where: { $0.responds(to: NSSelectorFromString("stringByEvaluatingJavaScriptFromString:")) }) else { engineScale = "no-ui"; return }
+		var found: NSObject?
+		for docSel in ["_browserView", "_documentView"]
+		{
+			let ds = NSSelectorFromString(docSel)
+			guard ui.responds(to: ds), let doc = ui.perform(ds)?.takeUnretainedValue() as? NSObject else { continue }
+			for ws in ["_wakWindow", "wakWindow"] where doc.responds(to: NSSelectorFromString(ws))
+			{
+				found = doc.perform(NSSelectorFromString(ws))?.takeUnretainedValue() as? NSObject
+				if found != nil { break }
+			}
+			if found == nil, doc.responds(to: NSSelectorFromString("webView")), let wv = doc.perform(NSSelectorFromString("webView"))?.takeUnretainedValue() as? NSObject,
+			   wv.responds(to: NSSelectorFromString("window"))
+			{
+				found = wv.perform(NSSelectorFromString("window"))?.takeUnretainedValue() as? NSObject
+			}
+			if found != nil { break }
+		}
+		guard let w = found, w.responds(to: NSSelectorFromString("setScreenScale:")) else { engineScale = found == nil ? "no-wak" : "no-setter"; return }
+		w.setValue(want, forKey: "screenScale")
+		engineScale = String(describing: w.value(forKey: "screenScale") ?? "?")
+	}
+
 	/** Збільшена сторінка не має бути розмитою: малюємо її шари з більшою роздільністю */
 	private func sharpen(_ v: UIView, _ scale: CGFloat)
 	{
@@ -288,7 +318,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	{
 		switch TVWebController.fit
 		{
-		case .transform: viewDidLayoutSubviews()
+		case .transform: viewDidLayoutSubviews(); sharpenEngine()
 		case .zoom:
 			web.scrollView.minimumZoomScale = 0.5
 			web.scrollView.maximumZoomScale = 4
@@ -602,7 +632,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
 				guard let s = self else { return }
 				let m = (s.evalNow("innerWidth+'×'+innerHeight+' cw '+document.documentElement.clientWidth+' dpr '+devicePixelRatio+' zoom '+(document.documentElement.style.zoom||'-')+' mh560 '+matchMedia('(max-height:560px)').matches+' '+document.documentElement.lang") ?? "?")
-					+ " fit \(TVWebController.fit.rawValue) zs \(s.web.scrollView.zoomScale)"
+					+ " fit \(TVWebController.fit.rawValue) zs \(s.web.scrollView.zoomScale) wak \(s.engineScale)"
 				let l = UILabel()
 				l.text = m
 				l.font = .systemFont(ofSize: 18)

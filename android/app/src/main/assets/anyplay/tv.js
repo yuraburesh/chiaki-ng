@@ -16,6 +16,10 @@
   // стиль: вибране піднімається до тебе, як картка в руці: більше, з тінню, легким 3D-нахилом і відблиском.
   // Нахил іде за рухом (стрілка вправо — картка повертається вправо), а потім картка ледь «дихає», поки вибрана.
   var X2 = window.__anyplayTvScale === 2;
+  // розмір екрана в пікселях вікна (getBoundingClientRect рахує в них). На Apple TV (x2) innerWidth/innerHeight
+  // сторінці підмінено на половину (див. TVWeb tvStart), тож беремо розмір кореня
+  function VW() { return document.documentElement.clientWidth || innerWidth; }
+  function VH() { return document.documentElement.clientHeight || innerHeight; }
   var css = document.createElement('style');
   css.textContent =
     // на великому екрані (1080p у пікселях сторінки) — трохи більше, щоб читалось з дивана; Android TV і так дає 960×540
@@ -29,7 +33,9 @@
     '.anyplay-tv .tile,.anyplay-tv .btn,.anyplay-tv .row.click,.anyplay-tv .card{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease}' +
     // рамка вибраного — тінню, а не outline: тінь іде по заокругленню кутів (outline на Apple TV давав квадратні кути, 23.12)
     '.anyplay-tv .tv-focus{outline:none!important;transform:scale(var(--tv-s,1.1));-webkit-font-smoothing:antialiased;' +
-    'box-shadow:0 0 0 3px #8fe3ff,0 14px 30px rgba(0,0,0,.45),0 0 22px rgba(143,227,255,.45),inset 0 0 0 999px rgba(143,227,255,.09)!important}' +
+    // рамка всередині (inset): її не обрізає смуга вкладок чи список з прокруткою (CRM, 23.12)
+    'box-shadow:inset 0 0 0 3px #8fe3ff,0 14px 30px rgba(0,0,0,.45),0 0 22px rgba(143,227,255,.45),inset 0 0 0 999px rgba(143,227,255,.09)!important}' +
+    '.anyplay-tv [role=tab].tv-focus,.anyplay-tv #nav button.tv-focus{--tv-s:1;transform:none;background:rgba(143,227,255,.16);border-radius:10px}' +
     // кнопки й рядки — менше збільшення; вкладки вгорі — без збільшення (смуга вкладок обрізала б), лише підсвічування
     '.anyplay-tv .btn.tv-focus,.anyplay-tv button.tv-focus:not(.tile){--tv-s:1.07}.anyplay-tv .row.tv-focus{--tv-s:1.03}' +
     '.anyplay-tv .nav button.tv-focus{--tv-s:1;transform:none;opacity:1;background:rgba(143,227,255,.16);border-radius:10px;box-shadow:0 0 18px rgba(143,227,255,.45)!important}' +
@@ -49,6 +55,26 @@
       '.anyplay-tv .nav button.tv-focus{transform:none}'
     : '');
   (document.head || document.documentElement).appendChild(css);
+  // x2: сторінка займає півекрана в пікселях вікна (50vw×50vh, потім scale 2), тож vh і vw у стилях сторінки вдвічі менші
+  function halveVp() {
+    var re = /(-?\d*\.?\d+)(d|s|l)?(vh|vw|vmin|vmax)\b/g;
+    var fix = function (t) { return t.replace(re, function (m, n, p, u) { return (+n / 2) + (p || '') + u; }); };
+    var walk = function (rules) {
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.cssRules && !r.style) walk(r.cssRules);
+        else if (r.style && /v(h|w|min|max)\b/.test(r.style.cssText)) r.style.cssText = fix(r.style.cssText);
+      }
+    };
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      var sh = document.styleSheets[i];
+      if (halved.indexOf(sh) >= 0 || sh.ownerNode === css) continue;
+      halved.push(sh);
+      try { walk(sh.cssRules); } catch (e) {}
+    }
+  }
+  var halved = [];
+  if (X2) { halveVp(); addEventListener('load', halveVp); }
   document.documentElement.classList.add('anyplay-tv');
 
   // що можна вибрати пультом
@@ -57,7 +83,7 @@
     if (!el || el.disabled) return false;
     var r = el.getBoundingClientRect();
     if (r.width < 6 || r.height < 6) return false;
-    if (r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) {
+    if (r.bottom < 0 || r.right < 0 || r.top > VH() || r.left > VW()) {
       // поза екраном теж можна, якщо сторінка прокручується; але не приховане
     }
     var s = getComputedStyle(el);
@@ -65,8 +91,8 @@
     // прозоре — сховане, якщо лише не з'являється саме зараз (картки виринають після оновлення екрана)
     if (+s.opacity === 0 && !(el.getAnimations && el.getAnimations({ subtree: false }).length)) return false;
     // елемент має бути зверху (не під модальним вікном)
-    var cx = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), cy = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
-    if (r.top >= 0 && r.bottom <= innerHeight) {
+    var cx = Math.min(Math.max(r.left + r.width / 2, 1), VW() - 1), cy = Math.min(Math.max(r.top + r.height / 2, 1), VH() - 1);
+    if (r.top >= 0 && r.bottom <= VH()) {
       var top = document.elementFromPoint(cx, cy);
       if (top && top !== el && !el.contains(top) && !top.contains(el)) return false;
     }
@@ -95,7 +121,19 @@
     for (var i = 0; i < list.length; i++) if (sig(list[i]) === sg) return list[i];
     return null;
   }
-  var lastSig = '', mem = {};
+  var lastSig = '', mem = {}, lastPos = null;
+  // кнопка, що зникла (список перемальовано, наприклад відкрили чат у CRM): найближча до місця, де вона була,
+  // але не вкладки вгорі — інакше фокус «стрибав» на першу вкладку
+  function nearest(l) {
+    if (!lastPos) return null;
+    var best = null, bd = 1e12;
+    for (var i = 0; i < l.length; i++) {
+      if (inNav(l[i])) continue;
+      var r = l[i].getBoundingClientRect(), dx = r.left + r.width / 2 - lastPos.x, dy = r.top + r.height / 2 - lastPos.y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = l[i]; }
+    }
+    return best;
+  }
   function viewKey() { try { if (typeof view === 'string') return view; } catch (e) {} return location.pathname + location.hash; }
   function inNav(el) { return !!(el && el.closest && el.closest('#nav')); }
   function focusEl(el, noScroll, quiet) {
@@ -104,11 +142,12 @@
     if (!el) return;
     el.classList.add('tv-focus');
     lastSig = sig(el);
+    try { var lr = el.getBoundingClientRect(); lastPos = { x: lr.left + lr.width / 2, y: lr.top + lr.height / 2 }; } catch (e) {}
     if (!inNav(el)) mem[viewKey()] = lastSig;
     try { el.focus({ preventScroll: true }); } catch (e) {}
     if (!noScroll) {
       var r = el.getBoundingClientRect();
-      if (r.top < 80 || r.bottom > innerHeight - 80) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (r.top < 80 || r.bottom > VH() - 80) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   }
   // 23.12 Юрій: нахил за пальцем на сенсорі й «дихання» виглядали як тремтіння екрана — прибрано.
@@ -263,7 +302,7 @@
       if (same) { focusEl(same, true, true); return; }
     }
     // екран оновився (картки перемальовано): лишаємось на тій самій кнопці, інакше там, де були в цій вкладці
-    if (!cur && !playing) { clearTimeout(mo.t); mo.t = setTimeout(function () { if (!cur) { var l = items(); if (l.length) focusEl(bySig(lastSig, l) || bySig(mem[viewKey()], l) || first(l), true); } }, 200); }
+    if (!cur && !playing) { clearTimeout(mo.t); mo.t = setTimeout(function () { if (!cur) { var l = items(); if (l.length) focusEl(bySig(lastSig, l) || bySig(mem[viewKey()], l) || nearest(l) || first(l), true); } }, 200); }
   }).observe(document.documentElement, { childList: true, subtree: true });
   var mo = {};
   function isShine(n) { return n.nodeName === 'TV-SHINE'; }

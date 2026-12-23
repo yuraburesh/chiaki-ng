@@ -172,7 +172,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	private func showMapHint()
 	{
 		let l = UILabel()
-		l.attributedText = TV.paragraph(tr("Стрілки — рухати карту, OK — ближче, ⏯ — далі, «Назад» — закрити"), size: 26, color: TV.ink, align: .center)
+		l.attributedText = TV.paragraph(tr("Стрілки — рухати карту, OK — ближче, ⏯ — далі, «Назад» — закрити").textGlyphs, size: 26, color: TV.ink, align: .center)
 		l.backgroundColor = TV.rgb(0x221d2e, 0.85)
 		l.layer.cornerRadius = 22
 		l.layer.masksToBounds = true
@@ -185,7 +185,9 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 
 	/** Позначка «телевізор» і масштаб сторінки: до будь-якого скрипту сторінки */
 	/** -tvfit x2: сторінка завширшки 960 збільшує себе сама (CSS scale у tv.js), рушій малює текст у повній роздільності */
-	private static var tvStart: String { (fit == .x2 ? "window.__anyplayTvScale = 2;\n" : "") + tvStartBody }
+	private static var tvStart: String { (fit == .x2 ? x2Start : "") + tvStartBody }
+	/** x2: сторінка вважає вікно вдвічі меншим (960×540), як і є в її пікселях: innerWidth/innerHeight — половина */
+	private static let x2Start = "window.__anyplayTvScale = 2;try{['innerWidth','innerHeight'].forEach(function(k,i){Object.defineProperty(window,k,{configurable:true,get:function(){var e=document.documentElement;return Math.round((i?e.clientHeight:e.clientWidth)/2);}});});}catch(e){}\n"
 	private static let tvStartBody = """
 	(function(){
 	  window.__anyplayTvApp = true;

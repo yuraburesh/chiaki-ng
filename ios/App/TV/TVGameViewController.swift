@@ -311,7 +311,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		if !GamepadInput.shared.connected && !remoteHinted
 		{
 			remoteHinted = true
-			showHint(tr("Пульт: клік по краю — стрілки, у центрі — ✕, ⏯ — ○, «Назад» — меню AnyPlay"), long: true)
+			showHint(tr("Пульт: клік по краю — стрілки, у центрі — ✕, ⏯ — ○, «Назад» — меню AnyPlay").textGlyphs, long: true)
 		}
 		Haptics.shared.resetTriggers()
 		heartbeat()
@@ -793,9 +793,9 @@ final class TVGameMenu: UIView
 		list.spacing = 20
 		leftL.textAlignment = .center
 		hint.numberOfLines = 0
-		hint.attributedText = TV.paragraph(tr("Пульт: клік по краю — стрілки, у центрі — ✕, ⏯ — ○, «Назад» — це меню. Геймпад: Create і Options разом"), size: 24, color: TV.faint, align: .center)
+		hint.attributedText = TV.paragraph(tr("Пульт: клік по краю — стрілки, у центрі — ✕, ⏯ — ○, «Назад» — це меню. Геймпад: Create і Options разом").textGlyphs, size: 24, color: TV.faint, align: .center)
 		NSLayoutConstraint.activate([panel.centerXAnchor.constraint(equalTo: centerXAnchor), panel.centerYAnchor.constraint(equalTo: centerYAnchor),
-			panel.widthAnchor.constraint(equalToConstant: 760),
+			panel.widthAnchor.constraint(equalToConstant: 900),
 			col.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 60), col.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -60),
 			col.topAnchor.constraint(equalTo: panel.topAnchor, constant: 54), col.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -48)])
 		refresh()

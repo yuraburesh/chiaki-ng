@@ -288,3 +288,9 @@ final class QRView: UIView
 		img.alpha = text == nil ? 0 : 1
 	}
 }
+
+extension String
+{
+	/** ⏯ ✕ ○ як звичайні знаки тексту, а не кольорові емодзі (23.12: ⏯ у підказці вибивався зі стилю) */
+	var textGlyphs: String { replacingOccurrences(of: "⏯", with: "⏯\u{FE0E}") }
+}

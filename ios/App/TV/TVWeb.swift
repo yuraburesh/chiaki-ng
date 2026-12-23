@@ -39,6 +39,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		case app(String)
 		/** сторінка нашого сервера (/app/…) */
 		case server(String)
+		/** карта GTA VI (gta6map.io) на весь екран: керування пультом через скрипт керування з нашого сервера */
+		case map(URL)
 	}
 
 	let kind: Kind
@@ -61,6 +63,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	required init?(coder: NSCoder) { fatalError() }
 
 	private var isApp: Bool { if case .app = kind { return true }; return false }
+	private var isMap: Bool { if case .map = kind { return true }; return false }
 
 	override func viewDidLoad()
 	{
@@ -73,9 +76,12 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		handler = h
 		uc.add(h, name: "anyplaytv")
 		// Без localStorage/sessionStorage тут: старий рушій Apple TV зависає (білий екран), якщо сховище чіпають на самому старті
-		uc.addUserScript(WKUserScript(source: TVWebController.tvStart, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+		// карта сама на 1920 точок, без збільшення сторінки (x2 робив її завеликою, 23.12)
+		uc.addUserScript(WKUserScript(source: isMap ? TVWebController.tvStartBody : TVWebController.tvStart, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 		switch kind
 		{
+		case .map:
+			uc.addUserScript(WKUserScript(source: TVWebController.mapControl, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
 		case .app:
 			uc.add(h, name: "anyplay")
 			uc.addUserScript(WKUserScript(source: TVWebController.shim(initial: state()), injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -107,8 +113,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		ok.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
 		ok.allowedTouchTypes = []
 		view.addGestureRecognizer(ok)
-		// Play/Pause на пульті — наступна вкладка
-		let pp = UITapGestureRecognizer(target: self, action: #selector(nextTab))
+		// ⏯ на пульті: на карті — віддалити
+		let pp = UITapGestureRecognizer(target: self, action: #selector(playPause))
 		pp.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
 		pp.allowedTouchTypes = []
 		view.addGestureRecognizer(pp)
@@ -136,7 +142,45 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			}
 		case .server(let path):
 			if path.hasPrefix("/app/"), !path.contains(".."), let u = URL(string: Cloud.server + path) { web.load(URLRequest(url: u)) }
+		case .map(let u):
+			web.load(URLRequest(url: u))
+			showMapHint()
 		}
+	}
+
+	/** Скрипт керування картою з нашого сервера (той самий, що на телефоні й комп'ютері) */
+	private static var mapControl: String
+	{
+		let srv = jsQuote(Cloud.server), lang = jsQuote(I18n.choice == "auto" ? (Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "uk") : I18n.choice)
+		return "(function(){try{if(!/(^|\\.)gta6map\\.io$/.test(location.hostname)||window.__anyplayLoad)return;window.__anyplayLoad=1;var S=\(srv),L=\(lang);"
+			+ "var s=document.createElement('script');s.src=S+'/app/gta6map/control.js?lang='+encodeURIComponent(L)+'&host=tv&api='+encodeURIComponent(S)+'&v='+Math.floor(Date.now()/36e5);"
+			+ "(document.head||document.documentElement).appendChild(s)}catch(e){}})();"
+	}
+
+	/** Пульт на карті: стрілки — рухати, OK — ближче, ⏯ — далі (скрипт керування слухає повідомлення й клавіші) */
+	private func mapKey(_ n: String)
+	{
+		switch n
+		{
+		case "up", "down", "left", "right": eval("window.postMessage({anyplayMapPad:\(jsQuote(n))},'*')")
+		case "ok": eval("dispatchEvent(new KeyboardEvent('keydown',{key:'+',code:'NumpadAdd',bubbles:true}))")
+		case "out": eval("dispatchEvent(new KeyboardEvent('keydown',{key:'-',code:'NumpadSubtract',bubbles:true}))")
+		default: break
+		}
+	}
+
+	private func showMapHint()
+	{
+		let l = UILabel()
+		l.attributedText = TV.paragraph(tr("Стрілки — рухати карту, OK — ближче, ⏯ — далі, «Назад» — закрити"), size: 26, color: TV.ink, align: .center)
+		l.backgroundColor = TV.rgb(0x221d2e, 0.85)
+		l.layer.cornerRadius = 22
+		l.layer.masksToBounds = true
+		l.translatesAutoresizingMaskIntoConstraints = false
+		view.addSubview(l)
+		NSLayoutConstraint.activate([l.centerXAnchor.constraint(equalTo: view.centerXAnchor), l.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -50),
+			l.widthAnchor.constraint(equalToConstant: 1100), l.heightAnchor.constraint(equalToConstant: 64)])
+		UIView.animate(withDuration: 0.6, delay: 7, options: [], animations: { l.alpha = 0 }) { _ in l.removeFromSuperview() }
 	}
 
 	/** Позначка «телевізор» і масштаб сторінки: до будь-якого скрипту сторінки */
@@ -397,6 +441,20 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		key("ok")
 	}
 
+	/** Під грою чи іншим екраном сторінку не малюємо: головний потік вільний для гри (журнал падіння 23.12: під час гри
+	 *  головний потік верстав сторінку) */
+	override func viewWillAppear(_ animated: Bool)
+	{
+		super.viewWillAppear(animated)
+		web?.isHidden = false
+	}
+
+	override func viewDidDisappear(_ animated: Bool)
+	{
+		super.viewDidDisappear(animated)
+		if presentedViewController != nil { web?.isHidden = true }
+	}
+
 	override func viewDidAppear(_ animated: Bool)
 	{
 		super.viewDidAppear(animated)
@@ -422,7 +480,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		key(n)
 	}
 
-	@objc private func nextTab() { key("nextTab") }
+	/** ⏯ на пульті: на карті — віддалити. На сторінці програми нічого: випадкові натискання перемикали вкладки (23.12) */
+	@objc private func playPause() { if isMap { mapKey("out") } }
 
 
 	func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
@@ -472,7 +531,11 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 
 	@objc private func swipe(_ g: UISwipeGestureRecognizer) { if let n = g.name { key(n) } }
 
-	private func key(_ n: String) { eval("window.__anyplayTvKey && window.__anyplayTvKey(\(jsQuote(n)))") }
+	private func key(_ n: String)
+	{
+		if isMap { mapKey(n); return }
+		eval("window.__anyplayTvKey && window.__anyplayTvKey(\(jsQuote(n)))")
+	}
 
 	/** Одразу виконати JS і отримати відповідь (FakeWebKit виконує лише пізніше, а «Назад» треба вирішити зараз) */
 	private func evalNow(_ js: String) -> String?
@@ -485,7 +548,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	/** «Назад»: спершу сторінка (вікно, вкладка). Інакше сторінку сервера закриваємо, а на головній — false (системі) */
 	private func back() -> Bool
 	{
-		if evalNow("(window.__anyplayTvKey && window.__anyplayTvKey('back') === true) ? '1' : '0'") == "1" { return true }
+		if !isMap, evalNow("(window.__anyplayTvKey && window.__anyplayTvKey('back') === true) ? '1' : '0'") == "1" { return true }
 		if case .app(let page) = kind, page == "home" { return false }
 		close()
 		return true
@@ -637,6 +700,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		if let f = action.targetFrame, !f.isMainFrame { decisionHandler(.allow); return }
 		// свої сторінки сервера — тут же
 		if let o = URLComponents(string: Cloud.server), u.scheme == o.scheme, u.host == o.host, u.path.hasPrefix("/app/") { decisionHandler(.allow); return }
+		// карта: сторінки самого сайту карти — тут же
+		if isMap, u.scheme == "https", let h = u.host, h == "gta6map.io" || h.hasSuffix(".gta6map.io") { decisionHandler(.allow); return }
 		decisionHandler(.cancel)
 		openLink(u.absoluteString)
 	}

@@ -27,16 +27,12 @@
     '.anyplay-tv .nav button{padding-left:7px!important;padding-right:7px!important;letter-spacing:.7px!important;opacity:.82}.anyplay-tv .nav button.on{opacity:1}' +
     '.anyplay-tv :focus{outline:none}' +
     '.anyplay-tv .tile,.anyplay-tv .btn,.anyplay-tv .row.click,.anyplay-tv .card{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease}' +
-    '.anyplay-tv .tv-focus{position:relative;z-index:6;outline:3px solid #8fe3ff!important;outline-offset:-3px!important;' +
-    'transform:scale(var(--tv-s,1.1));-webkit-font-smoothing:antialiased;' +
-    'box-shadow:0 18px 38px rgba(0,0,0,.5),0 0 28px rgba(143,227,255,.5),inset 0 0 0 999px rgba(143,227,255,.09)!important}' +
+    // рамка вибраного — тінню, а не outline: тінь іде по заокругленню кутів (outline на Apple TV давав квадратні кути, 23.12)
+    '.anyplay-tv .tv-focus{outline:none!important;transform:scale(var(--tv-s,1.1));-webkit-font-smoothing:antialiased;' +
+    'box-shadow:0 0 0 3px #8fe3ff,0 14px 30px rgba(0,0,0,.45),0 0 22px rgba(143,227,255,.45),inset 0 0 0 999px rgba(143,227,255,.09)!important}' +
     // кнопки й рядки — менше збільшення; вкладки вгорі — без збільшення (смуга вкладок обрізала б), лише підсвічування
     '.anyplay-tv .btn.tv-focus,.anyplay-tv button.tv-focus:not(.tile){--tv-s:1.07}.anyplay-tv .row.tv-focus{--tv-s:1.03}' +
     '.anyplay-tv .nav button.tv-focus{--tv-s:1;transform:none;opacity:1;background:rgba(143,227,255,.16);border-radius:10px;box-shadow:0 0 18px rgba(143,227,255,.45)!important}' +
-    // відблиск: світла смуга, що пробігає карткою при виборі й рухається за нахилом
-    'tv-shine{position:absolute;inset:0;border-radius:inherit;pointer-events:none;overflow:hidden;z-index:7}' +
-    'tv-shine::before{content:"";position:absolute;top:-60%;bottom:-60%;width:45%;left:var(--shx,-60%);transform:rotate(18deg);' +
-    'background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0));transition:left .7s cubic-bezier(.2,.8,.2,1)}' +
     // підказка керування внизу
     '#tv-hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;padding:7px 16px;border-radius:999px;background:rgba(20,14,34,.82);' +
     'color:#f5f3f7;font:500 13px/1.3 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .5s;pointer-events:none}' +
@@ -110,13 +106,6 @@
     lastSig = sig(el);
     if (!inNav(el)) mem[viewKey()] = lastSig;
     try { el.focus({ preventScroll: true }); } catch (e) {}
-    // нахил у бік руху, потім м'яко назад
-    if (!inNav(el) && /^(BUTTON|A|DIV|LABEL)$/.test(el.tagName) && getComputedStyle(el).display !== 'inline') {
-      var sh = document.createElement('tv-shine');
-      el.appendChild(sh);
-      if (quiet) sh.style.setProperty('--shx', '130%');
-      else requestAnimationFrame(function () { requestAnimationFrame(function () { sh.style.setProperty('--shx', '130%'); }); });
-    }
     if (!noScroll) {
       var r = el.getBoundingClientRect();
       if (r.top < 80 || r.bottom > innerHeight - 80) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -139,7 +128,7 @@
     focusEl(l[j], true);
     try { l[j].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
     clearTimeout(navTimer);
-    var b = l[j]; navTimer = setTimeout(function () { if (cur === b) b.click(); }, 260);
+    var b = l[j]; navTimer = setTimeout(function () { if (cur === b) b.click(); }, 450);
     return true;
   }
   // з вкладок униз — туди, де був у цій вкладці востаннє, інакше на головну кнопку

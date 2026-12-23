@@ -1537,6 +1537,8 @@ function renderSide(){
   tiles.push(
     ['data-tab="quality"', 'pic', T('Картинка'), ['', String(q.name || T('Авто')).replace(/^Авто: /, '')]],
     ['data-tab="feel"', 'vib', T('Стіки'), ['', T('і вібрація')]]);
+  // Apple TV: стіки й вібрація телефона там ні до чого (23.12, Юрій)
+  if(H.platform === 'tvos') tiles.pop();
   // кнопки на екрані є лише на телефоні й планшеті (на Apple TV грають геймпадом)
   if(H.platform !== 'tvos') tiles.splice(tiles.length - 1, 0, ['data-act="layout" data-arg="map"', 'pad', T('Джойстик'), ['', T('на екрані')]]);
   if(!H.admin) tiles.push(['data-tab="psn"', 'psn', T('Мій PSN'), psn]);
@@ -2392,13 +2394,20 @@ function gtaGroup(k){
   return 4;
 }
 const GTA_GROUPS = [T('Курки й бампери'), T('Кнопки ✕ ○ □ △'), T('Стіки (натиснути)'), T('Стрілки'), T('Комбінації та інше')];
+// Apple TV: як грати пультом і геймпадом (TVGameViewController.watchRemotes)
+const TV_HELP = [T('Пульт Apple TV у грі'), [
+  [['◀ ▶ ▲ ▼'], T('Клік по краю сенсора або свайп — стрілки приставки')],
+  [[T('Центр')], T('Клік у центрі сенсора — ✕ (вибрати)')],
+  [['⏯'], T('Кнопка «Відтворити» — ○ (назад)')],
+  [[T('Назад')], T('Меню AnyPlay: кнопки PS, Options, △, □, якість і «Вийти з гри»')],
+  [[T('Геймпад')], T('Для самої гри підключи геймпад PlayStation чи Xbox у Налаштуваннях Apple TV → Пульти й пристрої. Меню AnyPlay на геймпаді: Create і Options разом')]]];
 function helpCard(title, rows){
   return '<div class="hcard"><p class="cap">' + esc(title) + '</p>' + rows.map(r => '<div class="hrow"><span class="hk">' + r[0].map(keyChip).join('') + '</span><span class="ht">' + esc(r[1]) + '</span></div>').join('') + '</div>';
 }
 function renderGta(){
   const el = $('helpBody'); if(!el) return;
   let h = '<div class="hseg">' + segHtml('gg', ['GTA VI', 'GTA V', T('Приставка')], ['gta6', 'gta5', 'ps'].indexOf(gtaGame)) + '</div>';
-  if(gtaGame === 'ps') h += '<div class="hgrid">' + HELP.concat(APPLE ? [KEYS_IOS] : []).map(c => helpCard(c[0], c[1])).join('') + '</div>';
+  if(gtaGame === 'ps') h += '<div class="hgrid">' + (H.platform === 'tvos' ? [TV_HELP, HELP[0], HELP[1]] : HELP.concat(APPLE ? [KEYS_IOS] : [])).map(c => helpCard(c[0], c[1])).join('') + '</div>';
   else {
     const modes = GTA[gtaGame]; if(gtaMode >= modes.length) gtaMode = 0;
     h += '<div class="hseg">' + segHtml('gm', modes.map(m => m[0]), gtaMode) + '</div>';
@@ -3269,7 +3278,12 @@ document.addEventListener('click', e => {
 // ── запуск ──
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-tab]'); if(!t) return;
-  if(t.dataset.act === 'gtamap'){ haptic(); mapShow(); return; }
+  if(t.dataset.act === 'gtamap'){
+    haptic();
+    // Apple TV: карта окремим екраном на повну роздільність, керування пультом (у рамці там скрипт керування не працює)
+    if(H.platform === 'tvos'){ const l = String(window.LANG || 'uk'), own = ['ru', 'pl', 'de', 'es', 'pt', 'fr', 'it', 'ja', 'ko']; act('gtamap', 'https://gta6map.io/' + (l === 'uk' ? 'ru' : own.includes(l) ? l : '')); return; }
+    mapShow(); return;
+  }
   if(t.dataset.act === 'support'){ haptic(); if(native && native.page) native.page('/app/support.html'); else act('bot'); return; }
   if(t.dataset.act){ haptic(); act(t.dataset.act, t.dataset.arg); }
   else if(t.dataset.tab){ haptic(); goTab(t.dataset.tab, t.dataset.sub); }

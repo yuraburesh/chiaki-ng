@@ -714,6 +714,9 @@ extension TVHomeViewController: TVWebHost
 		case "bot": web?.openLink(Cloud.botURL)
 		case "update": showUpdateHelp()
 		case "crm": if isAdmin { show(TVWebController(.server("/app/admin.html"), host: nil)) }
+		case "gtamap":
+			// карта GTA VI окремим екраном на повну роздільність (керування пультом — TVWebController.mapKey)
+			if let u = URL(string: arg), u.scheme == "https", u.host == "gta6map.io" { show(TVWebController(.map(u), host: nil)) }
 		case "adminState": web?.eval("window.__anyplayAdmin && window.__anyplayAdmin(\(jsQuote(jsonText(["kind": "state", "online": ""]))))")
 		case "adminPsnLogin", "adminLink", "adminSharedLink":
 			let kind = name == "adminPsnLogin" ? "login" : name

@@ -140,20 +140,93 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		layoutHud()
 	}
 
-	// ── пульт Apple TV: «Назад» (Menu) і кнопка «Відтворити» відкривають меню AnyPlay ──
+	// ── пульт Apple TV керує приставкою (23.12: Юрій підключався, а керувати й вийти не міг) ──
+	// клік по краю сенсора — стрілка (D-pad), клік у центрі — ✕, свайп — стрілка, ⏯ — ○, «Назад» — меню AnyPlay.
 	@objc private func controllerConnected(_ n: Notification) { watchRemotes() }
+
+	private var remoteButtons: UInt32 = 0
+	private var remoteClickBtn: UInt32 = 0
+	private var touchFirst: CGPoint?
+	private var touchLast = CGPoint.zero
+	private var touchClicked = false
+	private var menuClosedAt = Date.distantPast
+	private var remoteHinted = false
 
 	private func watchRemotes()
 	{
 		for c in GCController.controllers() where c.extendedGamepad == nil
 		{
 			guard let m = c.microGamepad else { continue }
+			m.reportsAbsoluteDpadValues = true
+			m.allowsRotation = false
 			m.buttonMenu.pressedChangedHandler = { [weak self] _, _, pressed in
-				// відкриває меню; закриває його «Назад» через UIKit (pressesBegan), поки меню відкрите
+				// відкриває меню; закриває його «Назад» через UIKit (pressesBegan). Той самий натиск, що закрив меню,
+				// сюди теж доходить — тому кілька десятих секунди після закриття не відкриваємо знову
 				guard pressed else { return }
-				DispatchQueue.main.async { if self?.menu == nil { self?.showMenu() } }
+				DispatchQueue.main.async {
+					guard let s = self, s.menu == nil, Date().timeIntervalSince(s.menuClosedAt) > 0.5 else { return }
+					s.showMenu()
+				}
+			}
+			m.buttonA.pressedChangedHandler = { [weak self, weak m] _, _, pressed in
+				let p = CGPoint(x: CGFloat(m?.dpad.xAxis.value ?? 0), y: CGFloat(m?.dpad.yAxis.value ?? 0))
+				DispatchQueue.main.async { self?.remoteClick(pressed, at: p) }
+			}
+			m.buttonX.pressedChangedHandler = { [weak self] _, _, pressed in
+				DispatchQueue.main.async { self?.remoteHold(Btn.moon, pressed) }
+			}
+			m.dpad.valueChangedHandler = { [weak self] _, x, y in
+				DispatchQueue.main.async { self?.remoteTouch(CGFloat(x), CGFloat(y)) }
 			}
 		}
+	}
+
+	private func dirButton(_ p: CGPoint) -> UInt32?
+	{
+		guard max(abs(p.x), abs(p.y)) > 0.5 else { return nil }
+		if abs(p.x) > abs(p.y) { return p.x > 0 ? Btn.right : Btn.left }
+		return p.y > 0 ? Btn.up : Btn.down
+	}
+
+	private func remoteHold(_ b: UInt32, _ on: Bool)
+	{
+		guard menu == nil, connected || demo else { return }
+		if on { remoteButtons |= b } else { remoteButtons &= ~b }
+		sendController()
+	}
+
+	private func remoteClick(_ pressed: Bool, at p: CGPoint)
+	{
+		guard menu == nil else { return }
+		if pressed
+		{
+			touchClicked = true
+			remoteClickBtn = dirButton(p) ?? Btn.cross
+			remoteHold(remoteClickBtn, true)
+		}
+		else if remoteClickBtn != 0
+		{
+			remoteHold(remoteClickBtn, false)
+			remoteClickBtn = 0
+		}
+	}
+
+	/** Свайп по сенсору (без кліку) — одне натискання стрілки в бік свайпу */
+	private func remoteTouch(_ x: CGFloat, _ y: CGFloat)
+	{
+		let lifted = x == 0 && y == 0
+		if !lifted
+		{
+			if touchFirst == nil { touchFirst = CGPoint(x: x, y: y); touchClicked = false }
+			touchLast = CGPoint(x: x, y: y)
+			return
+		}
+		defer { touchFirst = nil }
+		guard let f = touchFirst, !touchClicked, menu == nil else { return }
+		let d = CGPoint(x: touchLast.x - f.x, y: touchLast.y - f.y)
+		guard max(abs(d.x), abs(d.y)) > 0.7, let b = dirButton(CGPoint(x: d.x * 2, y: d.y * 2)) else { return }
+		remoteHold(b, true)
+		DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [weak self] in self?.remoteHold(b, false) }
 	}
 
 	private func toggleMenu() { if menu != nil { closeMenu() } else { showMenu() } }
@@ -235,6 +308,11 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		watchAt = Date(); watchShown = false
 		Log.add(2, "Apple TV: гра почалась, геймпад " + (GamepadInput.shared.connected ? "є" : "немає"))
 		if switching { finishSwitch() } else { setLoading(nil) }
+		if !GamepadInput.shared.connected && !remoteHinted
+		{
+			remoteHinted = true
+			showHint(tr("Пульт: клік по краю — стрілки, у центрі — ✕, ⏯ — ○, «Назад» — меню AnyPlay"), long: true)
+		}
 		Haptics.shared.resetTriggers()
 		heartbeat()
 	}
@@ -301,6 +379,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 			phys.buttons &= ~heldFromMenu
 		}
 		phys.buttons |= extraButtons
+		if menu == nil { phys.buttons |= remoteButtons }
 		if phys == lastSent { return }
 		lastSent = phys
 		s.setController(phys)
@@ -473,6 +552,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		m.alpha = 0
 		view.addSubview(m)
 		menu = m
+		remoteButtons = 0; remoteClickBtn = 0
 		hud.isHidden = true
 		// у меню геймпад і пульт керують фокусом tvOS (стрілки, ✕ — вибрати, ○ чи «Назад» — закрити)
 		controllerUserInteractionEnabled = true
@@ -486,6 +566,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 	{
 		guard let m = menu else { return }
 		menu = nil
+		menuClosedAt = Date()
 		controllerUserInteractionEnabled = false
 		UIView.animate(withDuration: 0.15, animations: { m.alpha = 0 }) { _ in m.removeFromSuperview() }
 		sendController()
@@ -524,11 +605,11 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		case .hud:
 			Prefs.hud = (Prefs.hud + 1) % 3
 			menu?.refresh()
-		case .ps:
+		case .press(let b):
 			closeMenu()
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
 				guard let self = self else { return }
-				self.extraButtons = Btn.ps; self.sendController()
+				self.extraButtons = b; self.sendController()
 				DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.extraButtons = 0; self?.sendController() }
 			}
 		case .exit:
@@ -681,7 +762,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 /** Меню під час гри: великі кнопки однакового розміру одна під одною, фокус пульта чи геймпада */
 final class TVGameMenu: UIView
 {
-	enum Action { case resume, quality(Int), hud, ps, exit }
+	enum Action { case resume, quality(Int), hud, press(UInt32), exit }
 	var onAction: ((Action) -> Void)?
 	private let panel = UIView()
 	private let titleL = UILabel()
@@ -709,10 +790,10 @@ final class TVGameMenu: UIView
 		col.translatesAutoresizingMaskIntoConstraints = false
 		panel.addSubview(col)
 		list.axis = .vertical
-		list.spacing = 26
+		list.spacing = 20
 		leftL.textAlignment = .center
 		hint.numberOfLines = 0
-		hint.attributedText = TV.paragraph(tr("Меню: Create і Options разом на геймпаді або «Назад» на пульті"), size: 24, color: TV.faint, align: .center)
+		hint.attributedText = TV.paragraph(tr("Пульт: клік по краю — стрілки, у центрі — ✕, ⏯ — ○, «Назад» — це меню. Геймпад: Create і Options разом"), size: 24, color: TV.faint, align: .center)
 		NSLayoutConstraint.activate([panel.centerXAnchor.constraint(equalTo: centerXAnchor), panel.centerYAnchor.constraint(equalTo: centerYAnchor),
 			panel.widthAnchor.constraint(equalToConstant: 760),
 			col.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 60), col.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -60),
@@ -760,10 +841,19 @@ final class TVGameMenu: UIView
 			items = [TVButton(tr("Продовжити гру"), kind: .primary) { [weak self] in self?.onAction?(.resume) },
 				TVButton(Quality.auto ? tr("Якість: авто ({0})", Quality.levels[Quality.level].title.lowercased()) : tr("Якість: {0}", Quality.levels[Quality.level].title)) { [weak self] in self?.qualityOpen = true; self?.refresh(focus: (Quality.auto ? -1 : Quality.level) + 1) },
 				TVButton(tr("Статистика: {0}", hudName)) { [weak self] in self?.onAction?(.hud) },
-				TVButton(tr("Кнопка PS")) { [weak self] in self?.onAction?(.ps) },
 				TVButton(tr("Вийти з гри")) { [weak self] in self?.onAction?(.exit) }]
 		}
 		items.forEach { list.addArrangedSubview($0) }
+		if !qualityOpen
+		{
+			// кнопки приставки, яких немає на пульті: один рядок однакових кнопок перед «Вийти з гри»
+			let pads: [(String, UInt32)] = [("PS", Btn.ps), ("Options", Btn.options), ("△", Btn.pyramid), ("□", Btn.box)]
+			let row = UIStackView(arrangedSubviews: pads.map { p in TVButton(p.0) { [weak self] in self?.onAction?(.press(p.1)) } })
+			row.axis = .horizontal
+			row.distribution = .fillEqually
+			row.spacing = 18
+			list.insertArrangedSubview(row, at: list.arrangedSubviews.count - 1)
+		}
 		focusFirst = items[min(max(0, wasFocused), items.count - 1)]
 		setNeedsFocusUpdate()
 		updateFocusIfNeeded()

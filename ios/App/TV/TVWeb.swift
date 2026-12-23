@@ -76,8 +76,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		handler = h
 		uc.add(h, name: "anyplaytv")
 		// Без localStorage/sessionStorage тут: старий рушій Apple TV зависає (білий екран), якщо сховище чіпають на самому старті
-		// карта сама на 1920 точок, без збільшення сторінки (x2 робив її завеликою, 23.12)
-		uc.addUserScript(WKUserScript(source: isMap ? TVWebController.tvStartBody : TVWebController.tvStart, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+		// карта: сторінка 960×540, збільшена вдвічі (на 1920 текст задрібний), вікно згоди сайту сховане, бічне меню згорнуте
+		uc.addUserScript(WKUserScript(source: isMap ? TVWebController.mapStart + TVWebController.tvStartBody : TVWebController.tvStart, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 		switch kind
 		{
 		case .map:
@@ -156,6 +156,32 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			+ "var s=document.createElement('script');s.src=S+'/app/gta6map/control.js?lang='+encodeURIComponent(L)+'&host=tv&api='+encodeURIComponent(S)+'&v='+Math.floor(Date.now()/36e5);"
 			+ "(document.head||document.documentElement).appendChild(s)}catch(e){}})();"
 	}
+
+	/** 23.12: карта на телевізорі. Текст сайту на 1920 точок задрібний: сторінка вважає вікно 960×540 і body збільшено вдвічі
+	    (vh/vw у стилях сайту ділимо навпіл, як tv.js). Вікно згоди на рекламу (Google) ховаємо: згоди не даємо, пульт до нього
+	    не дістає, а за ним не видно карти. Бічне меню згортаємо: пультом ним не користуються, карта на весь екран. */
+	private static let mapStart = """
+	(function(){
+	  if(!/(^|\\.)gta6map\\.io$/.test(location.hostname)||window.__anyplayMapTv)return;window.__anyplayMapTv=1;
+	  try{['innerWidth','innerHeight'].forEach(function(k,i){Object.defineProperty(window,k,{configurable:true,get:function(){var e=document.documentElement;return Math.round((i?e.clientHeight:e.clientWidth)/2);}});});}catch(e){}
+	  var css=document.createElement('style');
+	  css.textContent='html{overflow:hidden!important}body{width:50vw!important;height:50vh!important;min-height:0!important;overflow:hidden!important;transform:scale(2);transform-origin:0 0}'
+	    +'.fc-consent-root,.fc-dialog-overlay,.fc-dialog-container,.fc-ab-root{display:none!important}';
+	  var done=[],re=/(-?\\d*\\.?\\d+)(d|s|l)?(vh|vw|vmin|vmax)\\b/g;
+	  var fix=function(t){return t.replace(re,function(m,n,p,u){return (+n/2)+(p||'')+u;});};
+	  var walk=function(rs){for(var i=0;i<rs.length;i++){var r=rs[i];if(r.cssRules&&!r.style)walk(r.cssRules);else if(r.style&&/v(h|w|min|max)\\b/.test(r.style.cssText))r.style.cssText=fix(r.style.cssText);}};
+	  function halve(){for(var i=0;i<document.styleSheets.length;i++){var sh=document.styleSheets[i];if(done.indexOf(sh)>=0||sh.ownerNode===css)continue;done.push(sh);try{walk(sh.cssRules);}catch(e){}}}
+	  function add(){if(!css.parentNode)(document.head||document.documentElement).appendChild(css);halve();}
+	  if(document.head)add();else document.addEventListener('DOMContentLoaded',add);
+	  document.addEventListener('DOMContentLoaded',halve);
+	  var folded=false,n=0,t=setInterval(function(){halve();n++;
+	    if(!folded){var b=[].slice.call(document.querySelectorAll('aside button[aria-expanded="true"]')).filter(function(x){return /меню|menu/i.test(x.getAttribute('aria-label')||x.textContent||'');})[0];
+	      if(b){b.click();folded=true;setTimeout(function(){dispatchEvent(new Event('resize'));},400);}}
+	    if(n>20)clearInterval(t);},1000);
+	  addEventListener('load',function(){halve();dispatchEvent(new Event('resize'));});
+	})();
+
+	"""
 
 	/** Пульт на карті: стрілки — рухати, OK — ближче, ⏯ — далі (скрипт керування слухає повідомлення й клавіші) */
 	private func mapKey(_ n: String)
@@ -558,6 +584,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 
 	func close()
 	{
+		// 23.12: після карти програма якось зникла без журналу падіння (схоже, забракло пам'яті): сайт карти важкий, звільняємо одразу
+		if isMap { web.load(URLRequest(url: URL(string: "about:blank")!)) }
 		let done = onClose
 		if presentingViewController != nil { dismiss(animated: true) { done?() } } else { done?() }
 	}

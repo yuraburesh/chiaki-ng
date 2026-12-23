@@ -587,7 +587,7 @@ final class TVHomeViewController: UIViewController
 		let now = Int(Date().timeIntervalSince1970)
 		let hour = 3600
 		let today18 = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: Date()).map { Int($0.timeIntervalSince1970) } ?? now + hour
-		Cloud.token = d == "login" ? "" : "demo"
+		Cloud.demoToken = d == "login" ? "" : "demo"
 		session = ["user": "Юрій", "console": ["psn": "play-dro_pro2"]]
 		switch d
 		{

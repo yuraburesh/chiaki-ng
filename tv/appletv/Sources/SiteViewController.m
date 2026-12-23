@@ -83,7 +83,14 @@
 
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(onPan:)];
     pan.allowedTouchTypes = @[@(UITouchTypeIndirect)];
+    pan.delegate = self;
     [self.view addGestureRecognizer:pan];
+    UITapGestureRecognizer *sel = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(click)];
+    sel.allowedPressTypes = @[@(UIPressTypeSelect)];
+    [self.view addGestureRecognizer:sel];
+    UITapGestureRecognizer *pp = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(showMenu)];
+    pp.allowedPressTypes = @[@(UIPressTypePlayPause)];
+    [self.view addGestureRecognizer:pp];
 
     if ([[NSUserDefaults standardUserDefaults] boolForKey:@"testPage"]) {   // перевірка в симуляторі: сторінка з рекламою
         NSString *html = [NSString stringWithContentsOfURL:[[NSBundle mainBundle] URLForResource:@"test" withExtension:@"html"] encoding:NSUTF8StringEncoding error:nil];
@@ -221,14 +228,16 @@
     CGPoint t = [g translationInView:self.view];
     if (g.state == UIGestureRecognizerStateBegan) _lastPan = CGPointZero;
     CGPoint d = CGPointMake(t.x - _lastPan.x, t.y - _lastPan.y); _lastPan = t;
-    CGFloat v = hypot(d.x, d.y), k = 0.55 * [self speed] * (v > 18 ? 1.3 : v < 4 ? 0.6 : 1.0);
-    [self moveBy:CGPointMake(d.x * k, d.y * k)];
+    // повільний рух пальцем — точне наведення, швидкий — далеко; без різких стрибків
+    CGFloat v = hypot(d.x, d.y), k = [self speed] * (v < 3 ? 0.22 : v < 10 ? 0.32 : v < 25 ? 0.45 : 0.6);
+    d = CGPointMake(MAX(-60, MIN(60, d.x * k)), MAX(-60, MIN(60, d.y * k)));
+    [self moveBy:d];
 }
 
 // Стрілки пульта: коротке натискання зсуває трохи, утримання плавно розганяє курсор.
 - (void)holdStart:(UIPressType)t {
     _held[@(t)] = @(CACurrentMediaTime());
-    [self stepFor:t by:18];
+    [self stepFor:t by:12];
     if (!self.link) { self.link = [CADisplayLink displayLinkWithTarget:self selector:@selector(frame:)]; [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes]; _last = 0; }
 }
 - (void)stepFor:(UIPressType)t by:(CGFloat)px {
@@ -245,11 +254,13 @@
     CFTimeInterval now = CACurrentMediaTime(), dt = _last ? MIN(0.05, now - _last) : 0.016; _last = now;
     for (NSNumber *k in _held.allKeys) {
         CFTimeInterval age = now - _held[k].doubleValue;
-        if (age < 0.15) continue;
-        CGFloat v = MIN(1700, 360 + (age - 0.15) * 2300) * [self speed];
+        if (age < 0.2) continue;
+        CGFloat v = MIN(1300, 260 + (age - 0.2) * 1500) * [self speed];
         [self stepFor:(UIPressType)k.integerValue by:v * dt];
     }
 }
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
 
 #pragma mark - Пульт
 
@@ -258,8 +269,7 @@
     switch (p.type) {
         case UIPressTypeUpArrow: case UIPressTypeDownArrow: case UIPressTypeLeftArrow: case UIPressTypeRightArrow:
             [self holdStart:p.type]; return;
-        case UIPressTypeSelect: [self click]; return;
-        case UIPressTypePlayPause: [self showMenu]; return;
+        case UIPressTypeSelect: case UIPressTypePlayPause: return;   // обробляють жести натискання
         case UIPressTypeMenu:
             if (self.web.canGoBack) { [self.web goBack]; return; }
             break;   // на першій сторінці — звичайний вихід на головний екран Apple TV
@@ -284,6 +294,19 @@
                      completion:^(BOOL f) { [UIView animateWithDuration:0.1 animations:^{ self.cursor.transform = CGAffineTransformIdentity; }]; }];
     CGPoint f = [self frac];
     NSString *r = [self js:[NSString stringWithFormat:@"window.__tv?__tv.click(%f,%f):''", f.x, f.y]];
+    if ([r isEqualToString:@"ok"]) {
+        NSString *before = [self js:@"window.__tv?__tv.videos():'[]'"];
+        for (NSNumber *delay in @[@1.5, @3.5, @7]) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (self.presentedViewController) return;
+                NSString *now = [self js:@"window.__tv?__tv.videos():'[]'"];
+                if (now.length > 2 && ![now isEqualToString:before]) {
+                    NSArray *l = [NSJSONSerialization JSONObjectWithData:[now dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+                    if (l.count) [self playNative:l.firstObject];
+                }
+            });
+        }
+    }
     if ([r hasPrefix:@"frame:"]) { [self toast:@"Відкриваю плеєр на весь екран"]; [self open:[r substringFromIndex:6]]; }
     else if ([r hasPrefix:@"input:"]) {
         NSString *rest = [r substringFromIndex:6];
@@ -315,7 +338,10 @@
 
 - (void)playNative:(NSString *)url {
     NSURL *u = [NSURL URLWithString:url];
+    static NSString *lastURL; static NSTimeInterval lastAt;
     if (!u || self.presentedViewController) return;
+    if ([url isEqualToString:lastURL] && CACurrentMediaTime() - lastAt < 4) return;
+    lastURL = url; lastAt = CACurrentMediaTime();
     NSString *ref = self.web.request.URL.absoluteString ?: self.siteURL;
     NSDictionary *hdr = @{ @"Referer": ref, @"User-Agent": [[NSUserDefaults standardUserDefaults] stringForKey:@"UserAgent"] ?: @"" };
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:u options:@{ @"AVURLAssetHTTPHeaderFieldsKey": hdr }];

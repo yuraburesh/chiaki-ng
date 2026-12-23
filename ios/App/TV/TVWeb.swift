@@ -88,7 +88,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			}
 		}
 		web = WKWebView(frame: view.bounds, configuration: cfg)
-		web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+		if TVWebController.fit != .transform { web.autoresizingMask = [.flexibleWidth, .flexibleHeight] }
 		web.isHidden = false
 		web.isOpaque = true
 		web.backgroundColor = TV.bg1
@@ -98,10 +98,14 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		// прокручує tv.js (до вибраного елемента), а свайпи пульта — це стрілки
 		web.scrollView.panGestureRecognizer.allowedTouchTypes = []
 		web.navigationDelegate = self
-		// сторінка шириною 960 точок, збільшена вдвічі на весь екран: так само, як на Android TV (960×540)
-		let fit = NSSelectorFromString("setScalesPageToFit:")
-		for v in web.subviews where v.responds(to: fit) { v.setValue(true, forKey: "scalesPageToFit") }
 		view.addSubview(web)
+		quietWebGestures()
+
+		// OK на пульті й A на геймпаді. Окремий розпізнавач: інакше натискання забирав сам веб-перегляд і нічого не натискалось
+		let ok = UITapGestureRecognizer(target: self, action: #selector(selectTap))
+		ok.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue), NSNumber(value: UIPress.PressType.playPause.rawValue)]
+		ok.allowedTouchTypes = []
+		view.addGestureRecognizer(ok)
 
 		// свайпи по сенсорній панелі пульта — як стрілки
 		for (d, n) in [(UISwipeGestureRecognizer.Direction.up, "up"), (.down, "down"), (.left, "left"), (.right, "right")]
@@ -137,20 +141,15 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	    open: function(u){ post({t: 'open', u: String(u)}); }
 	  };
 	  // сторінка шириною 960 точок (як на Android TV), збільшена вдвічі на весь екран 1920×1080.
-	  // Якщо система не послухала viewport (ширина лишилась 1920), збільшуємо через zoom.
+	  // Apple TV viewport не слухає: масштаб робить програма (Fit), а це — для інших систем.
 	  var VP = 'width=960, initial-scale=2, minimum-scale=2, maximum-scale=2, user-scalable=no';
 	  function fit(){
 	    var ms = document.querySelectorAll('meta[name=viewport]');
 	    if(!ms.length){ var m = document.createElement('meta'); m.name = 'viewport'; (document.head || document.documentElement).appendChild(m); ms = [m]; }
 	    for (var i = 0; i < ms.length; i++) ms[i].setAttribute('content', VP);
 	  }
-	  function zoom(){
-	    fit();
-	    var w = window.innerWidth || 960;
-	    if (w > 1200) document.documentElement.style.zoom = String(Math.round(w / 960 * 100) / 100);
-	  }
 	  fit();
-	  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ fit(); setTimeout(zoom, 50); }); else setTimeout(zoom, 50);
+	  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fit);
 	  // посилання в нове вікно — показуємо QR-кодом
 	  window.open = function(u){ if (u) post({t: 'open', u: String(u)}); return null; };
 	})();
@@ -242,6 +241,71 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		"""
 	}
 
+	// ── масштаб: сторінка завширшки 960 точок на весь екран, як на Android TV (960×540) ──
+	// UIWebView на Apple TV не слухає viewport (знімки 192: ширина 1920, усе вдвічі дрібніше).
+	enum Fit: String { case transform, zoom, css }
+	static let fit: Fit = {
+		let a = ProcessInfo.processInfo.arguments
+		if let i = a.firstIndex(of: "-tvfit"), i + 1 < a.count, let f = Fit(rawValue: a[i + 1]) { return f }
+		return .transform
+	}()
+
+	override func viewDidLayoutSubviews()
+	{
+		super.viewDidLayoutSubviews()
+		guard web != nil, TVWebController.fit == .transform else { return }
+		let b = view.bounds
+		guard b.width > 0 else { return }
+		let k = b.width / 960
+		web.transform = .identity
+		web.bounds = CGRect(x: 0, y: 0, width: 960, height: (b.height / k).rounded())
+		web.center = CGPoint(x: b.midX, y: b.midY)
+		web.transform = CGAffineTransform(scaleX: k, y: k)
+		sharpen(web, UIScreen.main.scale * k)
+	}
+
+	/** Збільшена сторінка не має бути розмитою: малюємо її шари з більшою роздільністю */
+	private func sharpen(_ v: UIView, _ scale: CGFloat)
+	{
+		v.contentScaleFactor = scale
+		v.layer.contentsScale = scale
+		for c in v.subviews { sharpen(c, scale) }
+	}
+
+	private func applyFit()
+	{
+		switch TVWebController.fit
+		{
+		case .transform: viewDidLayoutSubviews()
+		case .zoom:
+			web.scrollView.minimumZoomScale = 0.5
+			web.scrollView.maximumZoomScale = 4
+			web.scrollView.setZoomScale(view.bounds.width / 960, animated: false)
+		case .css:
+			_ = evalNow("document.documentElement.style.zoom='\(view.bounds.width / 960)';'ok'")
+		}
+	}
+
+	/** Жести самого веб-перегляду (дотик, прокрутка) вимикаємо: усе керування йде через tv.js */
+	private func quietWebGestures()
+	{
+		func walk(_ v: UIView)
+		{
+			for g in v.gestureRecognizers ?? [] { g.isEnabled = false }
+			for c in v.subviews { walk(c) }
+		}
+		walk(web)
+	}
+
+	private var lastOk = Date.distantPast
+
+	@objc private func selectTap()
+	{
+		guard Date().timeIntervalSince(lastOk) > 0.35 else { return }
+		lastOk = Date()
+		key("ok")
+	}
+
 	override func viewDidAppear(_ animated: Bool)
 	{
 		super.viewDidAppear(animated)
@@ -265,7 +329,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			case .downArrow: key("down")
 			case .leftArrow: key("left")
 			case .rightArrow: key("right")
-			case .select: key("ok")
+			case .select:
+				if Date().timeIntervalSince(lastOk) > 0.35 { lastOk = Date(); key("ok") }
 			case .menu:
 				menuToSystem = false
 				if !back() { menuToSystem = true; rest.insert(p) }
@@ -465,14 +530,24 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	{
 		// стан міг змінитись, поки сторінка вантажилась
 		if isApp, let h = host { pushHome(h.info()) }
-		if let t = demoTab, !t.isEmpty { demoTab = nil; eval("typeof go === 'function' && go(\(jsQuote(t)))") }
+		quietWebGestures()
+		applyFit()
+		DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.quietWebGestures(); self?.applyFit() }
+		if let t = demoTab, !t.isEmpty
+		{
+			demoTab = nil
+			// «ok»: перевірка натискання (вибрана кнопка «Грати» → вікно «Підключи геймпад»)
+			if t == "ok" { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.selectTap() } }
+			else { eval("typeof go === 'function' && go(\(jsQuote(t)))") }
+		}
 		if !demoShown, ProcessInfo.processInfo.arguments.contains("-demo")
 		{
 			demoShown = true
 			// знімки для перевірки: розмір сторінки в куті (чи спрацював масштаб)
 			DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
 				guard let s = self else { return }
-				let m = s.evalNow("innerWidth+'×'+innerHeight+' dpr '+devicePixelRatio+' zoom '+(document.documentElement.style.zoom||'-')+' '+document.documentElement.lang") ?? "?"
+				let m = (s.evalNow("innerWidth+'×'+innerHeight+' cw '+document.documentElement.clientWidth+' dpr '+devicePixelRatio+' zoom '+(document.documentElement.style.zoom||'-')+' mh560 '+matchMedia('(max-height:560px)').matches+' '+document.documentElement.lang") ?? "?")
+					+ " fit \(TVWebController.fit.rawValue) zs \(s.web.scrollView.zoomScale)"
 				let l = UILabel()
 				l.text = m
 				l.font = .systemFont(ofSize: 18)

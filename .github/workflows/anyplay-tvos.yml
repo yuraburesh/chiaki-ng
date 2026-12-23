@@ -147,15 +147,31 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           mkdir -p "$GITHUB_WORKSPACE/shots"
           N=1
-          # стан:мова (сторінка програми — web, web:<вкладка>; рідні екрани — login, nobooking, wait, play, other, menu)
-          for SHOT in login:uk nobooking:ru web:uk web:ru web:en web:pl web:de web:es web:pt web:book:uk web:wallet:uk web:profile:uk menu:ru login:en; do
-            STATE="${SHOT%:*}"; L="${SHOT##*:}"
+          # «стан мова [додаткові аргументи]»: сторінка програми — web, web:<вкладка>, web:ok (натискання OK);
+          # рідні екрани — login, nobooking, wait, play, other, menu; -tvfit — спосіб масштабу сторінки
+          while read -r STATE L EXTRA; do
+            [ -n "$STATE" ] || continue
             xcrun simctl terminate "$UDID" com.any.play.tv 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.any.play.tv -demo "$STATE" -AppleLanguages "($L)" -AppleLocale "$L"
+            xcrun simctl launch "$UDID" com.any.play.tv -demo "$STATE" -AppleLanguages "($L)" -AppleLocale "$L" $EXTRA
             sleep 10
-            xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$(printf %02d $N)-${STATE//:/-}-$L.png"
+            TAGX="$(echo "$EXTRA" | tr -cd 'a-z')"
+            xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$(printf %02d $N)-${STATE//:/-}-$L${TAGX:+-$TAGX}.png"
             N=$((N+1))
-          done
+          done <<'SHOTS'
+          web uk
+          web uk -tvfit zoom
+          web uk -tvfit css
+          web:ok uk
+          web ru
+          web en
+          web pl
+          web:book uk
+          web:wallet uk
+          web:profile uk
+          login uk
+          nobooking ru
+          menu ru
+          SHOTS
           ls -la "$GITHUB_WORKSPACE/shots"
       - name: Реліз
         if: always()

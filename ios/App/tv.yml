@@ -69,6 +69,12 @@ targets:
         UIUserInterfaceStyle: Dark
         # шрифти програми (ті самі, що на сторінці): заголовки Oswald, текст Inter
         UIAppFonts: [web/fonts/Oswald-SemiBold.ttf, web/fonts/Oswald-Medium.ttf, web/fonts/Oswald-Regular.ttf, web/fonts/Inter-Regular.ttf, web/fonts/Inter-Medium.ttf, web/fonts/Inter-SemiBold.ttf]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: "$(PRODUCT_MODULE_NAME).TVSceneDelegate"
         GCSupportsControllerUserInteraction: true
         GCSupportedGameControllers:
           - ProfileName: ExtendedGamepad

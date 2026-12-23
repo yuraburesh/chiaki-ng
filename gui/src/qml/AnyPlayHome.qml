@@ -92,6 +92,15 @@ Rectangle {
         home.view = "friends";
         if (friendsLoader.item) { friendsLoader.item.watch(f); home.wantWatch = false; }
     }
+    // 195: «Подарувати гру другу» з головної й бронювання: сторінка сервера у вкладці «Друзі», «Назад» повертає сюди
+    readonly property bool canGift: home.friendsOn && homeLive.featGifts && !home.overGame && cloud.webEngine === true
+    property bool wantGift: false
+    property string giftFrom: ""
+    function giftGame() {
+        home.giftFrom = home.view; home.wantGift = true;
+        home.view = "friends";
+        if (friendsLoader.item) { friendsLoader.item.giftGame(); home.wantGift = false; }
+    }
     // 186: ефіри «для всіх у AnyPlay» (без тих друзів, що вже показані вище) — тиха плашка на головній
     readonly property var publicLive: homeLive.publicRooms.filter(r => !home.liveFriends.some(f => f.live && f.live.code === r.code))
     function watchPublic(r) {
@@ -1185,6 +1194,13 @@ Rectangle {
                                 text: qsTr("Забронювати свій час")
                                 onClicked: home.view = "book"
                             }
+                            ApButton {   // 195: подарунок другу поруч із «Забронювати»
+                                visible: home.canGift && home.st !== "play"
+                                ghost: true
+                                height: primaryBtn.height
+                                text: qsTr("Подарувати гру другу")
+                                onClicked: home.giftGame()
+                            }
                         }
                     }
                     // праворуч: мої броні й налаштування гри
@@ -1522,6 +1538,7 @@ Rectangle {
                 active: wanted && home.friendsOn
                 visible: home.friendsOn && !home.gated && home.view === "friends"
                 onLoaded: if (home.wantWatch && home.watchFriend) { item.watch(home.watchFriend); home.wantWatch = false; }
+                          else if (home.wantGift) { item.giftGame(); home.wantGift = false; }
                 sourceComponent: AnyPlayFriends {
                     visible: friendsLoader.visible
                     api: homeLive
@@ -1533,6 +1550,7 @@ Rectangle {
                     leftW: home.leftW
                     rightW: home.rightW
                     onToast: (t) => toast.show(t)
+                    onGiftClosed: if (home.giftFrom !== "") { home.view = home.giftFrom; home.giftFrom = ""; }
                 }
             }
 
@@ -1567,6 +1585,8 @@ Rectangle {
                     width: home.cw
                     visible: home.view === "book" && !home.gated && !home.isAdmin
                     onWalletRequested: home.view = "wallet"
+                    canGift: home.canGift
+                    onGiftRequested: home.giftGame()
                 }
             }
 

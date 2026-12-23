@@ -266,6 +266,7 @@ input.field:focus{border-bottom-color:var(--ink)}
 /* ── баланс: передоплата за гру; без балансу на сервері (стара версія) або в адміна все це сховано ── */
 body:not(.wallet) .wonly{display:none!important}
 body:not(.friends) .fonly{display:none!important}
+#bkGift{margin-bottom:16px}
 /* друзі (етап 7) */
 .fr .row{cursor:pointer}
 .fr .row .t small{font:400 12px var(--body);color:var(--faint);margin-left:6px}
@@ -820,6 +821,7 @@ html{background:var(--bg3)}
       </div>
       <div id="pNew">
         <div id="gamesWrap" class="hidden"><p class="cap">Ігри на приставці</p><div class="glib" id="glib"></div></div>
+        <div class="row click fonly hidden" id="bkGift" data-act="giftgame"><span><span class="t">Подарувати гру другу</span><span class="s">обираєш час і платиш ти, а грає друг</span></span><span class="go">›</span></div>
         <div id="fullNote" class="hidden"><p class="lead" id="fullText"></p></div>
         <div id="picker" class="steps">
           <div><p class="cap">1. Скільки граємо</p><div class="pick" id="tariffs"></div></div>
@@ -887,8 +889,8 @@ html{background:var(--bg3)}
         <div class="fr"><p class="cap">Друзі</p><div id="frList"></div></div>
         <!-- 153: подарунки під списком друзів (ліва колонка), щоб горизонтально праворуч нічого не обрізалось, а ліворуч не було пустоти -->
         <div class="fgift"><p class="cap">Подарунки</p>
-          <div class="fgrow"><p class="small">Поповни другу баланс або забронюй йому години.</p>
-          <button type="button" class="btn ghost sm" id="frGifts">Подарувати</button></div></div>
+          <div class="fgrow"><p class="small">Забронюй другу гру або поповни йому баланс.</p>
+          <button type="button" class="btn ghost sm" id="frGifts">Подарувати гру</button></div></div>
       </div>
       <div class="wcol">
         <div id="frIn"></div>
@@ -1480,6 +1482,7 @@ const ICON = {
   pad: SVG('<path d="M7.2 7.5h9.6a4.6 4.6 0 0 1 4.4 3.3l1.1 4.2a2.6 2.6 0 0 1-4.4 2.5l-2-2.2H8.1l-2 2.2a2.6 2.6 0 0 1-4.4-2.5l1.1-4.2a4.6 4.6 0 0 1 4.4-3.3z"/><path d="M7.5 10.2v3.2M5.9 11.8h3.2"/><circle cx="16.4" cy="10.6" r=".6"/><circle cx="18" cy="12.4" r=".6"/>'),
   vib: SVG('<rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M4.5 8.5v7M2.5 10v4M19.5 8.5v7M21.5 10v4"/>'),
   psn: SVG('<circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20.2c1.1-3.6 3.9-5.4 7.2-5.4s6.1 1.8 7.2 5.4"/>'),
+  duo: SVG('<circle cx="9" cy="8.5" r="3.3"/><path d="M2.6 19.5c.9-3.4 3.4-5 6.4-5s5.5 1.6 6.4 5"/><path d="M15.6 5.5a3.3 3.3 0 0 1 0 6M17.6 14.9c2 .7 3.3 2.2 3.8 4.6"/>'),
   gift: SVG('<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19M12 9v11.5M12 9c-1.6-3.6-6-4.2-6-1.6C6 9 9.5 9 12 9zm0 0c1.6-3.6 6-4.2 6-1.6C18 9 14.5 9 12 9z"/>'),
   map: SVG('<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>'),
   help: SVG('<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7.5 10.5h9M7.5 13.5h6"/>'),
@@ -1539,7 +1542,10 @@ function renderSide(){
   if(!H.admin) tiles.push(['data-tab="psn"', 'psn', T('Мій PSN'), psn]);
   if(native) tiles.push(['data-act="gtamap"', 'map', T('Карта GTA VI'), ['', T('усі позначки')]]);   // 173: карта й поза грою (181: і власнику)
   if(!H.admin){
-    if(document.body.classList.contains('friends')) tiles.push(['data-tab="friends"', 'gift', T('Друзі'), ['', T('і подарунки')]]);
+    if(document.body.classList.contains('friends')) {
+      tiles.push(['data-tab="friends"', 'duo', T('Друзі'), ['', T('хто грає')]]);
+      if(fFeat('gifts') && native && native.page) tiles.push(['data-act="giftgame"', 'gift', T('Подарувати'), ['', T('гру другу')]]);   // 195: подарунок одразу з головної
+    }
     // 146: чат з підтримкою в самій програмі (webapp/support.html), без переходу в Telegram
     tiles.push(['data-act="support"', 'help', T('Підтримка'), H.support && H.support.unread ? ['wait', T('нових: ') + H.support.unread] : ['', T('чат у програмі')]]);
   }
@@ -1641,6 +1647,7 @@ function renderBook(){
   $('tabMine').textContent = T('Мої броні') + (B.mine.length ? ' (' + B.mine.length + ')' : '');
   $('pNew').classList.toggle('hidden', bookTab !== 'new'); $('pMine').classList.toggle('hidden', bookTab !== 'mine');
   const full = B.openCount >= B.limit, closed = B.closed;
+  $('bkGift').classList.toggle('hidden', !!closed || !fFeat('gifts') || !(native && native.page));
   $('fullNote').classList.toggle('hidden', !(full || closed)); $('picker').classList.toggle('hidden', full || closed);
   $('fullText').innerHTML = closed ? T('Зараз тривають технічні роботи, бронювання тимчасово закрите. Спробуй трохи пізніше.')
     : T('У тебе вже <b>{0} з {1}</b> броней — це максимум. Нову можна додати після гри або якщо скасуєш одну з наявних у вкладці «Мої броні».', B.openCount, B.limit);
@@ -2793,7 +2800,8 @@ $('frShare').onclick = () => { haptic(); fShare(); };
 $('frCopy').onclick = () => { if(F && F.me && F.me.code) copy(F.me.code); };
 $('frAddGo').onclick = fAdd;
 $('frAdd').addEventListener('keydown', e => { if(e.key === 'Enter') fAdd(); });
-$('frGifts').onclick = () => { haptic(); if(native && native.page) native.page('/app/book.html#gift'); };
+function giftGame(){ haptic(); if(native && native.page) native.page('/app/book.html#giftbook'); }   // 195: бронювання одразу в режимі «Подарувати другу»
+$('frGifts').onclick = giftGame;
 
 // ── 172: карта GTA VI: сайт gta6map.io без змін поверх меню; створюється раз, далі лише ховається.
 // Мова сайту як у програмі; української на сайті немає: відкриваємо російську, а програма (Android, iPhone) додає в рамку
@@ -3266,6 +3274,7 @@ document.addEventListener('click', e => {
 // ── запуск ──
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-tab]'); if(!t) return;
+  if(t.dataset.act === 'giftgame'){ giftGame(); return; }
   if(t.dataset.act === 'gtamap'){ haptic(); mapShow(); return; }
   if(t.dataset.act === 'support'){ haptic(); if(native && native.page) native.page('/app/support.html'); else act('bot'); return; }
   if(t.dataset.act){ haptic(); act(t.dataset.act, t.dataset.arg); }

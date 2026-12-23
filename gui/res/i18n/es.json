@@ -1931,5 +1931,6 @@
 "Рендерер Vulkan перестав відповідати. Програма перезапуститься з OpenGL лише на цей раз.\n\nПричина: %1": "Los gráficos (Vulkan) dejaron de responder. La aplicación se reiniciará en modo de compatibilidad (OpenGL), solo esta vez.\n\nMotivo: %1",
 "Пристрій Vulkan втрачено. На цей запуск використовується OpenGL. Причина: %1": "Se perdió la conexión con la tarjeta gráfica (Vulkan). En esta sesión se usa el modo de compatibilidad (OpenGL). Motivo: %1",
 "Ланцюжок обміну Vulkan не відновився. Програма перезапуститься з OpenGL лише на цей раз.": "No se pudo recuperar la imagen. La aplicación se reiniciará en modo de compatibilidad (OpenGL), solo esta vez.",
-"Ланцюжок обміну Vulkan не працює. На цей запуск використовується OpenGL.": "Vulkan no funciona. En esta sesión se usa el modo de compatibilidad (OpenGL)."
+"Ланцюжок обміну Vulkan не працює. На цей запуск використовується OpenGL.": "Vulkan no funciona. En esta sesión se usa el modo de compatibilidad (OpenGL).",
+"Подарувати гру другу": "Regalar a un amigo"
 }

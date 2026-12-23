@@ -166,7 +166,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	  try{['innerWidth','innerHeight'].forEach(function(k,i){Object.defineProperty(window,k,{configurable:true,get:function(){var e=document.documentElement;return Math.round((i?e.clientHeight:e.clientWidth)/2);}});});}catch(e){}
 	  var css=document.createElement('style');
 	  css.textContent='html{overflow:hidden!important}body{width:50vw!important;height:50vh!important;min-height:0!important;overflow:hidden!important;transform:scale(2);transform-origin:0 0}'
-	    +'.fc-consent-root,.fc-dialog-overlay,.fc-dialog-container,.fc-ab-root{display:none!important}';
+	    +'html body .fc-consent-root.fc-consent-root.fc-consent-root,html body .fc-dialog-overlay.fc-dialog-overlay.fc-dialog-overlay,'
+	    +'html body .fc-dialog-container.fc-dialog-container.fc-dialog-container,html body .fc-ab-root.fc-ab-root.fc-ab-root{display:none!important}';
 	  var done=[],re=/(-?\\d*\\.?\\d+)(d|s|l)?(vh|vw|vmin|vmax)\\b/g;
 	  var fix=function(t){return t.replace(re,function(m,n,p,u){return (+n/2)+(p||'')+u;});};
 	  var walk=function(rs){for(var i=0;i<rs.length;i++){var r=rs[i];if(r.cssRules&&!r.style)walk(r.cssRules);else if(r.style&&/v(h|w|min|max)\\b/.test(r.style.cssText))r.style.cssText=fix(r.style.cssText);}};

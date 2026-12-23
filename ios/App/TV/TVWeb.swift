@@ -7,6 +7,7 @@
 // Посилання на інші сайти (оплата, Telegram) показуються QR-кодом: їх відкривають на телефоні.
 import UIKit
 import FakeWebKit
+import GameController
 
 /** Головний екран, що живить сторінку програми */
 protocol TVWebHost: AnyObject
@@ -30,7 +31,7 @@ func jsonText(_ o: Any) -> String
 	(try? JSONSerialization.data(withJSONObject: o)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
 }
 
-final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate
+final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, UIGestureRecognizerDelegate
 {
 	enum Kind
 	{
@@ -103,9 +104,19 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 
 		// OK на пульті й A на геймпаді. Окремий розпізнавач: інакше натискання забирав сам веб-перегляд і нічого не натискалось
 		let ok = UITapGestureRecognizer(target: self, action: #selector(selectTap))
-		ok.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue), NSNumber(value: UIPress.PressType.playPause.rawValue)]
+		ok.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
 		ok.allowedTouchTypes = []
 		view.addGestureRecognizer(ok)
+		// Play/Pause на пульті — наступна вкладка
+		let pp = UITapGestureRecognizer(target: self, action: #selector(nextTab))
+		pp.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
+		pp.allowedTouchTypes = []
+		view.addGestureRecognizer(pp)
+		// легкий дотик до сенсора пульта нахиляє вибрану картку (як постери в самій Apple TV); довгий свайп — стрілка
+		let pan = UIPanGestureRecognizer(target: self, action: #selector(touchTilt(_:)))
+		pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
+		pan.delegate = self
+		view.addGestureRecognizer(pan)
 
 		// свайпи по сенсорній панелі пульта — як стрілки
 		for (d, n) in [(UISwipeGestureRecognizer.Direction.up, "up"), (.down, "down"), (.left, "left"), (.right, "right")]
@@ -113,6 +124,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			let g = TVSwipe(target: self, action: #selector(swipe(_:)))
 			g.direction = d
 			g.name = n
+			g.delegate = self
 			view.addGestureRecognizer(g)
 		}
 
@@ -310,7 +322,42 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	{
 		super.viewDidAppear(animated)
 		becomeFirstResponder()
+		hookPads()
+		NotificationCenter.default.addObserver(self, selector: #selector(hookPads), name: .GCControllerDidConnect, object: nil)
 	}
+
+	/** L1/R1 геймпада — попередня/наступна вкладка (лише поки ця сторінка на екрані, не в грі) */
+	@objc private func hookPads()
+	{
+		for c in GCController.controllers()
+		{
+			guard let g = c.extendedGamepad else { continue }
+			g.leftShoulder.pressedChangedHandler = { [weak self] _, _, down in if down { DispatchQueue.main.async { self?.padTab("prevTab") } } }
+			g.rightShoulder.pressedChangedHandler = { [weak self] _, _, down in if down { DispatchQueue.main.async { self?.padTab("nextTab") } } }
+		}
+	}
+
+	private func padTab(_ n: String)
+	{
+		guard view.window != nil, presentedViewController == nil, !isBeingDismissed else { return }
+		key(n)
+	}
+
+	@objc private func nextTab() { key("nextTab") }
+
+	@objc private func touchTilt(_ g: UIPanGestureRecognizer)
+	{
+		switch g.state
+		{
+		case .began, .changed:
+			let t = g.translation(in: view)
+			eval("window.__anyplayTvTilt && __anyplayTvTilt(\(max(-1, min(1, t.x / 260))), \(max(-1, min(1, t.y / 260))))")
+		default:
+			eval("window.__anyplayTvTilt && __anyplayTvTilt(0, 0)")
+		}
+	}
+
+	func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
 	override var canBecomeFirstResponder: Bool { true }
 
@@ -538,6 +585,14 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			demoTab = nil
 			// «ok»: перевірка натискання (вибрана кнопка «Грати» → вікно «Підключи геймпад»)
 			if t == "ok" { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.selectTap() } }
+			// «k-right-down-…»: натиснути ці кнопки пульта по черзі (знімок вибраної картки, перемикання вкладок)
+			else if t.hasPrefix("k-")
+			{
+				for (i, k) in t.dropFirst(2).split(separator: "-").enumerated()
+				{
+					DispatchQueue.main.asyncAfter(deadline: .now() + 3 + Double(i) * 0.7) { [weak self] in self?.key(String(k)) }
+				}
+			}
 			else { eval("typeof go === 'function' && go(\(jsQuote(t)))") }
 		}
 		if !demoShown, ProcessInfo.processInfo.arguments.contains("-demo")

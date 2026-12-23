@@ -159,8 +159,9 @@ jobs:
             N=$((N+1))
           done <<'SHOTS'
           web uk
-          web uk -tvfit zoom
-          web uk -tvfit css
+          web:k-right-right uk
+          web:k-up-right-down uk
+          web:k-nextTab-nextTab uk
           web:ok uk
           web ru
           web en

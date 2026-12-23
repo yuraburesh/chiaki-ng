@@ -29,6 +29,7 @@ extern "C" {
 #include <QPointer>
 #include <QDateTime>
 #include <memory>
+#include <mutex>
 #include <QCursor>
 #include <QWheelEvent>
 #ifdef Q_OS_MACOS
@@ -85,7 +86,6 @@ extern "C" {
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
-#include <mutex>
 #include <type_traits>
 #include <limits>
 #include <utility>
@@ -2246,6 +2246,30 @@ static void placebo_log_cb(void *user, pl_log_level level, const char *msg)
         const uint64_t now_us = chiaki_time_now_monotonic_us();
         if (now_us < placebo_verbose_log_quiet_until_us.load(std::memory_order_relaxed))
             return;
+    }
+
+    // 194: та сама помилка на кожному кадрі (з трасуванням стеку) гальмувала малювання й витісняла з журналу все інше
+    if (level == PL_LOG_WARN || level == PL_LOG_ERR || level == PL_LOG_FATAL) {
+        static std::mutex flood_mutex;
+        static uint64_t window_start_us = 0;
+        static int in_window = 0, dropped = 0;
+        const uint64_t now_us = chiaki_time_now_monotonic_us();
+        int missed = 0;
+        {
+            std::lock_guard<std::mutex> lock(flood_mutex);
+            if (!window_start_us || now_us - window_start_us > 60 * 1000000ull) {
+                window_start_us = now_us;
+                in_window = 0;
+                missed = dropped;
+                dropped = 0;
+            }
+            if (++in_window > 60) {
+                dropped++;
+                return;
+            }
+        }
+        if (missed)
+            qCWarning(chiakiGui) << "[libplacebo]" << missed << "more error lines in the last minute were skipped";
     }
 
     ChiakiLogLevel chiaki_level;
@@ -9228,6 +9252,7 @@ void QmlMainWindow::renderScreenCast(const struct pl_frame *source)
     tex_params.format = fmt;
     tex_params.renderable = true;
     tex_params.host_readable = true;
+    tex_params.blit_dst = (fmt->caps & PL_FMT_CAP_BLITTABLE) != 0;   // 194: без цього очищення смуг навколо гри дає помилку на кожному кадрі
     if (!cast_renderer || !pl_tex_recreate(gpu, &cast_tex, &tex_params)) {
         failed("texture");
         return;
@@ -9308,6 +9333,7 @@ void QmlMainWindow::renderPreviewIfRequested(const struct pl_frame *source)
     tex_params.format = fmt;
     tex_params.renderable = true;
     tex_params.host_readable = true;
+    tex_params.blit_dst = (fmt->caps & PL_FMT_CAP_BLITTABLE) != 0;   // 194: без цього очищення смуг навколо гри дає помилку на кожному кадрі
     if (!preview_renderer || !pl_tex_recreate(gpu, &preview_tex, &tex_params)) {
         previewGpuFailed(id, "texture");
         return;
@@ -9499,6 +9525,7 @@ void QmlMainWindow::renderKeyHintsIfRequested(const struct pl_frame *source, con
     tex_params.format = fmt;
     tex_params.renderable = true;
     tex_params.host_readable = true;
+    tex_params.blit_dst = (fmt->caps & PL_FMT_CAP_BLITTABLE) != 0;   // 194: без цього очищення смуг навколо гри дає помилку на кожному кадрі
     if (!key_hint_renderer || !pl_tex_recreate(gpu, &key_hint_tex, &tex_params)) {
         fail("texture");
         return;

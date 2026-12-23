@@ -334,11 +334,11 @@ QString AnyPlayCloud::formatTime(qint64 ts) const
 }
 
 void AnyPlayCloud::request(const QString &method, const QString &path, const QJsonObject &body,
-                           std::function<void(int, const QJsonObject &)> done, bool auth)
+                           std::function<void(int, const QJsonObject &)> done, bool auth, int timeoutMs)
 {
 	QNetworkRequest req(QUrl(server_ + path));
 	req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-	req.setTransferTimeout(15000);
+	req.setTransferTimeout(timeoutMs);
 	req.setRawHeader("X-AnyPlay-Build", QByteArray::number(ANYPLAY_BUILD));   // сервер знає, чи програма не застаріла
 	req.setRawHeader("X-AnyPlay-Platform", anyplayPlatform());                // і для якої системи шукати оновлення
 	req.setRawHeader("X-AnyPlay-Lang", AnyPlayI18n::instance()->language().toLatin1());   // 166: мова відповідей сервера
@@ -1119,6 +1119,11 @@ void AnyPlayCloud::heartbeat()
 	// 189: приставка в нашій мережі сама сказала, що на ній запущено — передаємо серверу (його бачать інші пристрої)
 	if(game_local_ms_ && QDateTime::currentMSecsSinceEpoch() - game_local_ms_ < 30000)
 		body["game"] = game_local_;
+	// 194: сервер може потримати відповідь стільки секунд і відповісти тієї ж миті, коли власник відкриє перегляд гри:
+	// перегляд починається одразу, а не з наступним сигналом (до 20 с)
+	const int hold = beat_timer.interval() >= BEAT_MS && backend->qmlSession() ? BEAT_MS / 1000 - 2 : 0;
+	if(hold)
+		body["hold"] = hold;
 	request("POST", "/api/app/heartbeat", body, [this](int status, const QJsonObject &o) {
 		if(status == 401)
 		{
@@ -1199,7 +1204,7 @@ void AnyPlayCloud::heartbeat()
 		payment_checking_ = checking;
 		end_ = end;
 		emit changed();
-	});
+	}, true, 15000 + hold * 1000);
 }
 
 // ── 189: що запущено на приставці ──

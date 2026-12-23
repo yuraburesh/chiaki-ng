@@ -72,9 +72,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		let h = TVWeakHandler(self)
 		handler = h
 		uc.add(h, name: "anyplaytv")
-		// мова сторінки = мова програми (вибір у програмі або мова системи)
-		let lang = I18n.choice == "auto" ? "try{localStorage.removeItem('anyplay_lang')}catch(e){}" : "try{localStorage.setItem('anyplay_lang',\(jsQuote(I18n.choice)))}catch(e){}"
-		uc.addUserScript(WKUserScript(source: lang + TVWebController.tvStart, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+		// Без localStorage/sessionStorage тут: старий рушій Apple TV зависає (білий екран), якщо сховище чіпають на самому старті
+		uc.addUserScript(WKUserScript(source: TVWebController.tvStart, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 		switch kind
 		{
 		case .app:
@@ -134,6 +133,8 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			if let url = Bundle.main.url(forResource: "app", withExtension: "html", subdirectory: "web")
 			{
 				var c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+				// мова сторінки = мова, вибрана в програмі (?lang=); «як у системі» сторінка визначає сама
+				if I18n.choice != "auto" { c?.queryItems = [URLQueryItem(name: "lang", value: I18n.choice)] }
 				c?.fragment = page
 				web.loadFileURL(c?.url ?? url, allowingReadAccessTo: url.deletingLastPathComponent())
 			}
@@ -146,7 +147,6 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	private static let tvStart = """
 	(function(){
 	  window.__anyplayTvApp = true;
-	  try { sessionStorage.setItem('anyplay_tv', '1'); } catch(e) {}
 	  var post = function(m){ try { window.webkit.messageHandlers.anyplaytv.postMessage(m); } catch(e) {} };
 	  window.__anyplayTvNative = {
 	    input: function(j){ post({t: 'input', j: String(j)}); },

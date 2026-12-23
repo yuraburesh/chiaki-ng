@@ -1020,8 +1020,10 @@ html{background:var(--bg3)}
       [true, false].forEach(sm => {
         const set = vis.filter(b => b.classList.contains('sm') === sm);
         if(set.length < 2) return;
-        const w = Math.min(g.clientWidth, Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().width))));
-        const h = Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().height)));
+        // Apple TV збільшує сторінку сама (scale 2): розміри на екрані ділимо назад у пікселі сторінки
+        const z = window.__anyplayTvScale || 1;
+        const w = Math.min(g.clientWidth, Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().width)) / z));
+        const h = Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().height)) / z);
         set.forEach(b => { b.style.minWidth = w + 'px'; b.style.minHeight = h + 'px'; });   // і однакової висоти, якщо одна в два рядки
       });
     });

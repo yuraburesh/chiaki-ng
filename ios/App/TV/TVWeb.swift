@@ -88,7 +88,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			}
 		}
 		web = WKWebView(frame: view.bounds, configuration: cfg)
-		if TVWebController.fit != .transform { web.autoresizingMask = [.flexibleWidth, .flexibleHeight] }
+		if !useTransform { web.autoresizingMask = [.flexibleWidth, .flexibleHeight] }
 		web.isHidden = false
 		web.isOpaque = true
 		web.backgroundColor = TV.bg1
@@ -100,7 +100,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		web.navigationDelegate = self
 		view.addSubview(web)
 		quietWebGestures()
-		sharpenEngine()
+		if TVWebController.fit == .fixed { fixLayout() }
 
 		// OK на пульті й A на геймпаді. Окремий розпізнавач: інакше натискання забирав сам веб-перегляд і нічого не натискалось
 		let ok = UITapGestureRecognizer(target: self, action: #selector(selectTap))
@@ -145,7 +145,9 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	}
 
 	/** Позначка «телевізор» і масштаб сторінки: до будь-якого скрипту сторінки */
-	private static let tvStart = """
+	/** -tvfit x2: сторінка завширшки 960 збільшує себе сама (CSS scale у tv.js), рушій малює текст у повній роздільності */
+	private static var tvStart: String { (fit == .x2 ? "window.__anyplayTvScale = 2;\n" : "") + tvStartBody }
+	private static let tvStartBody = """
 	(function(){
 	  window.__anyplayTvApp = true;
 	  var post = function(m){ try { window.webkit.messageHandlers.anyplaytv.postMessage(m); } catch(e) {} };
@@ -256,17 +258,25 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 
 	// ── масштаб: сторінка завширшки 960 точок на весь екран, як на Android TV (960×540) ──
 	// UIWebView на Apple TV не слухає viewport (знімки 192: ширина 1920, усе вдвічі дрібніше).
-	enum Fit: String { case transform, zoom, css }
+	enum Fit: String { case fixed, x2, transform, zoom, css }
 	static let fit: Fit = {
 		let a = ProcessInfo.processInfo.arguments
 		if let i = a.firstIndex(of: "-tvfit"), i + 1 < a.count, let f = Fit(rawValue: a[i + 1]) { return f }
-		return .transform
+		return .fixed
 	}()
+	/** Рядок перевірки внизу екрана: лише в симуляторі (знімки CI) або з -tvdebug, у звичайній програмі його немає */
+	#if targetEnvironment(simulator)
+	static let debugLine = true
+	#else
+	static let debugLine = ProcessInfo.processInfo.arguments.contains("-tvdebug")
+	#endif
+	/** fixed не вдався (немає приватного виклику) — тоді запасний transform */
+	private var useTransform = TVWebController.fit == .transform
 
 	override func viewDidLayoutSubviews()
 	{
 		super.viewDidLayoutSubviews()
-		guard web != nil, TVWebController.fit == .transform else { return }
+		guard web != nil, useTransform else { return }
 		let b = view.bounds
 		guard b.width > 0 else { return }
 		let k = b.width / 960
@@ -277,33 +287,74 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 		sharpen(web, UIScreen.main.scale * k)
 	}
 
-	/** Рушій сторінки (старий WebKit) малює в роздільності екрана; сторінку ми збільшуємо вдвічі (transform), тож без цього
-	 *  текст мильний (23.12, фото Юрія). Кажемо рушію, що екран удвічі щільніший: він малює все вдвічі детальніше. */
-	private(set) var engineScale = "-"
-	private func sharpenEngine()
+	/** Сторінка завширшки 960 точок, а на екрані — вдвічі більша й чітка: рушію (старий WebKit) задаємо ширину розкладки
+	 *  960×540 (_setFixedLayoutSize), а збільшує прокрутка-масштаб, яка перемальовує текст у повній роздільності.
+	 *  Простий transform розтягував готову картинку, і текст був мильний (23.12, фото Юрія). */
+	private(set) var fixState = "-"
+	private func legacyWebView() -> NSObject?
 	{
-		let want = UIScreen.main.scale * (TVWebController.fit == .transform ? max(1, view.bounds.width / 960) : 1)
-		guard let ui = web.subviews.first(where: { $0.responds(to: NSSelectorFromString("stringByEvaluatingJavaScriptFromString:")) }) else { engineScale = "no-ui"; return }
-		var found: NSObject?
+		guard let ui = web.subviews.first(where: { $0.responds(to: NSSelectorFromString("stringByEvaluatingJavaScriptFromString:")) }) else { return nil }
 		for docSel in ["_browserView", "_documentView"]
 		{
-			let ds = NSSelectorFromString(docSel)
-			guard ui.responds(to: ds), let doc = ui.perform(ds)?.takeUnretainedValue() as? NSObject else { continue }
-			for ws in ["_wakWindow", "wakWindow"] where doc.responds(to: NSSelectorFromString(ws))
-			{
-				found = doc.perform(NSSelectorFromString(ws))?.takeUnretainedValue() as? NSObject
-				if found != nil { break }
-			}
-			if found == nil, doc.responds(to: NSSelectorFromString("webView")), let wv = doc.perform(NSSelectorFromString("webView"))?.takeUnretainedValue() as? NSObject,
-			   wv.responds(to: NSSelectorFromString("window"))
-			{
-				found = wv.perform(NSSelectorFromString("window"))?.takeUnretainedValue() as? NSObject
-			}
-			if found != nil { break }
+			let ds = NSSelectorFromString(docSel), wsel = NSSelectorFromString("webView")
+			guard ui.responds(to: ds), let doc = ui.perform(ds)?.takeUnretainedValue() as? NSObject, doc.responds(to: wsel),
+			      let wv = doc.perform(wsel)?.takeUnretainedValue() as? NSObject else { continue }
+			return wv
 		}
-		guard let w = found, w.responds(to: NSSelectorFromString("setScreenScale:")) else { engineScale = found == nil ? "no-wak" : "no-setter"; return }
-		w.setValue(want, forKey: "screenScale")
-		engineScale = String(describing: w.value(forKey: "screenScale") ?? "?")
+		return nil
+	}
+
+	private func fixLayout()
+	{
+		let b = view.bounds
+		guard b.width > 0 else { return }
+		let k = b.width / 960
+		guard let wv = legacyWebView() else { fixFailed("no-wv"); return }
+		let sel = NSSelectorFromString("_setFixedLayoutSize:")
+		guard wv.responds(to: sel) else { fixFailed("no-sel"); return }
+		typealias SetSize = @convention(c) (AnyObject, Selector, CGSize) -> Void
+		let f = unsafeBitCast(wv.method(for: sel), to: SetSize.self)
+		// старий WebKit працює у своєму потоці: беремо його замок (сам відпускається наприкінці циклу головного потоку)
+		if let p = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "WebThreadLock")
+		{
+			typealias Lock = @convention(c) () -> Void
+			unsafeBitCast(p, to: Lock.self)()
+		}
+		f(wv, sel, CGSize(width: 960, height: (b.height / k).rounded()))
+		let sv = web.scrollView
+		sv.minimumZoomScale = k
+		sv.maximumZoomScale = k
+		// масштаб задаємо так, ніби його зробив жест: тоді UIWebView перемальовує плитки сторінки в новому масштабі,
+		// а не розтягує старі (простий setZoomScale давав мильний текст, -tvfit zoom, 23.12)
+		let zv = sv.delegate?.viewForZooming?(in: sv)
+		sv.delegate?.scrollViewWillBeginZooming?(sv, with: zv)
+		sv.setZoomScale(k, animated: false)
+		sv.delegate?.scrollViewDidEndZooming?(sv, with: zv, atScale: k)
+		sv.contentOffset = .zero
+		fixState = "ok t\(tileScale())"
+	}
+
+	/** Масштаб плиток рушія (для рядка перевірки в симуляторі): 2 = текст малюється вдвічі детальніше */
+	private func tileScale() -> String
+	{
+		guard let wv = legacyWebView(), wv.responds(to: NSSelectorFromString("window")),
+		      let w = wv.perform(NSSelectorFromString("window"))?.takeUnretainedValue() as? NSObject,
+		      w.responds(to: NSSelectorFromString("currentTileScale")) else { return "?" }
+		typealias GetF = @convention(c) (AnyObject, Selector) -> Float
+		let sel = NSSelectorFromString("currentTileScale")
+		let ts = unsafeBitCast(w.method(for: sel), to: GetF.self)(w, sel)
+		let ss = (w.value(forKey: "screenScale") as? CGFloat) ?? 0
+		return String(format: "%.1f/%.1f", ts, ss)
+	}
+
+	private func fixFailed(_ why: String)
+	{
+		fixState = why
+		guard !useTransform else { return }
+		useTransform = true
+		web.autoresizingMask = []
+		view.setNeedsLayout()
+		view.layoutIfNeeded()
 	}
 
 	/** Збільшена сторінка не має бути розмитою: малюємо її шари з більшою роздільністю */
@@ -318,7 +369,9 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	{
 		switch TVWebController.fit
 		{
-		case .transform: viewDidLayoutSubviews(); sharpenEngine()
+		case .fixed: if useTransform { viewDidLayoutSubviews() } else { fixLayout() }
+		case .transform: viewDidLayoutSubviews()
+		case .x2: break // сторінка сама збільшує себе (tv.js, __anyplayTvScale)
 		case .zoom:
 			web.scrollView.minimumZoomScale = 0.5
 			web.scrollView.maximumZoomScale = 4
@@ -625,14 +678,14 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 			}
 			else { eval("typeof go === 'function' && go(\(jsQuote(t)))") }
 		}
-		if !demoShown, ProcessInfo.processInfo.arguments.contains("-demo")
+		if !demoShown, ProcessInfo.processInfo.arguments.contains("-demo"), TVWebController.debugLine
 		{
 			demoShown = true
 			// знімки для перевірки: розмір сторінки в куті (чи спрацював масштаб)
 			DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
 				guard let s = self else { return }
 				let m = (s.evalNow("innerWidth+'×'+innerHeight+' cw '+document.documentElement.clientWidth+' dpr '+devicePixelRatio+' zoom '+(document.documentElement.style.zoom||'-')+' mh560 '+matchMedia('(max-height:560px)').matches+' '+document.documentElement.lang") ?? "?")
-					+ " fit \(TVWebController.fit.rawValue) zs \(s.web.scrollView.zoomScale) wak \(s.engineScale)"
+					+ " fit \(TVWebController.fit.rawValue) zs \(s.web.scrollView.zoomScale) fix \(s.fixState)"
 				let l = UILabel()
 				l.text = m
 				l.font = .systemFont(ofSize: 18)

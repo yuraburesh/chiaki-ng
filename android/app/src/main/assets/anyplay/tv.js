@@ -15,11 +15,14 @@
 
   // стиль: вибране піднімається до тебе, як картка в руці: більше, з тінню, легким 3D-нахилом і відблиском.
   // Нахил іде за рухом (стрілка вправо — картка повертається вправо), а потім картка ледь «дихає», поки вибрана.
+  var X2 = window.__anyplayTvScale === 2;
   var css = document.createElement('style');
   css.textContent =
     // на великому екрані (1080p у пікселях сторінки) — трохи більше, щоб читалось з дивана; Android TV і так дає 960×540
     (innerWidth >= 1400 && !window.__anyplayTvApp ? 'html.anyplay-tv{zoom:1.15}' : '') +
     '.anyplay-tv *{cursor:none!important}' +
+    // з дивана бліді написи не читаються: на телевізорі другорядний текст і рамки яскравіші
+    'html.anyplay-tv{--mute:#ffffffdb;--faint:#ffffffb8;--edge:#ffffff70;--hair:#ffffff38;--panel:#ffffff17}' +
     '.anyplay-tv :focus{outline:none}' +
     '.anyplay-tv .tile,.anyplay-tv .btn,.anyplay-tv .row.click,.anyplay-tv .card{transition:transform .26s cubic-bezier(.2,.9,.25,1.15),box-shadow .22s ease}' +
     '.anyplay-tv .tv-focus{position:relative;z-index:6;outline:3px solid #8fe3ff!important;outline-offset:-3px!important;' +
@@ -36,7 +39,18 @@
     '#tv-hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;padding:7px 16px;border-radius:999px;background:rgba(20,14,34,.82);' +
     'color:#f5f3f7;font:500 13px/1.3 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .5s;pointer-events:none}' +
     '#tv-hint b{color:#8fe3ff;font-weight:600}' +
-    '@media (prefers-reduced-motion:reduce){.anyplay-tv .tv-focus{transform:scale(var(--tv-s,1.05))}tv-shine{display:none}}';
+    '@media (prefers-reduced-motion:reduce){.anyplay-tv .tv-focus{transform:scale(var(--tv-s,1.05))}tv-shine{display:none}}' +
+    (X2 ?
+      // Apple TV (-tvfit x2): сторінка 960×540 збільшує себе сама, і рушій малює текст у повній роздільності екрана.
+      // Окремі шари (3D, fixed, анімації transform/opacity) рушій малює в 1x і розтягує — тоді мильно все, тож їх тут немає:
+      // нахил картки — плоский перекіс замість 3D, fixed — absolute (body сам займає весь екран і не прокручується).
+      'html.anyplay-tv{overflow:hidden}' +
+      'html.anyplay-tv>body{width:50vw!important;height:50vh!important;min-height:0!important;overflow:hidden!important;transform:scale(2);transform-origin:0 0}' +
+      '.anyplay-tv *{-webkit-overflow-scrolling:auto!important;animation:none!important;transition-property:box-shadow,left,background-color,color,border-color!important}' +
+      '.anyplay-tv #sheet,.anyplay-tv #mapOv,.anyplay-tv #tv-hint{position:absolute!important}' +
+      '.anyplay-tv .tv-focus{transform:scale(var(--tv-s,1.1)) skewX(calc(var(--ry,0deg) * -.3)) skewY(calc(var(--rx,0deg) * .15))}' +
+      '.anyplay-tv .nav button.tv-focus{transform:none}'
+    : '');
   (document.head || document.documentElement).appendChild(css);
   document.documentElement.classList.add('anyplay-tv');
 

@@ -159,6 +159,8 @@ jobs:
             N=$((N+1))
           done <<'SHOTS'
           web uk
+          web uk -tvfit x2
+          web uk -tvfit transform
           web:k-right-right uk
           web:k-up-right-down uk
           web:k-nextTab-nextTab uk

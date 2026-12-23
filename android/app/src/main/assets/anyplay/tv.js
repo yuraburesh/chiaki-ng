@@ -52,7 +52,11 @@
       'html.anyplay-tv>body{width:50vw!important;height:50vh!important;min-height:0!important;overflow:hidden!important;transform:scale(2);transform-origin:0 0}' +
       '.anyplay-tv *{-webkit-overflow-scrolling:auto!important;animation:none!important;transition-property:box-shadow,left,background-color,color,border-color!important}' +
       '.anyplay-tv #sheet,.anyplay-tv #mapOv,.anyplay-tv #tv-hint{position:absolute!important}' +
-      '.anyplay-tv .nav button.tv-focus{transform:none}'
+      '.anyplay-tv .nav button.tv-focus{transform:none}' +
+      // 23.12: розмита тінь навколо вибраного на Apple TV обрізалась квадратом (старий рушій перемальовує лише старий прямокутник
+      // кнопки, коли вона водночас збільшується). Тут усе малюємо всередині кнопки: рамка, підсвічування; зовні нічого.
+      '.anyplay-tv .tv-focus,.anyplay-tv .nav button.tv-focus,.anyplay-tv .padfocus{box-shadow:inset 0 0 0 3px #8fe3ff,inset 0 0 0 999px rgba(143,227,255,.13)!important}' +
+      '.anyplay-tv *{transition-property:left,background-color,color,border-color!important}'
     : '');
   (document.head || document.documentElement).appendChild(css);
   // x2: сторінка займає півекрана в пікселях вікна (50vw×50vh, потім scale 2), тож vh і vw у стилях сторінки вдвічі менші

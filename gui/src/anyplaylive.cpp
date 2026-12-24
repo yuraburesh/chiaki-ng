@@ -3172,6 +3172,11 @@ void AnyPlayLive::statsTick()
 		media_->cast.lower("loss");
 	}
 	watchUplink(rtt, loss, live);
+	// власник чекає вікно програми, а кадрів немає: у журнал, на якому кроці вони губляться
+	screen_dry_s_ = media_->casting && live && !media_->cast.frames_out.load() ? screen_dry_s_ + 1 : 0;
+	if(screen_dry_s_ == 5 || screen_dry_s_ == 60)
+		qWarning().noquote() << "[anyplay-live] screen for the admin: no frames for" << screen_dry_s_ << "s, encoder"
+		                     << QString::fromStdString(media_->cast.encoderName()) << "failed" << media_->cast.failed.load();
 	if(live && !hidden_ && ++live_seconds_ >= 60)
 		live_log_due_ = true;
 	if(live && ++log_seconds_ >= 60)

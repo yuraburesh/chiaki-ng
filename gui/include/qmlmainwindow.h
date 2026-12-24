@@ -513,6 +513,7 @@ private:
     pl_buf cast_buf = {};
     bool cast_pending = false;
     int cast_w = 0, cast_h = 0, cast_failures = 0;
+    int64_t cast_retry_us = 0;
     int64_t cast_us = 0;
     // К12 (115): номери запитів, щоб відповідь була одна, і запасний шлях — програмно з декодованого кадру
     QAtomicInteger<quint32> preview_request_id = 0;   // останній запит (головний потік пише, потік малювання читає)

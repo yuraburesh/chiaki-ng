@@ -27,6 +27,13 @@ struct APHintRow
 	bool weak = false;     // є слабкий значок (див. APHintGlyph::weak)
 };
 
+// 24.12: де шукати (пікселі знімка). Між повними переглядами кадру програма дивиться лише навколо вже
+// знайдених підказок — так кадр можна перевіряти ~10 разів на секунду без зайвої роботи процесора
+struct APHintRect
+{
+	float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+};
+
 struct APHintUnknown
 {
 	float x = 0, y = 0, r = 0;
@@ -39,7 +46,9 @@ class AnyPlayKeyHintScanner
 {
 	public:
 		// lum: w*h байтів яскравості, рядок за рядком (stride = w)
-		static std::vector<APHintRow> Scan(const uint8_t *lum, int w, int h, std::vector<APHintUnknown> *unknown = nullptr);
+		// roi: лише ці місця (nullptr — увесь кадр)
+		static std::vector<APHintRow> Scan(const uint8_t *lum, int w, int h, std::vector<APHintUnknown> *unknown = nullptr,
+			const std::vector<APHintRect> *roi = nullptr);
 		// RGBA8 -> яскравість (той самий розрахунок, що в прототипі)
 		static void Luma(const uint8_t *rgba, int w, int h, int stride, std::vector<uint8_t> *out);
 };

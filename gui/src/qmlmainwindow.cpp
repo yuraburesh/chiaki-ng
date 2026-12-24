@@ -9381,7 +9381,7 @@ void QmlMainWindow::setKeyHintsActive(bool on)
     key_hints_on = on;
     if (!key_hint_timer) {
         key_hint_timer = new QTimer(this);
-        key_hint_timer->setInterval(250);
+        key_hint_timer->setInterval(100);   // 24.12: ~10 разів на секунду (між повними переглядами — лише навколо підказок)
         connect(key_hint_timer, &QTimer::timeout, this, &QmlMainWindow::keyHintScanTick);
     }
     if (on) {
@@ -9407,6 +9407,20 @@ void QmlMainWindow::keyHintScanTick()
         return;   // попередній знімок ще розпізнається (або гра стоїть і нових кадрів нема)
     key_hint_inflight = true;
     key_hint_asked_ms = now;
+    // 24.12: увесь кадр — через раз (нові підказки, ~30 мс роботи), між ними — лише навколо показаних (~3 мс),
+    // щоб підказка біля предмета встигала за камерою
+    const bool full = key_hint_tracks.isEmpty() || (key_hint_tick++ % 2) == 0;
+    {
+        QMutexLocker lock(&key_hint_roi_mutex);
+        key_hint_roi_full = full;
+        key_hint_roi.clear();
+        if (!full) {
+            for (const KeyHintTrack &t : key_hint_tracks) {
+                const double mx = qMax(0.07, 4 * t.h), my = qMax(0.04, 2 * t.h);   // запас: камера могла зрушити підказку
+                key_hint_roi << QRectF(QPointF(t.gx0 - mx, t.y - t.h / 2 - my), QPointF(t.gx1 + mx, t.y + t.h / 2 + my));
+            }
+        }
+    }
     key_hint_request.storeRelease(1);
 }
 
@@ -9600,11 +9614,28 @@ void QmlMainWindow::pollKeyHintDownload()
         }, Qt::QueuedConnection);
     }
     const double vx0 = key_hint_video[0], vy0 = key_hint_video[1], vx1 = key_hint_video[2], vy1 = key_hint_video[3];
-    QThreadPool::globalInstance()->start([self, rgba, w, h, vx0, vy0, vx1, vy1]() {
+    bool full = true;
+    QVector<QRectF> roi_win;
+    {
+        QMutexLocker lock(&key_hint_roi_mutex);
+        full = key_hint_roi_full;
+        roi_win = key_hint_roi;
+    }
+    QThreadPool::globalInstance()->start([self, rgba, w, h, vx0, vy0, vx1, vy1, full, roi_win]() {
         std::vector<uint8_t> lum;
         AnyPlayKeyHintScanner::Luma(rgba->data(), w, h, w * 4, &lum);
+        // частки вікна → пікселі знімка
+        auto px = [&](double x) { return static_cast<float>((x - vx0) / qMax(1e-6, vx1 - vx0) * w); };
+        auto py = [&](double y) { return static_cast<float>((y - vy0) / qMax(1e-6, vy1 - vy0) * h); };
+        std::vector<APHintRect> roi;
+        for (const QRectF &r : roi_win) {
+            APHintRect a;
+            a.x0 = px(r.left()); a.x1 = px(r.right()); a.y0 = py(r.top()); a.y1 = py(r.bottom());
+            roi.push_back(a);
+        }
         std::vector<APHintUnknown> unknown;
-        const std::vector<APHintRow> found = AnyPlayKeyHintScanner::Scan(lum.data(), w, h, &unknown);
+        const std::vector<APHintRow> found = AnyPlayKeyHintScanner::Scan(lum.data(), w, h, full ? &unknown : nullptr,
+            full ? nullptr : &roi);
         // пікселі знімка → частки вікна
         auto wx = [&](double x) { return vx0 + (x / w) * (vx1 - vx0); };
         auto wy = [&](double y) { return vy0 + (y / h) * (vy1 - vy0); };
@@ -9623,13 +9654,15 @@ void QmlMainWindow::pollKeyHintDownload()
             row[QStringLiteral("h")] = (2.0 * r.r / h) * (vy1 - vy0);
             row[QStringLiteral("weak")] = r.weak;
             row[QStringLiteral("score")] = min_score;
+            row[QStringLiteral("gx0")] = wx(r.glyphs.front().x - r.glyphs.front().r);
+            row[QStringLiteral("gx1")] = wx(r.glyphs.back().x + r.glyphs.back().r);
             rows << row;
         }
         QStringList unknown_text;
         for (const APHintUnknown &u : unknown)
             unknown_text << QStringLiteral("%1 %2 at %3,%4 grid=%5").arg(QString::fromStdString(u.nearest)).arg(u.score, 0, 'f', 2)
                                 .arg(qRound(u.x)).arg(qRound(u.y)).arg(QString::fromStdString(u.grid));
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, rows, unknown_text]() {
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, rows, unknown_text, full]() {
             if (!self)
                 return;
             self->key_hint_inflight = false;
@@ -9641,18 +9674,21 @@ void QmlMainWindow::pollKeyHintDownload()
                 }
             }
             if (self->key_hints_on)
-                self->applyKeyHintRows(rows);
+                self->applyKeyHintRows(rows, full);
         }, Qt::QueuedConnection);
     });
 }
 
-// Стійкість підказок (20.12: менше блимання й запізнення):
-// - дуже чіткий значок (збіг від 0,93) показується з першого знімка, звичайний — після двох;
-// - слабкий збіг (кадр стиснутий, значок в анімації) нову підказку не показує, лише втримує вже наявну;
-// - якщо в рядку знайшлась лише частина значків (R2 замість L2 R2), це та сама підказка, а не нова;
-// - підказка зникає після трьох промахів поспіль (~0,75 с), тож один невдалий знімок її не гасить.
+// Стійкість підказок. 24.12 (Юрій: «мерехтять, з'являються з затримкою, при крутінні камери пропадають»):
+// - кадр переглядається ~10 разів на секунду (через раз — увесь, між ними — лише навколо показаних підказок);
+// - чіткий значок показується з першого ж знімка; слабкий збіг (кадр стиснутий, значок в анімації чи розмитий,
+//   поки крутиш камеру) нову підказку не відкриває, лише втримує наявну;
+// - підказка живе 0,7 с після того, як її бачили востаннє, і весь цей час рухається з тією ж швидкістю,
+//   що й значок гри (камера крутиться — підказка їде слідом, а не зникає й не відстає);
+// - збіг з наявною підказкою — за тим самим набором кнопок поблизу з урахуванням швидкості;
+//   частина значків рядка (R2 замість L2 R2) — та сама підказка.
 // Клавіші беруться з розкладки щоразу (режим міг змінитись).
-void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
+void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
 {
     // 180: гра просить L2/R2 («ПОДНЯТЬ (L2)(R2)» біля штанги) — міні-гра, автоматика транспорту не має вмикати «Транспорт»
     if (session) {
@@ -9678,31 +9714,54 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
                 return false;
         return true;
     };
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    constexpr qint64 KeepMs = 700;          // стільки підказка живе без нового підтвердження
+    constexpr qint64 PredictMaxMs = 300;    // ... і стільки з них рухається за значком (далі стоїть)
+    // де підказка зараз мала б бути, якщо рухається з тією ж швидкістю
+    auto predicted = [&](const KeyHintTrack &t, double *x, double *y) {
+        const double dt = qMin<qint64>(now - t.seen_ms, PredictMaxMs) / 1000.0;
+        *x = t.x + t.vx * dt;
+        *y = t.y + t.vy * dt;
+    };
     QList<bool> matched(key_hint_tracks.size(), false);
-    for (const QVariant &v : rows) {
+    // спершу чіткі рядки: вони важливіші за слабкі
+    QVariantList ordered;
+    for (const QVariant &v : rows)
+        if (!v.toMap().value(QStringLiteral("weak")).toBool())
+            ordered << v;
+    for (const QVariant &v : rows)
+        if (v.toMap().value(QStringLiteral("weak")).toBool())
+            ordered << v;
+    for (const QVariant &v : ordered) {
         const QVariantMap row = v.toMap();
         const QStringList buttons = row.value(QStringLiteral("buttons")).toStringList();
         const QString sig = buttons.join(QLatin1Char('+'));
         const double x = row.value(QStringLiteral("x")).toDouble();
         const double y = row.value(QStringLiteral("y")).toDouble();
         const double h = row.value(QStringLiteral("h")).toDouble();
+        const double gx0 = row.value(QStringLiteral("gx0")).toDouble();
+        const double gx1 = row.value(QStringLiteral("gx1")).toDouble();
         const bool weak = row.value(QStringLiteral("weak")).toBool();
-        const bool sure = !weak && row.value(QStringLiteral("score")).toDouble() >= 0.93;
-        auto close_to = [&](const KeyHintTrack &t) { return qAbs(t.y - y) < qMax(0.02, t.h) && qAbs(t.x - x) < 0.08; };
+        // найближча підказка з тими самими кнопками (або частиною їх), з урахуванням руху
         int found = -1;
-        for (int i = 0; i < key_hint_tracks.size() && found < 0; i++)
-            if (!matched[i] && key_hint_tracks[i].sig == sig && close_to(key_hint_tracks[i]))
-                found = i;
-        // частина значків того самого рядка або, навпаки, рядок доповнився
-        for (int i = 0; i < key_hint_tracks.size() && found < 0; i++) {
-            KeyHintTrack &t = key_hint_tracks[i];
-            if (matched[i] || !close_to(t))
+        double best = 1e9;
+        for (int i = 0; i < key_hint_tracks.size(); i++) {
+            const KeyHintTrack &t = key_hint_tracks[i];
+            if (matched[i])
                 continue;
-            if (subset(buttons, t.buttons)) {
-                found = i;
-            } else if (!weak && subset(t.buttons, buttons)) {
-                t.sig = sig;
-                t.buttons = buttons;
+            const bool same = t.sig == sig || subset(buttons, t.buttons) || (!weak && subset(t.buttons, buttons));
+            if (!same)
+                continue;
+            double ex, ey;
+            predicted(t, &ex, &ey);
+            const double dt = (now - t.seen_ms) / 1000.0;
+            const double tol_x = 0.06 + 0.8 * dt, tol_y = qMax(0.025, 1.2 * t.h) + 0.5 * dt;
+            const double dx = qAbs(ex - x), dy = qAbs(ey - y);
+            if (dx > tol_x || dy > tol_y)
+                continue;
+            const double d = dx / tol_x + dy / tol_y + (t.sig == sig ? 0 : 0.5);
+            if (d < best) {
+                best = d;
                 found = i;
             }
         }
@@ -9712,28 +9771,52 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
             KeyHintTrack t;
             t.sig = sig;
             t.buttons = buttons;
+            t.x = x; t.y = y; t.h = h; t.gx0 = gx0; t.gx1 = gx1;
+            t.seen_ms = now;
             key_hint_tracks << t;
             matched << true;
-            found = key_hint_tracks.size() - 1;
-        } else {
-            matched[found] = true;
+            continue;
         }
+        matched[found] = true;
         KeyHintTrack &t = key_hint_tracks[found];
-        // підказки біля предметів рухаються разом з камерою: беремо нове місце одразу
-        t.x = x; t.y = y; t.h = h;
-        t.hits++;
-        t.misses = 0;
-        t.sure = t.sure || sure;
+        // знайшлась лише частина значків рядка (R2 замість L2 R2): рядок той самий, зсуваємо його за правим краєм
+        const bool part = t.sig != sig && subset(buttons, t.buttons);
+        const double move_x = part ? gx1 - t.gx1 : x - t.x, move_y = y - t.y;
+        if (!weak && t.sig != sig && subset(t.buttons, buttons)) {   // рядок доповнився
+            t.sig = sig;
+            t.buttons = buttons;
+        }
+        const qint64 dt = now - t.seen_ms;
+        if (dt >= 40 && dt <= 600) {   // швидкість значка (згладжена): камера крутиться
+            t.vx = 0.5 * t.vx + 0.5 * move_x * 1000.0 / dt;
+            t.vy = 0.5 * t.vy + 0.5 * move_y * 1000.0 / dt;
+        } else if (dt > 600) {
+            t.vx = t.vy = 0;
+        }
+        if (part) {
+            t.x += move_x;
+            t.gx0 += move_x;
+            t.gx1 = gx1;
+        } else {
+            t.x = x;
+            t.gx0 = gx0;
+            t.gx1 = gx1;
+        }
+        t.y = y;
+        t.h = h;
+        t.seen_ms = now;
     }
     for (int i = key_hint_tracks.size() - 1; i >= 0; i--) {
         if (matched.value(i))
             continue;
-        if (++key_hint_tracks[i].misses >= 3)
+        // у перегляді лише навколо підказок значок міг не потрапити в рамку: вирішує час, а не один промах
+        if (now - key_hint_tracks[i].seen_ms > KeepMs)
             key_hint_tracks.removeAt(i);
     }
+    Q_UNUSED(full);
     QVariantList out;
     for (const KeyHintTrack &t : key_hint_tracks) {
-        if ((t.hits < 2 && !t.sure) || !session)
+        if (!session)
             continue;
         // 20.12: гра просить прокрутити правим стіком (телефон, риболовля) — коліщатко й тачпад ведуть стік
         if (t.buttons.contains(QStringLiteral("RSTICK")))
@@ -9753,8 +9836,10 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
         if (keys.isEmpty())
             continue;
         QVariantMap m;
-        m[QStringLiteral("x")] = t.x;
-        m[QStringLiteral("y")] = t.y;
+        double ex, ey;
+        predicted(t, &ex, &ey);   // поки значок не підтверджено (розмитий), підказка їде за ним
+        m[QStringLiteral("x")] = ex;
+        m[QStringLiteral("y")] = ey;
         m[QStringLiteral("h")] = t.h;
         m[QStringLiteral("keys")] = keys;
         m[QStringLiteral("buttons")] = t.buttons;

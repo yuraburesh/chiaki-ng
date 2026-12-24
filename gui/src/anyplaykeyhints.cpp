@@ -311,19 +311,23 @@ void AnyPlayKeyHintScanner::Luma(const uint8_t *rgba, int w, int h, int stride, 
 	}
 }
 
-std::vector<APHintRow> AnyPlayKeyHintScanner::Scan(const uint8_t *lum, int w, int h, std::vector<APHintUnknown> *unknown)
+std::vector<APHintRow> AnyPlayKeyHintScanner::Scan(const uint8_t *lum, int w, int h, std::vector<APHintUnknown> *unknown,
+	const std::vector<APHintRect> *roi)
 {
 	std::vector<APHintRow> rows;
 	if(!lum || w < 64 || h < 64)
 		return rows;
 	const Image img{lum, w, h};
 	std::vector<Candidate> found;
-	auto scan = [&](int R, int style, int x_from) {
-		const RingTable t = MakeTable(R, w);
-		for(int y = t.margin; y < h - t.margin; y += 2)
+	auto scan_rect = [&](const RingTable &t, int R, int style, int x0, int y0, int x1, int y1) {
+		x0 = std::max(x0, t.margin) & ~1;   // парні точки, як у повному перегляді: ті самі кандидати
+		y0 = std::max(y0, t.margin) & ~1;
+		x1 = std::min(x1, w - t.margin);
+		y1 = std::min(y1, h - t.margin);
+		for(int y = y0; y < y1; y += 2)
 		{
 			const uint8_t *row = lum + y * w;
-			for(int x = std::max(t.margin, x_from); x < w - t.margin; x += 2)
+			for(int x = x0; x < x1; x += 2)
 			{
 				int level = 0;
 				const int s = style == 0 ? RingScore(row + x, t) : DiscScore(row + x, t, &level);
@@ -331,6 +335,17 @@ std::vector<APHintRow> AnyPlayKeyHintScanner::Scan(const uint8_t *lum, int w, in
 					found.push_back({s, static_cast<float>(x), static_cast<float>(y), static_cast<float>(R), style, level});
 			}
 		}
+	};
+	auto scan = [&](int R, int style, int x_from) {
+		const RingTable t = MakeTable(R, w);
+		if(!roi)
+		{
+			scan_rect(t, R, style, x_from, 0, w, h);
+			return;
+		}
+		for(const APHintRect &r : *roi)
+			scan_rect(t, R, style, std::max(x_from, static_cast<int>(r.x0)), static_cast<int>(r.y0),
+				static_cast<int>(std::ceil(r.x1)), static_cast<int>(std::ceil(r.y1)));
 	};
 	// вид A гра ставить у правий нижній кут: шукаємо лише в правій половині (удвічі швидше)
 	for(int R : {16, 18, 20, 22})

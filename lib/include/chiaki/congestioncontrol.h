@@ -21,7 +21,17 @@ typedef struct chiaki_congestion_control_t
 	double packet_loss_max;
 	uint64_t received_total; // what was reported to the console since the start
 	uint64_t lost_total;
+	double loss_recent[2]; // measured in the two intervals before this one
+	uint64_t bursts_ignored; // intervals with a short loss burst the console was not told about
 } ChiakiCongestionControl;
+
+/**
+ * What to report as lost out of total: the smallest loss of the last three intervals (600 ms).
+ * AnyPlay: the console answers any reported loss by lowering the bitrate or resolution and does not raise it again until
+ * the next session, so one short burst (Wi-Fi hiccup, busy CPU, a live stream starting) made the picture soft for hours.
+ * Real, lasting congestion is still reported, only 0.4 s later.
+ */
+CHIAKI_EXPORT uint64_t chiaki_congestion_control_smooth_loss(ChiakiCongestionControl *control, uint64_t received, uint64_t lost);
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_congestion_control_start(ChiakiCongestionControl *control, ChiakiTakion *takion, ChiakiPacketStats *stats, double packet_loss_max);
 

@@ -706,10 +706,11 @@ static void stream_connection_watch_quality(ChiakiStreamConnection *stream_conne
 	const uint64_t received = stream_connection->congestion_control.received_total;
 	const uint64_t lost = stream_connection->congestion_control.lost_total;
 	CHIAKI_LOGI(stream_connection->log, "[anyplay-quality] minute %u: %ux%u, %.1f Mbit/s (best %.1f), packets reported received=%llu lost=%llu, "
-			"console: target=%u rtt=%.1f loss=%llu",
+			"short bursts not reported=%llu, console: target=%u rtt=%.1f loss=%llu",
 			w->minutes_n, width, height, w->minutes[(w->minutes_n - 1) % CHIAKI_QUALITY_WINDOW], w->minute_best,
 			(unsigned long long)(received - stream_connection->quality_log_received),
 			(unsigned long long)(lost - stream_connection->quality_log_lost),
+			(unsigned long long)stream_connection->congestion_control.bursts_ignored,
 			(unsigned int)q->target_bitrate, q->rtt, (unsigned long long)q->loss);
 	stream_connection->quality_log_received = received;
 	stream_connection->quality_log_lost = lost;

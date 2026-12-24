@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #if CHIAKI_GUI_ENABLE_SPEEX
 #include <speex/speex_echo.h>

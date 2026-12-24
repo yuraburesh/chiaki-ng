@@ -44,7 +44,11 @@ final class Session
 			for (i, b) in target.accountId.prefix(8).enumerated() { p[i] = b }
 		}
 		var cb = AnyPlayCallbacks()
-		cb.user = Unmanaged.passUnretained(self).toOpaque()
+		// 193: рідна частина тримає Session, доки її потоки живі (падіння 23.12 на Apple TV: звук приходив у вже звільнену
+		// Session, AudioOut.play на адресі 0x30). Відпускаємо після anyplay_core_free
+		let keep = Unmanaged.passRetained(self)
+		kept = keep
+		cb.user = keep.toOpaque()
 		cb.video = { user, data, size, lost, _ in
 			guard let user = user, let data = data else { return true }
 			let s = Unmanaged<Session>.fromOpaque(user).takeUnretainedValue()
@@ -106,7 +110,7 @@ final class Session
 				}
 			}
 		}
-		guard let created = c else { return tr("Не вдалося підготувати гру (помилка {0}). Спробуй ще раз.", err) }
+		guard let created = c else { releaseKept(); return tr("Не вдалося підготувати гру (помилка {0}). Спробуй ще раз.", err) }
 		core = created
 		return nil
 	}
@@ -155,9 +159,12 @@ final class Session
 		delegate = nil   // 134: події старої сесії (кінець трансляції) не мають закривати нову
 		anyplay_core_psn_cancel(c)
 		// self тримаємо, доки потік сесії не зупиниться: він ще може покликати наші обробники
-		DispatchQueue.global().async { anyplay_core_free(c); _ = self }
+		DispatchQueue.global().async { anyplay_core_free(c); DispatchQueue.main.async { self.releaseKept() } }
 		audio.stop()
 	}
+
+	private var kept: Unmanaged<Session>?
+	private func releaseKept() { kept?.release(); kept = nil }
 
 	/** 147: програма закривається — зупинити й звільнити зараз (до ~3 с): приставка отримує «до побачення» */
 	func closeNow()
@@ -168,7 +175,8 @@ final class Session
 		audio.stop()
 		let done = DispatchSemaphore(value: 0)
 		DispatchQueue.global().async { anyplay_core_psn_cancel(c); anyplay_core_free(c); done.signal() }
-		_ = done.wait(timeout: .now() + 3)
+		// не встигло за 3 с — Session лишається (краще мала втрата пам'яті, ніж падіння від звуку в звільнену)
+		if done.wait(timeout: .now() + 3) == .success { releaseKept() }
 	}
 
 	static func quitText(_ reason: Int) -> String { String(cString: anyplay_core_quit_string(Int32(reason))) }

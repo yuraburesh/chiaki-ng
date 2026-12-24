@@ -1020,8 +1020,10 @@ html{background:var(--bg3)}
       [true, false].forEach(sm => {
         const set = vis.filter(b => b.classList.contains('sm') === sm);
         if(set.length < 2) return;
-        const w = Math.min(g.clientWidth, Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().width))));
-        const h = Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().height)));
+        // Apple TV збільшує сторінку сама (scale 2): розміри на екрані ділимо назад у пікселі сторінки
+        const z = window.__anyplayTvScale || 1;
+        const w = Math.min(g.clientWidth, Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().width)) / z));
+        const h = Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().height)) / z);
         set.forEach(b => { b.style.minWidth = w + 'px'; b.style.minHeight = h + 'px'; });   // і однакової висоти, якщо одна в два рядки
       });
     });
@@ -1171,7 +1173,7 @@ function homeChanged(){
   if(H.loggedIn && !PF && !pfLoading) loadProfile();
   // 118: нова версія — і в рядку внизу (горизонтально праворуч немає місця на окремий рядок «Оновлення»)
   const upd = H.update && H.update.build && H.state !== 'update' ? H.update : null;
-  $('ver').innerHTML = T('AnyPlay для {0}, збірка {1}', ({ios: 'iPhone', ipad: 'iPad', web: 'Web'}[H.platform] || 'Android'), esc(H.build || ''))
+  $('ver').innerHTML = T('AnyPlay для {0}, збірка {1}', ({ios: 'iPhone', ipad: 'iPad', tvos: 'Apple TV', web: 'Web'}[H.platform] || 'Android'), esc(H.build || ''))
     + (upd ? ' <button type="button" class="lnk upd" data-act="update">' + (upd.busy ? T('Оновлення {0} триває', esc(upd.build)) : T('Оновити до {0}', esc(upd.build))) + '</button>' : '');
   if(gated){ if(view !== 'gate') go('gate'); else renderGate(); return; }
   if(view === 'gate' || view == null){ go('home'); return; }
@@ -1194,7 +1196,7 @@ function renderGate(){
       + T('<div class="actions"><button type="button" class="btn" data-act="login">Увійти через Telegram</button>')
       + T('<button type="button" class="btn ghost" data-act="loginCode">Telegram на іншому пристрої</button></div>') + authBox()
       + (H.adding ? T('<div class="actions"><button type="button" class="btn ghost" data-act="cancelAdd">← Повернутись до свого акаунта</button></div>') : ''))
-    + T('<p class="small" style="margin-top:14px">AnyPlay для ') + ({ios: 'iPhone', ipad: 'iPad', web: 'Web'}[H.platform] || 'Android') + T(', збірка ') + esc(H.build || '') + '</p>';
+    + T('<p class="small" style="margin-top:14px">AnyPlay для ') + ({ios: 'iPhone', ipad: 'iPad', tvos: 'Apple TV', web: 'Web'}[H.platform] || 'Android') + T(', збірка ') + esc(H.build || '') + '</p>';
   authWire();
 }
 
@@ -1250,7 +1252,7 @@ function authSubmit(){
   else if(authMode === 'email'){ if(v('aEmail').indexOf('@') < 1) return authFail(T('Перевір адресу пошти')); authEmail = v('aEmail'); authCall('/api/auth/email/start', {email: authEmail}, true); }
   else if(authMode === 'code'){ if(v('aCode').length < 4) return authFail(T('Впиши код із листа')); authCall('/api/auth/email/verify', {email: authEmail, code: v('aCode')}); }
 }
-function authDevice(){ return {platform: H.platform || 'android', build: H.build || 0, device: H.platform === 'ios' ? 'iPhone' : H.platform === 'ipad' ? 'iPad' : H.platform === 'web' ? 'Web' : 'Android'}; }
+function authDevice(){ return {platform: H.platform || 'android', build: H.build || 0, device: H.platform === 'ios' ? 'iPhone' : H.platform === 'ipad' ? 'iPad' : H.platform === 'web' ? 'Web' : H.platform === 'tvos' ? 'Apple TV' : 'Android'}; }
 function authCall(path, body, mail){
   authBusy = true; authErr = ''; authRedraw();
   api('POST', path, Object.assign(body, authDevice())).then(r => {
@@ -1534,8 +1536,11 @@ function renderSide(){
     ['data-tab="admshared"', 'psn', T('Спільний'), ['', a ? a.shared : '']]] : [];
   tiles.push(
     ['data-tab="quality"', 'pic', T('Картинка'), ['', String(q.name || T('Авто')).replace(/^Авто: /, '')]],
-    ['data-act="layout" data-arg="map"', 'pad', T('Джойстик'), ['', T('на екрані')]],
     ['data-tab="feel"', 'vib', T('Стіки'), ['', T('і вібрація')]]);
+  // Apple TV: стіки й вібрація телефона там ні до чого (23.12, Юрій)
+  if(H.platform === 'tvos') tiles.pop();
+  // кнопки на екрані є лише на телефоні й планшеті (на Apple TV грають геймпадом)
+  if(H.platform !== 'tvos') tiles.splice(tiles.length - 1, 0, ['data-act="layout" data-arg="map"', 'pad', T('Джойстик'), ['', T('на екрані')]]);
   if(!H.admin) tiles.push(['data-tab="psn"', 'psn', T('Мій PSN'), psn]);
   if(native) tiles.push(['data-act="gtamap"', 'map', T('Карта GTA VI'), ['', T('усі позначки')]]);   // 173: карта й поза грою (181: і власнику)
   if(!H.admin){
@@ -2389,13 +2394,20 @@ function gtaGroup(k){
   return 4;
 }
 const GTA_GROUPS = [T('Курки й бампери'), T('Кнопки ✕ ○ □ △'), T('Стіки (натиснути)'), T('Стрілки'), T('Комбінації та інше')];
+// Apple TV: як грати пультом і геймпадом (TVGameViewController.watchRemotes)
+const TV_HELP = [T('Пульт Apple TV у грі'), [
+  [['◀ ▶ ▲ ▼'], T('Клік по краю сенсора або свайп — стрілки приставки')],
+  [[T('Центр')], T('Клік у центрі сенсора — ✕ (вибрати)')],
+  [['⏯\uFE0E'], T('Кнопка «Відтворити» — ○ (назад)')],
+  [[T('Назад')], T('Меню AnyPlay: кнопки PS, Options, △, □, якість і «Вийти з гри»')],
+  [[T('Геймпад')], T('Для самої гри підключи геймпад PlayStation чи Xbox у Налаштуваннях Apple TV → Пульти й пристрої. Меню AnyPlay на геймпаді: Create і Options разом')]]];
 function helpCard(title, rows){
   return '<div class="hcard"><p class="cap">' + esc(title) + '</p>' + rows.map(r => '<div class="hrow"><span class="hk">' + r[0].map(keyChip).join('') + '</span><span class="ht">' + esc(r[1]) + '</span></div>').join('') + '</div>';
 }
 function renderGta(){
   const el = $('helpBody'); if(!el) return;
   let h = '<div class="hseg">' + segHtml('gg', ['GTA VI', 'GTA V', T('Приставка')], ['gta6', 'gta5', 'ps'].indexOf(gtaGame)) + '</div>';
-  if(gtaGame === 'ps') h += '<div class="hgrid">' + HELP.concat(APPLE ? [KEYS_IOS] : []).map(c => helpCard(c[0], c[1])).join('') + '</div>';
+  if(gtaGame === 'ps') h += '<div class="hgrid">' + (H.platform === 'tvos' ? [TV_HELP, HELP[0], HELP[1]] : HELP.concat(APPLE ? [KEYS_IOS] : [])).map(c => helpCard(c[0], c[1])).join('') + '</div>';
   else {
     const modes = GTA[gtaGame]; if(gtaMode >= modes.length) gtaMode = 0;
     h += '<div class="hseg">' + segHtml('gm', modes.map(m => m[0]), gtaMode) + '</div>';
@@ -3266,7 +3278,12 @@ document.addEventListener('click', e => {
 // ── запуск ──
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-tab]'); if(!t) return;
-  if(t.dataset.act === 'gtamap'){ haptic(); mapShow(); return; }
+  if(t.dataset.act === 'gtamap'){
+    haptic();
+    // Apple TV: карта окремим екраном на повну роздільність, керування пультом (у рамці там скрипт керування не працює)
+    if(H.platform === 'tvos'){ const l = String(window.LANG || 'uk'), own = ['ru', 'pl', 'de', 'es', 'pt', 'fr', 'it', 'ja', 'ko']; act('gtamap', 'https://gta6map.io/' + (l === 'uk' ? 'ru' : own.includes(l) ? l : '')); return; }
+    mapShow(); return;
+  }
   if(t.dataset.act === 'support'){ haptic(); if(native && native.page) native.page('/app/support.html'); else act('bot'); return; }
   if(t.dataset.act){ haptic(); act(t.dataset.act, t.dataset.arg); }
   else if(t.dataset.tab){ haptic(); goTab(t.dataset.tab, t.dataset.sub); }

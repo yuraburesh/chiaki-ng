@@ -2324,7 +2324,7 @@ QVariantMap QmlSettings::anyplayOptions() const
 // ── 180: «Переклад гри українською» ──
 // Перекладач поки окрема програма на Mac (Python у теці «~/Downloads/AnyPlay переклад»): читає титри з вікна AnyPlay,
 // перекладає й озвучує. Програма лише вмикає й вимикає його скриптами з тієї теки і дивиться, чи він працює
-// (pid у «перекладач.pid»). Якщо теки немає (інші комп'ютери, Windows), перемикач лише пояснює, що перекладу тут немає.
+// (pid у «перекладач.pid», пауза — файл «перекладач.пауза»). Якщо теки немає (інші комп'ютери, Windows), перемикач лише пояснює, що перекладу тут немає.
 static QString AnyPlayTranslatorDir()
 {
     return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + QStringLiteral("/AnyPlay переклад");
@@ -2338,7 +2338,10 @@ static bool AnyPlayTranslatorRunning(const QString &dir)
         return false;
     bool ok = false;
     const qint64 pid = QString::fromUtf8(f.readAll()).trimmed().toLongLong(&ok);
-    return ok && pid > 1 && ::kill(static_cast<pid_t>(pid), 0) == 0;
+    // 24.12: перекладач постійно працює у фоні (з дозволом «Запис екрана»), а start.sh і stop.sh лише знімають і
+    // ставлять паузу: файл «перекладач.пауза» є — на паузі. Увімкнено = процес живий і паузи немає.
+    return ok && pid > 1 && ::kill(static_cast<pid_t>(pid), 0) == 0
+        && !QFile::exists(dir + QStringLiteral("/перекладач.пауза"));
 #else
     Q_UNUSED(dir);
     return false;

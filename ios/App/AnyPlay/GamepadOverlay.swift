@@ -3,8 +3,17 @@
 // Стіки горизонтально з'являються там, де поставив палець. L3/R3 — окремі кнопки або подвійний дотик до стіка.
 import UIKit
 
+/** Полотно кнопок: лише малює, дотиків не бере. Коли кнопки ховаються, прозорим до нуля стає воно, а не весь геймпад:
+	геймпад з alpha 0 iOS вважає схованим і не віддає йому дотиків, тож перший дотик не повертав би кнопки. */
+private final class PadCanvas: UIView
+{
+	var paint: (() -> Void)?
+	override func draw(_ rect: CGRect) { paint?() }
+}
+
 final class GamepadOverlay: UIView
 {
+	private let canvas = PadCanvas()
 	var onChange: ((PadState) -> Void)?
 	var onMenu: (() -> Void)?
 	/** Нижній край картинки у вертикальному режимі (кнопки йдуть нижче) */
@@ -54,9 +63,22 @@ final class GamepadOverlay: UIView
 	private var area = CGRect.zero
 	// 137: «Джойстик» — сховані кнопки й окремі L3/R3
 	private var hiddenIds: Set<String> = []
+	/** «Сховати кнопки»: у гру з екрана не йде нічого, але дотик пальцем на 3 секунди показує кнопку меню —
+		без неї ні меню не відкрити, ні кнопки не повернути */
+	var menuOnly = false
+	{
+		didSet
+		{
+			guard menuOnly != oldValue else { return }
+			releaseAll()
+			reveal()
+			setNeedsLayout()
+		}
+	}
 	private func vis(_ id: String) -> Bool
 	{
 		if id == "menu" { return true }
+		if menuOnly { return false }
 		if id == "l3" || id == "r3" { return Prefs.padL3R3 && !hiddenIds.contains(id) }
 		return !hiddenIds.contains(id)
 	}
@@ -90,7 +112,12 @@ final class GamepadOverlay: UIView
 		isMultipleTouchEnabled = true
 		isOpaque = false
 		backgroundColor = .clear
-		contentMode = .redraw
+		canvas.isOpaque = false
+		canvas.backgroundColor = .clear
+		canvas.contentMode = .redraw
+		canvas.isUserInteractionEnabled = false
+		canvas.paint = { [weak self] in self?.paint() }
+		addSubview(canvas)
 	}
 
 	required init?(coder: NSCoder) { fatalError() }
@@ -98,6 +125,7 @@ final class GamepadOverlay: UIView
 	override func layoutSubviews()
 	{
 		super.layoutSubviews()
+		canvas.frame = bounds
 		let safe = safeAreaInsets
 		if landscape
 		{ area = bounds.inset(by: UIEdgeInsets(top: 0, left: safe.left, bottom: safe.bottom, right: safe.right)) }
@@ -121,7 +149,7 @@ final class GamepadOverlay: UIView
 				y: y.clamped(area.minY + it.size.height / 2, area.maxY - it.size.height / 2))
 		}
 		for i in 0..<2 where sticks[i].touch == nil { sticks[i].origin = item(i == 0 ? "lstick" : "rstick").center }
-		setNeedsDisplay()
+		canvas.setNeedsDisplay()
 		scheduleHide()
 	}
 
@@ -130,7 +158,7 @@ final class GamepadOverlay: UIView
 	// ── малювання ──
 	private var alphaK: CGFloat { solid ? 1 : CGFloat(Prefs.padAlpha) }
 	/** 128: вертикально кнопки на власному тлі під картинкою — щільні й об'ємні, як на геймпаді, символи кольорові як на DualShock 4 */
-	private var solid: Bool { !landscape }
+	private var solid: Bool { !landscape && !menuOnly }
 	private let accent = UIColor(red: 143 / 255, green: 227 / 255, blue: 1, alpha: 1)
 	private let solidInk = UIColor(red: 232 / 255, green: 229 / 255, blue: 242 / 255, alpha: 1)
 	private func faceColor(_ k: String) -> UIColor
@@ -144,10 +172,10 @@ final class GamepadOverlay: UIView
 		}
 	}
 
-	override func draw(_ rect: CGRect)
+	private func paint()
 	{
 		guard let ctx = UIGraphicsGetCurrentContext() else { return }
-		if !landscape
+		if solid
 		{
 			// тло як матовий корпус геймпада, тонка світла смуга під картинкою
 			let bg = CGRect(x: 0, y: area.minY, width: bounds.width, height: bounds.height - area.minY)
@@ -384,7 +412,16 @@ final class GamepadOverlay: UIView
 		if !touchLogged
 		{
 			touchLogged = true
-			Log.add(2, tr("Кнопки на екрані: перший дотик (видимість {0}, сховано {1}, розмір {2}×{3}, видно кнопок {4})", alpha, isHidden, Int(bounds.width), Int(bounds.height), items.filter { vis($0.id) }.count))
+			Log.add(2, tr("Кнопки на екрані: перший дотик (видимість {0}, сховано {1}, розмір {2}×{3}, видно кнопок {4})", canvas.alpha, isHidden, Int(bounds.width), Int(bounds.height), items.filter { vis($0.id) }.count))
+		}
+		if menuOnly
+		{
+			// курсор трекпада не чіпаємо: ним крутять камеру й стріляють; захована кнопка від дотику лише з'являється
+			let wasShown = shown
+			if touches.contains(where: { $0.type != .indirectPointer }) { reveal() }
+			if wasShown, let t = touches.first(where: { keyAt($0.location(in: self)) == "menu" }) { keyTouches[t] = "menu"; feel("menu", down: true) }
+			changed()
+			return
 		}
 		reveal()
 		for t in touches
@@ -540,7 +577,7 @@ final class GamepadOverlay: UIView
 		let (lx, ly) = Sticks.shape(sticks[0].dx, sticks[0].dy), (rx, ry) = Sticks.shape(sticks[1].dx, sticks[1].dy)
 		s.lx = q(lx); s.ly = q(ly); s.rx = q(rx); s.ry = q(ry)
 		onChange?(s)
-		setNeedsDisplay()
+		canvas.setNeedsDisplay()
 	}
 
 	func releaseAll()
@@ -550,7 +587,7 @@ final class GamepadOverlay: UIView
 		changed()
 	}
 
-	// ── плавне ховання (лише горизонтально) ──
+	// ── плавне ховання (лише горизонтально): сховані кнопки не видно зовсім, але дотик їх повертає ──
 	private var shown = true
 
 	private func anyTouch() -> Bool { !keyTouches.isEmpty || dpadTouch != nil || touchpadTouch != nil || sticks.contains { $0.touch != nil } }
@@ -558,12 +595,12 @@ final class GamepadOverlay: UIView
 	func scheduleHide()
 	{
 		hideWork?.cancel()
-		let ah = Prefs.autoHide
-		guard landscape, ah != 0, !anyTouch() else { if !landscape || ah == 0 { reveal() }; return }
+		let ah = menuOnly ? 3 : Prefs.autoHide
+		guard landscape || menuOnly, ah != 0, !anyTouch() else { if !(landscape || menuOnly) || ah == 0 { reveal() }; return }
 		let w = DispatchWorkItem { [weak self] in
 			guard let s = self, !s.anyTouch(), s.shown else { return }
 			s.shown = false
-			UIView.animate(withDuration: 0.55, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) { s.alpha = 0.03 }
+			UIView.animate(withDuration: 0.55, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) { s.canvas.alpha = 0 }
 		}
 		hideWork = w
 		DispatchQueue.main.asyncAfter(deadline: .now() + (ah < 0 ? 1.0 : Double(ah)), execute: w)
@@ -575,7 +612,7 @@ final class GamepadOverlay: UIView
 		if !shown
 		{
 			shown = true
-			UIView.animate(withDuration: 0.11, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { self.alpha = 1 }
+			UIView.animate(withDuration: 0.11, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { self.canvas.alpha = 1 }
 		}
 	}
 
@@ -583,9 +620,9 @@ final class GamepadOverlay: UIView
 	func physicalInput()
 	{
 		// 128: вертикально кнопки завжди на екрані (під картинкою вони нічого не закривають)
-		guard shown, landscape, Prefs.autoHide != 0, !anyTouch() else { return }
+		guard shown, landscape, !menuOnly, Prefs.autoHide != 0, !anyTouch() else { return }
 		hideWork?.cancel()
 		shown = false
-		UIView.animate(withDuration: 0.4) { self.alpha = 0.03 }
+		UIView.animate(withDuration: 0.4) { self.canvas.alpha = 0 }
 	}
 }

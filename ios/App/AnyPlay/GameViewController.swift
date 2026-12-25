@@ -95,19 +95,32 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		}
 	}
 
-	/** 152: iPadOS 27 віддає кнопку PS (Home) системі, і програма сама змінити це не може (так влаштувала Apple).
-	 *  Тому один раз, коли грають геймпадом, пропонуємо відкрити саме той екран Параметрів, де це вмикається */
-	private func askHomeButtonOnce()
+	/** iPadOS 27 віддає кнопку PS (Home) системі, і програма сама змінити це не може (так влаштувала Apple). Тож поки людина
+	 *  не передала кнопку AnyPlay, пропонуємо відкрити потрібний екран Параметрів: на початку гри й після повернення в гру
+	 *  (PS саме викинула з неї), щонайбільше двічі за запуск і доки не обрали «Більше не питати» */
+	private static var homeAsks = 0
+	private var homeWasSystem = false
+
+	private func askHomeButton()
 	{
-		let key = "askedHomeButton152"
-		guard !UserDefaults.standard.bool(forKey: key), GamepadInput.shared.connected, presentedViewController == nil else { return }
-		if #available(iOS 27.0, *) {} else { return }
-		UserDefaults.standard.set(true, forKey: key)
-		let a = UIAlertController(title: tr("Кнопка PS на геймпаді"),
-			message: tr("iPad перехоплює кнопку PS і відкриває свої панелі. Щоб вона працювала як на приставці, у Параметрах, що відкриються, для кнопки Home у програмах вибери передавати її програмі. Це потрібно зробити лише раз.\n\nБез цього меню приставки відкривається так: натисни Create + Options разом, а потім «Кнопка PS»."),
-			preferredStyle: .alert)
+		let never = "homeButtonNeverAsk"
+		guard connected, !parkedAway, menu == nil, presentedViewController == nil, GamepadInput.shared.connected else { return }
+		switch HomeButton.mode
+		{
+		case .app:
+			if homeWasSystem { homeWasSystem = false; showHint(tr("Готово: кнопка PS тепер працює на приставці")) }
+			return
+		case .unknown: return
+		case .system: homeWasSystem = true
+		}
+		guard Self.homeAsks < 2, !UserDefaults.standard.bool(forKey: never) else { return }
+		Self.homeAsks += 1
+		let a = UIAlertController(title: tr("Кнопка PS на геймпаді"), message: tr("Зараз {0} забирає кнопку PS собі й відкриває «Ігри» Apple. Передай її AnyPlay, це потрібно зробити лише раз.\n\n1. Натисни «Відкрити Параметри».\n2. У розділі кнопки Home додай AnyPlay до списку програм.\n3. Повернись у гру й натисни PS.\n\nПоки не передано, меню приставки відкривається так: Create + Options разом, далі «Кнопка PS».", HomeButton.device), preferredStyle: .alert)
+		let open = UIAlertAction(title: tr("Відкрити Параметри"), style: .default) { [weak self] _ in self?.openHomeSettings() }
+		a.addAction(open)
 		a.addAction(UIAlertAction(title: tr("Не зараз"), style: .cancel))
-		a.addAction(UIAlertAction(title: tr("Відкрити Параметри"), style: .default) { _ in GamepadInput.openHomeButtonSettings() })
+		a.addAction(UIAlertAction(title: tr("Більше не питати"), style: .default) { _ in UserDefaults.standard.set(true, forKey: never) })
+		a.preferredAction = open
 		present(a, animated: true)
 	}
 
@@ -231,6 +244,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:)))
 		view.addGestureRecognizer(hover)
 		KeyLayout.shared.onMode = { [weak self] name in self?.showHint(name) }
+		GamepadInput.shared.onConnect = { [weak self] in self?.askHomeButton() }
 		GamepadInput.shared.onMenuKey = { [weak self] in
 			guard let self = self else { return }
 			if self.menu != nil { self.closeMenu() } else { self.showMenu("menu") }
@@ -397,7 +411,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		connectedAt = Date(); heavyLoss = 0
 		relayPsnTarget = nil
 		if switchView != nil { switchFrames = videoView.shownCount; finishSwitch() }
-		askHomeButtonOnce()
+		askHomeButton()
 		watchAt = Date(); watchShown = false
 		Log.add(2, tr("Курсор захоплено: {0}", view.window?.windowScene?.pointerLockState?.isLocked == true ? "так" : "ні"))
 		Log.add(2, tr("Кнопки на екрані: показ {0}, ховати {1}, сховані {2}, прозорість {3}, розмір {4}; клавіатура {5}, розкладка {6}", Prefs.controls, Prefs.autoHide, Prefs.padHidden.sorted(), Prefs.padAlpha, Prefs.padScale, GamepadInput.shared.keyboardConnected, KeyLayout.shared.layout))
@@ -697,7 +711,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	{
 		let left = endAt.map { Int(max(0, $0.timeIntervalSinceNow)) } ?? -1
 		return jsonText(["left": left, "loss": lossNow, "controls": Prefs.controls, "admin": admin, "guest": guest, "helperOf": "",
-			"quality": Quality.name, "autoHide": Prefs.autoHide])
+			"quality": Quality.name, "autoHide": Prefs.autoHide, "psPad": HomeButton.mode.rawValue])
 	}
 
 	func action(_ name: String, _ arg: String)
@@ -712,7 +726,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		case "exit":
 			closeMenu()
 			finish()
-		case "psSettings": GamepadInput.openHomeButtonSettings()
+		case "psSettings": openHomeSettings()
 		case "psTap":
 			// 146: кнопка PS з меню AnyPlay — працює одразу, без налаштувань iPad (iPadOS 27 забирає PS геймпада собі)
 			closeMenu()
@@ -852,8 +866,10 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		backgrounded = false
 		bgTimer?.invalidate(); bgTimer = nil
 		GamepadInput.shared.reset()
+		GamepadInput.shared.claimAll()
 		if let s = session, connected
 		{
+			askHomeButton()
 			Log.add(2, tr("Повернулись у гру: з'єднання збережене"))
 			videoView.resume()
 			s.requestIDR()
@@ -909,6 +925,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		Haptics.shared.stopRumble()
 		GamepadInput.shared.onChange = nil
 		GamepadInput.shared.onMenuKey = nil
+		GamepadInput.shared.onConnect = nil
 		KeyLayout.shared.stopGame()
 		AnyPlayLive.shared.gameEnded()
 		AnyPlayLive.shared.onChange = nil

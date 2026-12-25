@@ -2980,8 +2980,8 @@ function pmRender(){
         : T('Пересувай кнопки, змінюй їхній розмір, додавай «Постріл», «Машина» та інші. Якщо телефон лежить горизонтально й підключено геймпад через Bluetooth, кнопки ховаються самі; вертикально вони завжди на екрані.'))
     + '</p><div class="actions"><button type="button" class="btn" data-act="layout" data-arg="map">' + (APPLE ? T('Джойстик') : T('Джойстик: які кнопки')) + '</button>' + (APPLE ? '' : T('<button type="button" class="btn ghost" data-act="layout">Розташування</button>'))
     + '<button type="button" class="btn ghost" data-act="controls">' + (G.controls === false ? T('Показати кнопки') : T('Сховати кнопки')) + '</button></div>'
-    + (APPLE ? T('<div class="setrow"><div class="top2"><span class="t">Кнопка PS на геймпаді</span></div><span class="small">Меню приставки можна відкрити й без налаштувань: натисни Create + Options разом, далі «Кнопка PS». Щоб кнопка PS на геймпаді теж працювала на приставці, віддай її програмі в Налаштуваннях iPad (ігровий контролер, кнопка Home).</span>')
-      + T('<div class="actions"><button type="button" class="btn ghost sm" data-act="psSettings">Відкрити налаштування</button></div></div>') : '')
+    + (!APPLE ? '' : G.psPad === 'app' ? T('<div class="setrow"><div class="top2"><span class="t">Кнопка PS на геймпаді</span></div><span class="small">Передано AnyPlay: кнопка PS відкриває меню приставки.</span></div>') : T('<div class="setrow"><div class="top2"><span class="t">Кнопка PS на геймпаді</span></div><span class="small">Меню приставки завжди можна відкрити так: Create + Options разом, далі «Кнопка PS». Щоб працювала й кнопка PS на геймпаді, увімкни геймпад, натисни «Відкрити налаштування» і в розділі кнопки Home додай AnyPlay до списку програм.</span>')
+      + T('<div class="actions"><button type="button" class="btn ghost sm" data-act="psSettings">Відкрити налаштування</button></div></div>'))
     + (G.controls === false ? '' : ahBox())
     + T('<p class="cap" style="margin-top:16px">Стіки й вібрація</p>') + feelBox();
   else if(pmSel === 'exit') h = T('<p class="cap bad">Вийти з гри</p><p class="lead">Трансляція закриється, але час гри йтиме далі.')
@@ -3180,7 +3180,8 @@ function liveWire(){
 }
 function pmEnd(){ return Math.round((Date.now() / 1000 + G.left) / 60) * 60; }
 function pmTick(){
-  const g = nativeJson('info'); if(g) G = g;
+  const g = nativeJson('info'), ps = G.psPad; if(g) G = g;
+  if(pmSel === 'controls' && MODE === 'menu' && G.psPad !== ps) pmRender();   // 195: кнопку PS щойно передали програмі в налаштуваннях iPad
   $('pmLeft').textContent = G.left >= 0 ? T('Лишилось ') + dur(G.left) + T(', гра до ') + hm(pmEnd()) : '';
   const parts = [];
   if(typeof G.loss === 'number') parts.push(T('Втрати ') + num(G.loss * 100, 1) + '%');

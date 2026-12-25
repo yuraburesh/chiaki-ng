@@ -201,7 +201,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		pad.onChange = { [weak self] s in self?.touchState = s; self?.sendController() }
 		pad.onMenu = { [weak self] in self?.showMenu("menu") }
 		pad.onTouchpad = { [weak self] id, x, y, up in self?.session?.touch(id: id, x: x, y: y, up: up) ?? -1 }
-		pad.isHidden = !Prefs.controls
+		pad.menuOnly = !Prefs.controls
 		view.addSubview(pad)
 
 		// 128: статистика — тонкий рядок угорі
@@ -720,9 +720,10 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		{
 		case "controls":
 			Prefs.controls.toggle()
-			pad.isHidden = !Prefs.controls
+			pad.menuOnly = !Prefs.controls
 			view.setNeedsLayout()
 			closeMenu()
+			if !Prefs.controls { showHint(tr("Торкнись екрана, і з'явиться кнопка меню")) }
 		case "exit":
 			closeMenu()
 			finish()

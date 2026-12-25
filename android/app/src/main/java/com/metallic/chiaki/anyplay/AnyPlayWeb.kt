@@ -406,7 +406,7 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 		AnyPlayScreenShot.privateScreen = on
 	}
 
-	/** choice: -1 — «Авто», 0..2 — сталий рівень. Повертає нову якість. */
+	/** choice: -1 — «Авто», 0..3 — сталий рівень. Повертає нову якість. */
 	@JavascriptInterface
 	fun setQuality(choice: Int): String
 	{

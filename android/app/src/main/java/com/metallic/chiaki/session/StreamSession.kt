@@ -213,7 +213,8 @@ class StreamSession(var connectInfo: ConnectInfo, val logManager: LogManager, va
 	{
 		when(event)
 		{
-			is ConnectedEvent -> { everConnected = true; relayPsn = null; _state.postValue(StreamStateConnected) }
+			// relayTried: сервер працює, тож після обриву чи зміни якості знову одразу через нього, а не хвилину через PSN
+			is ConnectedEvent -> { everConnected = true; relayTried = false; relayPsn = null; _state.postValue(StreamStateConnected) }
 			is QuitEvent ->
 			{
 				val viaPsn = relayPsn

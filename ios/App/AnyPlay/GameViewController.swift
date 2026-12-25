@@ -348,7 +348,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		if switchView != nil { videoView.resetKeepImage() } else { videoView.reset() }
 		connected = false
 		let profile = Quality.profile
-		if Quality.effectiveLevel != Quality.level { Log.add(2, tr("Мобільний інтернет: якість «{0}» замість «{1}»", Quality.levels[Quality.effectiveLevel].title, Quality.levels[Quality.level].title)) }
+		if Quality.effectiveLevel != Quality.level { Log.add(2, tr(Quality.weak ? "Слабкий інтернет: якість «{0}» замість «{1}»" : "Мобільний інтернет: якість «{0}» замість «{1}»", Quality.levels[Quality.effectiveLevel].title, Quality.levels[Quality.level].title)) }
 		if let err = s.create(target: target, profile: profile)
 		{
 			end(err)
@@ -360,7 +360,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			// 136: домашня мережа — без PSN, одразу гра
 			loadingText.text = viaRelay ? tr("Підключаємось до приставки через сервер AnyPlay…")
 				: directFromPsn ? tr("Підключаємось до приставки напряму через інтернет…") : tr("Підключаємось до приставки…")
-			if s.start() != 0 { end(tr("Не вдалося почати гру. Спробуй ще раз.")) }
+			if s.start() != 0 { failed(tr("Не вдалося почати гру. Спробуй ще раз.")) }
 			return
 		}
 		let duid = target.duid
@@ -396,11 +396,11 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 						self.connect()
 						return
 					}
-					self.end(self.psnFailNote)
+					self.failed(self.psnFailNote)
 					return
 				}
 				self.loadingText.text = tr("Запускаємо гру…")
-				if s.start() != 0 { self.end(tr("Не вдалося почати гру. Спробуй ще раз.")) }
+				if s.start() != 0 { self.failed(tr("Не вдалося почати гру. Спробуй ще раз.")) }
 			}
 		}
 	}
@@ -408,7 +408,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	func sessionConnected()
 	{
 		connected = true
-		connectedAt = Date(); heavyLoss = 0
+		connectedAt = Date(); heavyLoss = 0; someLoss = 0; lossAvg = 0; busyRetries = 0
 		relayPsnTarget = nil
 		if switchView != nil { switchFrames = videoView.shownCount; finishSwitch() }
 		askHomeButton()
@@ -431,13 +431,14 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		}
 		let why = Session.quitText(reason) + " " + text
 		// 143: попередня гра ще не закрилась на приставці (перезапуск програми) — приставка звільняється за кілька секунд
-		if why.contains("already in use") && busyRetries < 4
+		let busy = why.contains("already in use")
+		if busy && !played && busyRetries < 8
 		{
 			busyRetries += 1
 			Log.add(2, tr("Приставка ще зайнята попередньою грою: спроба {0} за 5 с", busyRetries))
 			session?.close(); session = nil; connected = false
 			setLoading(tr("Приставка ще закриває попередню гру. Пробуємо ще раз…"))
-			DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.reconnectFresh() }
+			reconnect(after: 5)
 			return
 		}
 		if !connected, let psn = relayPsnTarget
@@ -459,7 +460,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		let msg = Session.quitIsError(reason)
 			? tr("Приставка завершила трансляцію ({0}). Так буває, коли PS5 перезапускається або до неї підключився інший пристрій.", Session.quitText(reason))
 			: tr("Трансляцію завершено.")
-		end(msg)
+		if Session.quitIsError(reason) { failed(msg, busy ? tr("Приставка ще закриває попередню гру. Пробуємо ще раз…") : nil) } else { end(msg) }
 	}
 
 	func sessionRumble(left: Int, right: Int) { Haptics.shared.rumble(left: left, right: right); KeyLayout.shared.noteRumble(left, right) }
@@ -550,31 +551,75 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		let (fin, bytes, _) = s.counters()
 		let p = Quality.profile
 		return ["platform": "ios", "build": Cloud.build, "input": GamepadInput.shared.connected ? "gamepad" : "touch", "layout": "universal", "mode": "",
-			"quality": Quality.level, "auto": Quality.auto, "width": p.width, "height": p.height, "codec": "h265",
+			"quality": Quality.statLevel, "auto": Quality.auto, "width": p.width, "height": p.height, "codec": "h265",
 			"fpsStream": 0, "fpsShown": 0, "bitrate": Double(bytes) * 8 / 1e6 / max(1, Date().timeIntervalSince(startedAt)), "loss": lossNow * 100,
 			"dropped": 0, "local": false, "frames": fin]
 	}
 
 	private let startedAt = Date()
 
-	// 183: великі втрати (мобільний інтернет через сервер у Варшаві): 6 с поспіль понад 30% — якість на рівень нижче,
-	// і для «Авто», і для вибраної вручну (з «Максимальною» через мобільний доходила третина пакетів: чорний екран)
+	// 183: великі втрати (мобільний інтернет через сервер у Варшаві): 6 с поспіль понад 20% — якість нижче, і для «Авто»,
+	// і для вибраної вручну (з «Максимальною» через мобільний доходила третина пакетів: чорний екран). 195: чим більші
+	// втрати, тим нижче одразу; у «Авто» крок униз робимо й тоді, коли втрати помірні, але не минають
 	private var connectedAt = Date()
 	private var heavyLoss = 0
+	private var someLoss = 0
+	private var lossAvg: Double = 0
 
 	private func lowerQualityIfLossy()
 	{
-		guard !backgrounded, switchView == nil, menu == nil, Date().timeIntervalSince(connectedAt) > 8 else { heavyLoss = 0; return }
-		heavyLoss = lossNow > 0.3 ? heavyLoss + 1 : 0
-		guard heavyLoss >= 6, Quality.effectiveLevel > 0 else { return }
-		heavyLoss = 0
-		if Quality.level > Quality.effectiveLevel { Quality.level = Quality.effectiveLevel }   // мобільний: уже 720p, нижче від нього
-		let from = Quality.levels[Quality.level].title
-		if Quality.auto { _ = Quality.down() } else { Quality.level -= 1 }
-		let to = Quality.levels[Quality.level].title
+		lossAvg = lossAvg * 0.8 + lossNow * 0.2
+		guard !backgrounded, switchView == nil, menu == nil, Date().timeIntervalSince(connectedAt) > 8 else { heavyLoss = 0; someLoss = 0; return }
+		heavyLoss = lossNow > 0.2 ? heavyLoss + 1 : 0
+		someLoss = lossNow > 0.08 ? someLoss + 1 : 0
+		let heavy = heavyLoss >= 6
+		guard heavy || (someLoss >= 20 && Quality.auto) else { return }
+		heavyLoss = 0; someLoss = 0
+		guard let (from, to) = Quality.down(loss: heavy ? lossAvg : 0) else { return }
 		Log.add(2, tr("Втрати {0}%: якість «{1}» → «{2}»", Int(lossNow * 100), from, to))
-		showHint(tr("Інтернет не тягне якість «{0}»: перейшли на «{1}»", from, to))
 		qualityChanged()
+		showHint(tr("Інтернет не тягне якість «{0}»: перейшли на «{1}»", from, to))
+	}
+
+	// ── 195: зв'язок обірвався посеред гри (тунель, інша вежа, перехід з Wi-Fi на мобільний) ──
+	// Гру не закриваємо: остання картинка лишається під розмиттям, а програма до двох хвилин сама повертається в гру.
+	private var played = false          // хоч один кадр уже був: є куди повертатись
+	private var recoverSince: Date?
+	private var attempt = 0             // номер останнього запланованого підключення: старіші себе скасовують
+	private static let recoverFor: TimeInterval = 120
+
+	/** Підключення не вийшло: якщо гра вже йшла — пробуємо повернутись, інакше закінчуємо з поясненням msg */
+	private func failed(_ msg: String, _ text: String? = nil)
+	{
+		let now = Date()
+		guard played, !ended, now.timeIntervalSince(recoverSince ?? now) < GameViewController.recoverFor else { end(msg); return }
+		if recoverSince == nil
+		{
+			recoverSince = now
+			// обірвалось через втрати — повертаємось одразу з легшою картинкою
+			if lossAvg > 0.2, let (from, to) = Quality.down(loss: lossAvg) { Log.add(2, tr("Втрати {0}%: якість «{1}» → «{2}»", Int(lossAvg * 100), from, to)) }
+			lossAvg = 0
+		}
+		Log.add(2, tr("Зв'язок обірвався, повертаємось у гру самі ({0} с): {1}", Int(now.timeIntervalSince(recoverSince!)), msg))
+		session?.close()
+		session = nil
+		connected = false
+		pad.releaseAll()
+		watchShown = false
+		setLoading(nil)
+		showSwitch(text ?? tr("Зв'язок слабкий. Повертаємось у гру…"), exit: true)
+		reconnect(after: 3)
+	}
+
+	/** Нове підключення за кілька секунд; попереднє заплановане скасовується */
+	private func reconnect(after delay: Double)
+	{
+		attempt += 1
+		let my = attempt
+		DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+			guard let self = self, self.attempt == my else { return }
+			self.reconnectFresh(my)
+		}
 	}
 
 	private func tick()
@@ -590,15 +635,22 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		// за 5 с показати, що чекаємо, за 25 с — завершити з поясненням
 		if !backgrounded
 		{
-			if fin != watchFrames { watchFrames = fin; watchAt = now; if watchShown { watchShown = false; setLoading(nil) } }
+			if fin != watchFrames
+			{
+				watchFrames = fin; watchAt = now; played = true
+				if watchShown { watchShown = false; setLoading(nil) }
+				if recoverSince != nil && now.timeIntervalSince(connectedAt) > 10 { recoverSince = nil }   // гра знову йде
+			}
 			else
 			{
 				let quiet = now.timeIntervalSince(watchAt)
-				if quiet > 5 && !watchShown && menu == nil { watchShown = true; setLoading(tr("Немає картинки від приставки. Чекаємо…")) }
-				if quiet > 25
+				if quiet > 5 && !watchShown && menu == nil && switchView == nil { watchShown = true; setLoading(tr("Немає картинки від приставки. Чекаємо…")) }
+				// інша мережа (Wi-Fi ↔ мобільний): старе з'єднання вже не оживе, чекати нічого
+				let moved = Quality.networkChangedAt > connectedAt && quiet > 3
+				if moved || quiet > (played ? 10 : 25)
 				{
 					Log.add(3, tr("Від приставки {0} с немає кадрів: трансляцію закрито", Int(quiet)))
-					end(tr("Зв'язок з приставкою зник: вона вимкнулася або пропав інтернет."))
+					failed(tr("Зв'язок з приставкою зник: вона вимкнулася або пропав інтернет."))
 					return
 				}
 			}
@@ -766,45 +818,63 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		guard !ended else { return }
 		let lan = target.lanAddr != nil
 		Log.add(2, tr("Якість: {0}, плавне перепідключення ({1})", Quality.name, lan ? "домашня мережа" : "PSN"))
-		if switchView == nil
-		{
-			let v = UIVisualEffectView(effect: nil)
-			v.frame = view.bounds
-			v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-			let spin = UIActivityIndicatorView(style: .medium)
-			spin.color = .white
-			spin.startAnimating()
-			let l = UILabel()
-			l.text = tr("Змінюємо якість: {0}. Це займе кілька секунд…", Quality.name)
-			l.textColor = .white
-			l.font = .systemFont(ofSize: 15, weight: .medium)
-			l.textAlignment = .center
-			l.numberOfLines = 0
-			let col = UIStackView(arrangedSubviews: [spin, l])
-			col.axis = .vertical
-			col.spacing = 10
-			col.alignment = .center
-			col.alpha = 0
-			col.translatesAutoresizingMaskIntoConstraints = false
-			v.contentView.addSubview(col)
-			NSLayoutConstraint.activate([col.centerXAnchor.constraint(equalTo: v.contentView.centerXAnchor), col.centerYAnchor.constraint(equalTo: v.contentView.centerYAnchor),
-				col.widthAnchor.constraint(lessThanOrEqualTo: v.contentView.widthAnchor, constant: -48)])
-			view.insertSubview(v, aboveSubview: pad)
-			switchView = v
-			UIView.animate(withDuration: 0.35) { v.effect = UIBlurEffect(style: .dark); col.alpha = 1 }
-		}
+		showSwitch(tr("Змінюємо якість: {0}. Це займе кілька секунд…", Quality.name), exit: false)
 		session?.close()
 		session = nil
 		connected = false
 		// приставці потрібна мить, щоб закрити попередню трансляцію; через PSN — довше
-		DispatchQueue.main.asyncAfter(deadline: .now() + (lan ? 0.8 : 2.5)) { [weak self] in self?.reconnectFresh() }
+		reconnect(after: lan ? 0.8 : 2.5)
 	}
+
+	private let switchLabel = UILabel()
+	private let switchExit = UIButton(type: .system)
+
+	/** Остання картинка під розмиттям, коло й пояснення; exit — кнопка «Вийти з гри» (повернення може тривати до двох хвилин) */
+	private func showSwitch(_ text: String, exit: Bool)
+	{
+		switchLabel.text = text
+		switchExit.isHidden = !exit
+		guard switchView == nil else { return }
+		let v = UIVisualEffectView(effect: nil)
+		v.frame = view.bounds
+		v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+		let spin = UIActivityIndicatorView(style: .medium)
+		spin.color = .white
+		spin.startAnimating()
+		switchLabel.textColor = .white
+		switchLabel.font = .systemFont(ofSize: 15, weight: .medium)
+		switchLabel.textAlignment = .center
+		switchLabel.numberOfLines = 0
+		switchExit.setTitle(tr("Вийти з гри"), for: .normal)
+		switchExit.setTitleColor(.white, for: .normal)
+		switchExit.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+		switchExit.backgroundColor = UIColor(white: 1, alpha: 0.14)
+		switchExit.layer.cornerRadius = 12
+		switchExit.contentEdgeInsets = UIEdgeInsets(top: 12, left: 22, bottom: 12, right: 22)
+		switchExit.removeTarget(self, action: #selector(leaveGame), for: .touchUpInside)
+		switchExit.addTarget(self, action: #selector(leaveGame), for: .touchUpInside)
+		let col = UIStackView(arrangedSubviews: [spin, switchLabel, switchExit])
+		col.axis = .vertical
+		col.spacing = 10
+		col.setCustomSpacing(22, after: switchLabel)
+		col.alignment = .center
+		col.alpha = 0
+		col.translatesAutoresizingMaskIntoConstraints = false
+		v.contentView.addSubview(col)
+		NSLayoutConstraint.activate([col.centerXAnchor.constraint(equalTo: v.contentView.centerXAnchor), col.centerYAnchor.constraint(equalTo: v.contentView.centerYAnchor),
+			col.widthAnchor.constraint(lessThanOrEqualTo: v.contentView.widthAnchor, constant: -48)])
+		view.insertSubview(v, aboveSubview: pad)
+		switchView = v
+		UIView.animate(withDuration: 0.35) { v.effect = UIBlurEffect(style: .dark); col.alpha = 1 }
+	}
+
+	@objc private func leaveGame() { finish() }
 
 	/** Нова картинка пішла — розмиття плавно тане */
 	private func finishSwitch(_ tries: Int = 0)
 	{
-		guard let v = switchView else { return }
-		if videoView.shownCount == switchFrames && tries < 40
+		guard let v = switchView, connected else { return }   // знову обірвалось — розмиття лишається до наступного підключення
+		if videoView.shownCount == switchFrames && tries < 100
 		{
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.finishSwitch(tries + 1) }
 			return
@@ -815,12 +885,37 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	private var switchFrames: UInt64 = 0
 
 	/** Нове підключення зі свіжим ключем від сервера */
-	private func reconnectFresh()
+	private func reconnectFresh(_ my: Int)
 	{
-		guard !ended else { return }
+		guard !ended, !backgrounded else { return }   // у фоні не підключаємось: повернеться — підключимось
 		Task { @MainActor in
 			let r = await Cloud.session()
-			guard r.ok, r.str("state") == "play" else { end(tr("Час твоєї броні вийшов. Дякуємо за гру!")); return }
+			guard !ended, attempt == my, !backgrounded else { return }
+			if r.status == 401 { end(tr("Доступ скасовано адміністратором.")); return }
+			// немає інтернету або сервер мовчить — це не кінець броні: чекаємо зв'язку
+			guard r.ok else
+			{
+				failed(tr("Зв'язок з приставкою зник: вона вимкнулася або пропав інтернет."), r.status == 0 ? tr("Немає інтернету. Щойно він з'явиться, гра продовжиться.") : nil)
+				return
+			}
+			if r.str("state") == "other_device"
+			{
+				end(tr("Зараз ти граєш на «{0}». Закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться «Грати».", r.str("otherDevice")))
+				return
+			}
+			guard r.str("state") == "play" else { end(tr("Час твоєї броні вийшов. Дякуємо за гру!")); return }
+			// повертаємось після обриву, можливо вже в іншій мережі: шукаємо приставку заново (через сервер адреса та сама)
+			if recoverSince != nil && !viaRelay
+			{
+				let json = r.json
+				let found = await Task.detached { PlayTarget.find(json) }.value
+				guard !ended, attempt == my, !backgrounded else { return }
+				switch found
+				{
+				case .ready(let t): target = t; relayTried = false; directFromPsn = false; psnFailNote = ""
+				case .error(let text, _): failed(text); return
+				}
+			}
 			connect()
 		}
 	}
@@ -885,12 +980,13 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			return
 		}
 		Log.add(2, tr("Повернулись у гру: підключаємось знову"))
-		setLoading(tr("Повертаємось у гру…"))
+		if switchView != nil { showSwitch(tr("Повертаємось у гру…"), exit: true) } else { setLoading(tr("Повертаємось у гру…")) }
 		session?.close()
 		session = nil
 		connected = false
 		// приставці потрібна мить, щоб закрити попередню трансляцію
-		DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.reconnectFresh() }
+		recoverSince = nil
+		reconnect(after: 1.5)
 	}
 
 	private func end(_ given: String)

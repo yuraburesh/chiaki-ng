@@ -179,6 +179,7 @@ AnyPlayCore *anyplay_core_create(const AnyPlayConnect *info, const AnyPlayCallba
 	// як на Android 118.1 і на комп'ютері: приставка бачить DualSense (ігри для PS5 інакше не беруть керування)
 	ci.enable_dualsense = info->ps5;
 	ci.packet_loss_max = 0.05;
+	ci.packet_loss_honest = true;   // слабкий мобільний інтернет: приставка чує справжні втрати й шле менше (lossreport.h)
 
 	if(info->psn_token)
 	{

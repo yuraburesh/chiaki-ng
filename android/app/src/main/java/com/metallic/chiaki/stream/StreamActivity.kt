@@ -87,6 +87,7 @@ class StreamActivity : AppCompatActivity()
 		// «Передати повністю» (етап 7): граємо в бронь друга — його ім'я (порожньо — своя гра)
 		const val EXTRA_ANYPLAY_HELPER_OF = "anyplay_helper_of"
 		private const val TAKEOVER_RETRY_MS = 3000L
+		private const val RECOVER_MS = 120000L   // стільки самі повертаємось у гру після обриву
 		private const val HANDOFF_CHECK_MS = 3000L
 		private const val QUIT_RP_IN_USE = 4   // CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_IN_USE
 		private const val INPUT_RECENT_MS = 20000L
@@ -720,8 +721,10 @@ class StreamActivity : AppCompatActivity()
 		anyplayResumeJob = lifecycleScope.launch {
 			if(waitMs > 0)
 				delay(waitMs)   // приставці треба мить, щоб закрити попередню трансляцію
+			var noAnswer = false
 			val target = withContext(Dispatchers.IO) {
 				val r = AnyPlayCloud.session(this@StreamActivity)
+				noAnswer = !r.ok && r.status != 401
 				if(r.ok)
 					anyplayGuest = r.json.optBoolean("guest")
 				r.json.optJSONObject("booking")?.let { b ->
@@ -733,6 +736,8 @@ class StreamActivity : AppCompatActivity()
 				}
 				if(r.ok && r.json.optString("state") == "play")
 					AnyPlayCloud.playTarget(this@StreamActivity, r.json)
+				else if(r.ok && r.json.optString("state") == "other_device")
+					PlayError(tr("Зараз ти граєш на «{0}». Закрий гру там (меню AnyPlay → «Вийти з гри»), і тут з'явиться «Грати».", r.json.optString("otherDevice")))
 				else if(r.ok)
 					PlayError(tr("Час твоєї броні вийшов. Дякуємо за гру!"))
 				else if(!AnyPlayCloud.online(this@StreamActivity))
@@ -751,7 +756,8 @@ class StreamActivity : AppCompatActivity()
 					adjustStreamViewAspect()   // інший формат кадру (якість) — інші пропорції
 					viewModel.session.resume()
 				}
-				is PlayError -> anyplayEnd(target.text, target.code)
+				// немає інтернету, сервер чи Sony мовчать — це не кінець броні: чекаємо зв'язку
+				is PlayError -> if(!((noAnswer || target.code.startsWith("PSN")) && anyplayRecover(target.code))) anyplayEnd(target.text, target.code)
 			}
 		}
 	}
@@ -820,8 +826,11 @@ class StreamActivity : AppCompatActivity()
 	}
 
 	/** Картинки так і не було: автоматично підключаємось заново (двічі), потім пояснюємо й чекаємо рішення гравця */
-	private fun wGiveUpOrReconnect(why: String, decoderProblem: Boolean)
+	private fun wGiveUpOrReconnect(why: String, decoderProblem: Boolean, network: Boolean = false)
 	{
+		// 195: картинка вже була, а відео перестало приходити — це зв'язок, а не телефон: повертаємось самі до двох хвилин
+		if(network && anyplayRecover(why))
+			return
 		val s = viewModel.session
 		val hevc = s.connectInfo.videoProfile.codec == com.metallic.chiaki.lib.Codec.CODEC_H265
 		if(decoderProblem && hevc)
@@ -959,6 +968,12 @@ class StreamActivity : AppCompatActivity()
 				else -> psnStepText(s.psnStep())
 			}
 			val waited = now - loadSince
+			if(recoverSince != 0L)
+			{
+				l.show(AnyPlayLoading.Stage.RECOVER, if(AnyPlayCloud.online(this)) tr("Зв'язок слабкий. Повертаємось у гру…")
+					else tr("Немає інтернету. Щойно він з'явиться, гра продовжиться."), false, recoverSince, false, tr("Вийти з гри"))
+				return
+			}
 			if(waited > 20000)
 				wSnapshot(s, tr("підключення триває {0} с (крок {1})", waited / 1000, s?.psnStep() ?: 0))
 			if(waited > 25000)
@@ -996,6 +1011,8 @@ class StreamActivity : AppCompatActivity()
 			everShown = true
 			loadSince = 0L
 			wAutoReconnects = 0
+			if(recoverSince != 0L && wConnectedAt != 0L && now - wConnectedAt > 10000)
+				recoverSince = 0L   // гра знову йде
 			if(wTrouble != "")
 				AnyPlayDiag.i(tr("Сторож картинки: картинка повернулась ({0}, кроків {1})", wTrouble, wStep))
 			wTrouble = ""
@@ -1047,7 +1064,7 @@ class StreamActivity : AppCompatActivity()
 				when(wDue(t, 3000, 8000, 16000))
 				{
 					0, 1 -> vs.requestKeyFrame("android_start_no_video")
-					2 -> wGiveUpOrReconnect(tr("після підключення {0} с не прийшло жодного кадру", t / 1000), false)
+					2 -> wGiveUpOrReconnect(tr("після підключення {0} с не прийшло жодного кадру", t / 1000), false, true)
 				}
 			}
 			else
@@ -1090,10 +1107,10 @@ class StreamActivity : AppCompatActivity()
 		{
 			wNewTrouble("stall_net")
 			detail = tr("Від приставки не надходить картинка: схоже, інтернет сповільнився. Чекаю, гра не зупиняється.")
-			when(wDue(outStall, 3000, 9000, 20000))
+			when(wDue(outStall, 3000, 6000, 10000))
 			{
 				0, 1 -> vs.requestKeyFrame("android_video_stalled")
-				2 -> wGiveUpOrReconnect(tr("відео не приходить {0} с (звук і керування могли йти)", outStall / 1000), false)
+				2 -> wGiveUpOrReconnect(tr("відео не приходить {0} с (звук і керування могли йти)", outStall / 1000), false, true)
 			}
 		}
 		else
@@ -1125,6 +1142,7 @@ class StreamActivity : AppCompatActivity()
 		var bad = 0
 		var good = 0
 		var heavy = 0
+		var heavySum = 0.0
 		while(true)
 		{
 			var loss = 0.0
@@ -1144,23 +1162,30 @@ class StreamActivity : AppCompatActivity()
 				ticks = 0
 				bad = 0
 				heavy = 0
+				heavySum = 0.0
 				continue
 			}
-			// 183: якість вибрана вручну, але втрати понад 30% 6 с поспіль (мобільний інтернет) — теж рівень нижче
+			// 183: втрати понад 20% 6 с поспіль (мобільний інтернет) — якість нижче, навіть вибрана вручну.
+			// 195: і в «Авто» теж одразу; чим більші втрати, тим нижчий рівень
+			heavySum = if(ticks > 3 && anyplayLoss > 0.2) heavySum + anyplayLoss else 0.0
+			heavy = if(heavySum > 0) heavy + 1 else 0
+			if(heavy >= 3)
+			{
+				val title = AnyPlayQuality.down(this, heavySum / heavy)
+				heavy = 0
+				heavySum = 0.0
+				if(title != null)
+				{
+					ticks = 0
+					bad = 0
+					good = 0
+					anyplayLowerQuality(title)
+					continue
+				}
+			}
 			if(!AnyPlayQuality.auto(this))
 			{
 				ticks++
-				heavy = if(ticks > 4 && anyplayLoss > 0.3) heavy + 1 else 0
-				if(heavy < 3)
-					continue
-				ticks = 0
-				heavy = 0
-				val title = AnyPlayQuality.downHeavy(this) ?: continue
-				Toast.makeText(this, tr("Інтернет не встигає за картинкою. Знижую якість до «{0}» і підключаюсь заново…", title), Toast.LENGTH_LONG).show()
-				viewModel.session.shutdown()
-				anyplaySelfRetryWindow()
-				loadSince = SystemClock.elapsedRealtime()
-				anyplayFreshConnect(2500)
 				continue
 			}
 			ticks++
@@ -1182,14 +1207,43 @@ class StreamActivity : AppCompatActivity()
 				ticks = 0
 				bad = 0
 				good = 0
-				val title = AnyPlayQuality.down(this) ?: continue
-				Toast.makeText(this, tr("Інтернет не встигає за картинкою. Знижую якість до «{0}» і підключаюсь заново…", title), Toast.LENGTH_LONG).show()
-				viewModel.session.shutdown()
-				anyplaySelfRetryWindow()
-				loadSince = SystemClock.elapsedRealtime()
-				anyplayFreshConnect(2500)
+				anyplayLowerQuality(AnyPlayQuality.down(this) ?: continue)
 			}
 		}
+	}
+
+	/** Інтернет не тягне: рівень уже знижено, підключаємось з ним заново */
+	private fun anyplayLowerQuality(title: String)
+	{
+		Toast.makeText(this, tr("Інтернет не встигає за картинкою. Знижую якість до «{0}» і підключаюсь заново…", title), Toast.LENGTH_LONG).show()
+		viewModel.session.shutdown()
+		anyplaySelfRetryWindow()
+		loadSince = SystemClock.elapsedRealtime()
+		anyplayFreshConnect(2500)
+	}
+
+	// ── 195: зв'язок обірвався посеред гри (тунель, інша вежа, перехід з Wi-Fi на мобільний) ──
+	// Гру не закриваємо: до двох хвилин програма сама повертається в гру.
+	private var recoverSince = 0L
+
+	/** Гра вже йшла, а підключення не вийшло: спробувати ще раз. false — час вийшов або гри ще не було, тоді пояснюємо, що сталось */
+	private fun anyplayRecover(why: String): Boolean
+	{
+		val now = SystemClock.elapsedRealtime()
+		if(!everShown || isFinishing || dialogContents == AnyPlayEndDialog || (recoverSince != 0L && now - recoverSince > RECOVER_MS))
+			return false
+		if(recoverSince == 0L)
+		{
+			recoverSince = now
+			// обірвалось через втрати — повертаємось одразу з легшою картинкою
+			if(anyplayLoss > 0.2)
+				AnyPlayQuality.down(this, anyplayLoss)
+		}
+		AnyPlayDiag.i(tr("Зв'язок обірвався, повертаємось у гру самі ({0} с): {1}", (now - recoverSince) / 1000, why))
+		gamepad()?.releaseAll()
+		viewModel.session.shutdown()
+		anyplayFreshConnect(3000)
+		return true
 	}
 
 	/**
@@ -1227,7 +1281,7 @@ class StreamActivity : AppCompatActivity()
 			.put("input", anyplayInput())
 			.put("layout", "universal")   // на телефоні одна розкладка: кнопки як на геймпаді PS5
 			.put("mode", "")
-			.put("quality", AnyPlayQuality.level(this))
+			.put("quality", AnyPlayQuality.statLevel(this))
 			.put("auto", AnyPlayQuality.auto(this))
 			.put("width", profile.width)
 			.put("height", profile.height)
@@ -1685,6 +1739,10 @@ class StreamActivity : AppCompatActivity()
 			AnyPlayDiag.i(tr("Поки екран був вимкнений, з'єднання обірвалось ({0})", if(state is StreamStateQuit) "QUIT ${state.reason.value}" else "PSN"))
 			return
 		}
+		// 195: зв'язок обірвався посеред гри — повертаємось самі, без вікна помилки. Приставку вимкнули (isError == false) — ні
+		if(anyplay && ((state is StreamStateQuit && state.reason.isError) || state is StreamStatePsnFailed) &&
+			dialogContents == null && anyplayRecover(if(state is StreamStateQuit) "QUIT ${state.reason.value}" else "PSN"))
+			return
 		if(anyplay && (state is StreamStateQuit || state is StreamStatePsnFailed))
 			AnyPlayCloud.markLive(this, false)
 

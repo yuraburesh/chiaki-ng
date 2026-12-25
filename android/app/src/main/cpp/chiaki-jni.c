@@ -490,6 +490,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	// як на комп'ютері: приставці повідомляємо втрати до 5% (0 означало «втрат ніколи немає», і PS5 не знижувала
 	// бітрейт навіть на поганому мобільному інтернеті — картинка сипалась і гальмувала)
 	connect_info.packet_loss_max = 0.05;
+	connect_info.packet_loss_honest = true;   // слабкий мобільний інтернет: приставка чує справжні втрати й шле менше (lossreport.h)
 
 	// AnyPlay: гра через інтернет — з'єднання з PS5 пробиває PSN, прив'язка відбувається в тій самій сесії
 	if(psn_token_string)

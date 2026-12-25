@@ -350,9 +350,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		heavyLoss = lossNow > 0.3 ? heavyLoss + 1 : 0
 		guard heavyLoss >= 6, Quality.effectiveLevel > 0 else { return }
 		heavyLoss = 0
-		let from = Quality.levels[Quality.level].title
-		if Quality.auto { _ = Quality.down() } else { Quality.level -= 1 }
-		let to = Quality.levels[Quality.level].title
+		guard let (from, to) = Quality.down() else { return }
 		Log.add(2, tr("Втрати {0}%: якість «{1}» → «{2}»", Int(lossNow * 100), from, to))
 		showHint(tr("Інтернет не тягне якість «{0}»: перейшли на «{1}»", from, to))
 		qualityChanged()

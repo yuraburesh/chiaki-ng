@@ -2486,6 +2486,8 @@ const QDEF = {auto: true, level: 1, name: T('Авто: Оптимальна'), l
   {title: T('Оптимальна'), hint: T('720p, 60 кадрів/с: підходить більшості')}, {title: T('Максимальна'), hint: T('1080p, 60 кадрів: потрібен швидкий Wi-Fi')}]};
 let Q = null;
 function qInfo(){ const x = nativeJson('quality'); return x && x.levels ? x : (Q || QDEF); }
+// від найнижчої: на телефонах «Мінімальна» (360p) має номер 3, бо 0…2 уже збережені у людей
+function qOrder(q){ return Array.isArray(q.order) ? q.order.filter(i => q.levels[i]) : q.levels.map((l, i) => i); }
 function loadQuality(){ renderQuality(); show('quality'); }
 // ── кольори картинки (на телефоні: обробка відеокартою, див. AnyPlayPicture.kt) ──
 const PIC = [['brightness', T('Яскравість'), T('темніше або світліше, коли гра надто темна')], ['contrast', T('Контраст'), T('різниця між світлим і темним')],
@@ -2554,7 +2556,7 @@ function renderQuality(){
   renderHud();
   Q = qInfo();
   const items = (Q.noAuto ? [] : [{c: -1, t: T('Авто (радимо)'), s: T('програма сама підбирає якість під твій інтернет') + (Q.auto ? T(', зараз: ') + Q.levels[Q.level].title : '')}])
-    .concat(Q.levels.map((l, i) => ({c: i, t: l.title, s: l.hint})));
+    .concat(qOrder(Q).map(i => ({c: i, t: Q.levels[i].title, s: Q.levels[i].hint})));
   const cur = Q.auto ? -1 : Q.level;
   $('qList').innerHTML = items.map(x => '<button type="button" class="opt' + (x.c === cur ? ' on' : '') + '" data-q="' + x.c + '"><span><span class="ot">' + esc(x.t)
     + '</span><span class="small">' + esc(x.s) + '</span></span><i></i></button>').join('');
@@ -2575,7 +2577,7 @@ function renderFit(){
   box.querySelectorAll('[data-fit]').forEach(b => b.onclick = () => { haptic(); nativeJson('setFit', b.dataset.fit); renderFit(); });
 }
 function setQuality(c, force){
-  const cur = Q.auto ? -1 : Q.level; if(c === cur && !force) return;
+  const cur = Q.auto ? -1 : Q.level; if(c === cur && !force && !Q.weak) return;
   haptic();
   const x = nativeJson('setQuality', c);
   Q = x && x.levels ? x : Object.assign({}, Q, {auto: c < 0, level: c < 0 ? Q.level : c, name: c < 0 ? T('Авто: ') + Q.levels[Q.level].title : Q.levels[c].title});
@@ -2619,8 +2621,9 @@ async function netTest(){
   if(net === me) net = null;
   $('netBtn').textContent = T('Перевірити інтернет');
   if(me.stop || !(res.down > 0)){ if(me.stop) netRows(res); return; }
-  netRec = res.down >= 30 ? 2 : res.down >= 15 ? 1 : 0;
-  const name = Q && Q.levels ? Q.levels[netRec].title : QDEF.levels[netRec].title;
+  const lvls = (Q && Q.levels ? Q : QDEF).levels;
+  netRec = res.down >= 30 ? 2 : res.down >= 15 ? 1 : res.down < 7 && lvls[3] ? 3 : 0;
+  const name = lvls[netRec].title;
   $('netRes').innerHTML = T('<p class="lead">Швидкість ') + num(res.down, res.down < 10 ? 1 : 0) + T(' Мбіт/с, затримка ') + (res.ping > 0 ? num(res.ping, 0) : '?') + T(' мс.</p>')
     + T('<div class="row"><span><span class="t">Підійде</span><span class="s">за швидкістю завантаження</span></span><span class="chip ok">') + esc(name) + '</span></div>';
   $('netApply').classList.remove('hidden');

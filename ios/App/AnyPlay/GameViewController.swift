@@ -868,6 +868,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		bgTimer?.invalidate(); bgTimer = nil
 		GamepadInput.shared.reset()
 		GamepadInput.shared.claimAll()
+		menu?.push()   // відкрите меню показує, чи кнопку PS уже передано
 		if let s = session, connected
 		{
 			askHomeButton()

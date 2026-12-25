@@ -41,6 +41,8 @@ ColumnLayout {
     // «Баланс + картка»: скільки з балансу вже відкладено на цю бронь (переказати треба лише решту)
     readonly property var payWalletPart: payItem ? (payItem.pending.walletPart || payItem.walletPart || null) : null
     signal walletRequested()               // «поповни баланс»: відкрити вкладку «Баланс»
+    property bool canGift: false           // 195: показувати «Подарувати гру другу»
+    signal giftRequested()                 // бронювання для друга: сторінка book.html#giftbook
     AnyPlayWallet { id: wallet }
     property string pay: ""                // вибір клієнта: wallet (з балансу чи баланс + картка) | transfer; "" — з балансу, якщо там щось є
     readonly property var quote: wallet.quote(tariff, tariff ? (tariff.prices[curMethod] || "") : "", curMethod)
@@ -125,7 +127,18 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
-        ApText { role: "h2"; text: qsTr("Бронювання") }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 16
+            ApText { role: "h2"; text: qsTr("Бронювання"); Layout.fillWidth: true }
+            ApButton {   // 195: подарунок другу видно одразу, а не лише у вкладці «Друзі»
+                visible: panel.canGift && !panel.info.closed
+                Layout.alignment: Qt.AlignVCenter
+                ghost: true; small: true
+                text: qsTr("Подарувати гру другу")
+                onClicked: panel.giftRequested()
+            }
+        }
         ApText {
             Layout.fillWidth: true
             Layout.maximumWidth: 640

@@ -35,6 +35,8 @@
 #ifdef CHIAKI_HAVE_WEBENGINE
 #include <QQuickWebEngineProfile>
 #include <QWebEngineCookieStore>
+#include <QWebEngineUrlRequestInterceptor>
+#include <QWebEngineUrlRequestInfo>
 #endif
 #include <QUrl>
 #include <QUrlQuery>
@@ -3835,10 +3837,51 @@ static bool MapAuthCookie(const QNetworkCookie &c)
 		&& re.match(QString::fromLatin1(c.name())).hasMatch();
 }
 
+#ifdef CHIAKI_HAVE_WEBENGINE
+// 195: на карті gta6map.io вискакувала реклама сайту (Google AdSense: на весь екран між сторінками, смуга внизу).
+// Профіль карти не завантажує нічого з рекламних мереж: реклами просто немає, і карта не гальмує через неї.
+// Працює в потоці мережі WebEngine, тож лише порівняння рядків. Той самий список у control.js, AnyPlayWeb.kt, WebPage.swift.
+namespace {
+class AnyPlayMapAdBlock : public QWebEngineUrlRequestInterceptor
+{
+	public:
+		using QWebEngineUrlRequestInterceptor::QWebEngineUrlRequestInterceptor;
+		static bool IsAd(const QString &host)
+		{
+			static const char *const hosts[] = {
+				"googlesyndication.com", "doubleclick.net", "googleadservices.com", "googletagservices.com",
+				"adtrafficquality.google", "fundingchoicesmessages.google.com", "adservice.google.com",
+				"amazon-adsystem.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com",
+				"pubmatic.com", "rubiconproject.com", "openx.net", "casalemedia.com", "moatads.com", "media.net",
+				"ezoic.net", "ezojs.com", "gumgum.com", "33across.com", "sharethrough.com", "teads.tv", "yieldmo.com",
+				"adsrvr.org", "smartadserver.com", "id5-sync.com", "quantserve.com", "scorecardresearch.com",
+			};
+			for(const char *h : hosts)
+			{
+				const QLatin1String d(h);
+				if(host == d || (host.endsWith(d) && host.at(host.size() - d.size() - 1) == QLatin1Char('.')))
+					return true;
+			}
+			return false;
+		}
+		void interceptRequest(QWebEngineUrlRequestInfo &info) override
+		{
+			if(IsAd(info.requestUrl().host().toLower()))
+				info.block(true);
+		}
+};
+}
+#endif
+
 void AnyPlayCloud::mapSessionAttach(QObject *profile)
 {
 #ifdef CHIAKI_HAVE_WEBENGINE
 	auto *p = qobject_cast<QQuickWebEngineProfile *>(profile);
+	if(p && !p->property("anyplayAdBlock").toBool())
+	{
+		p->setUrlRequestInterceptor(new AnyPlayMapAdBlock(p));
+		p->setProperty("anyplayAdBlock", true);
+	}
 	QWebEngineCookieStore *store = p ? p->cookieStore() : nullptr;
 	if(!store || store == map_store_.data())
 		return;

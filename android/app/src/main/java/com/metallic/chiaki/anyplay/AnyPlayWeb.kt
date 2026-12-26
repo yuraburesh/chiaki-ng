@@ -29,6 +29,7 @@ import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -36,6 +37,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayInputStream
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -61,6 +63,22 @@ fun hasGamepad(): Boolean = android.view.InputDevice.getDeviceIds().any { id ->
 
 /** Що сторінка програми може питати в сервера через міст (з токеном пристрою) */
 private const val MAP_ORIGIN = "https://gta6map.io"
+
+/** 195: реклама сайту карти (Google AdSense: на весь екран, смуга внизу) не завантажується зовсім.
+ *  Той самий список у gui/src/anyplaycloud.cpp (ПК), WebPage.swift (iPhone) і control.js (запасний варіант). */
+private val AD_HOSTS = listOf(
+	"googlesyndication.com", "doubleclick.net", "googleadservices.com", "googletagservices.com",
+	"adtrafficquality.google", "fundingchoicesmessages.google.com", "adservice.google.com",
+	"amazon-adsystem.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com",
+	"pubmatic.com", "rubiconproject.com", "openx.net", "casalemedia.com", "moatads.com", "media.net",
+	"ezoic.net", "ezojs.com", "gumgum.com", "33across.com", "sharethrough.com", "teads.tv", "yieldmo.com",
+	"adsrvr.org", "smartadserver.com", "id5-sync.com", "quantserve.com", "scorecardresearch.com")
+
+fun isAdHost(host: String?): Boolean
+{
+	val h = host?.lowercase() ?: return false
+	return AD_HOSTS.any { h == it || h.endsWith(".$it") }
+}
 private val MAP_AUTH = Regex("auth|session", RegexOption.IGNORE_CASE)
 private val ANYPLAY_REQ_PATHS = arrayOf("/api/app/", "/api/miniapp/friends", "/api/live/handoff")
 
@@ -151,6 +169,13 @@ fun anyplayWebView(activity: Activity, transparent: Boolean): WebView
 				return false
 			openExternal(activity, url)
 			return true
+		}
+		// 195: реклама на карті GTA VI — порожня відповідь замість завантаження
+		override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse?
+		{
+			if(isAdHost(request.url.host))
+				return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+			return null
 		}
 	}
 	return web

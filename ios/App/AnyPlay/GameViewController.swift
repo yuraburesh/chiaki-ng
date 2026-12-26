@@ -453,8 +453,8 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	func sessionTriggers(typeL: Int, typeR: Int, data: [UInt8])
 	{
 		KeyLayout.shared.noteTriggers(typeL, typeR, data)   // 145: клавіатура сама перемикає «пішки / транспорт»
-		if Prefs.feel["adaptive"] as? Bool ?? false { Haptics.shared.triggerEffects(typeL: typeL, typeR: typeR, data: data) }
-		else { Haptics.shared.triggerEffects(typeL: 0, typeR: 0, data: []) }
+		// 195: справжній DualSense отримує ефекти завжди, налаштування керує лише екранними курками
+		Haptics.shared.triggerEffects(typeL: typeL, typeR: typeR, data: data, screen: Prefs.feel["adaptive"] as? Bool ?? false)
 	}
 
 	private func sendController()

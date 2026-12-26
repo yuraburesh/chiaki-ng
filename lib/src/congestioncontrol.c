@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
 #include <chiaki/congestioncontrol.h>
+#include <chiaki/time.h>
 
 #define CONGESTION_CONTROL_INTERVAL_MS 200
 
@@ -19,6 +20,18 @@ CHIAKI_EXPORT uint64_t chiaki_congestion_control_smooth_loss(ChiakiCongestionCon
 	if(lost && least <= 0.0)
 		control->bursts_ignored++;
 	return (uint64_t)((double)total * least + 0.5);
+}
+
+CHIAKI_EXPORT uint64_t chiaki_congestion_control_reported_loss(ChiakiCongestionControl *control, uint64_t now_ms, uint64_t received, uint64_t lost)
+{
+	const uint64_t total = received + lost;
+	const double measured = total > 0 ? (double)lost / (double)total : 0;
+	const double loss_max = chiaki_loss_report_max(&control->loss_report, now_ms, measured, control->packet_loss_max);
+	const uint64_t smooth = chiaki_congestion_control_smooth_loss(control, received, lost); // always, it keeps the history
+	uint64_t report = control->loss_report.lifted ? lost : smooth;
+	if(total > 0 && (double)report / (double)total > loss_max)
+		report = (uint64_t)((double)total * loss_max);
+	return report;
 }
 
 static void *congestion_control_thread_func(void *user)
@@ -42,15 +55,16 @@ static void *congestion_control_thread_func(void *user)
 		ChiakiTakionCongestionPacket packet = { 0 };
 		uint64_t total = received + lost;
 		control->packet_loss = total > 0 ? (double)lost / total : 0;
-		lost = chiaki_congestion_control_smooth_loss(control, received, lost);
+		const bool was_lifted = control->loss_report.lifted;
+		const uint64_t measured = lost;
+		lost = chiaki_congestion_control_reported_loss(control, chiaki_time_now_monotonic_ms(), received, lost);
 		received = total - lost;
-		if(total > 0 && (double)lost / total > control->packet_loss_max)
-		{
-			CHIAKI_LOGD(control->takion->log, "Clamping reported packet loss: measured=%.1f%% reported_max=%.1f%%",
-				control->packet_loss * 100.0, control->packet_loss_max * 100.0);
-			lost = total * control->packet_loss_max;
-			received = total - lost;
-		}
+		if(control->loss_report.lifted != was_lifted)
+			CHIAKI_LOGI(control->takion->log, "[anyplay-net] loss %.0f%%: %s", control->loss_report.smoothed * 100.0,
+				control->loss_report.lifted ? "reporting it to the console as it is" : "back to the usual clamp");
+		if(lost < measured)
+			CHIAKI_LOGD(control->takion->log, "Reported packet loss: measured=%.1f%% reported=%.1f%%",
+				control->packet_loss * 100.0, (double)lost / total * 100.0);
 		control->received_total += received;
 		control->lost_total += lost;
 		packet.received = (uint16_t)received;
@@ -64,11 +78,12 @@ static void *congestion_control_thread_func(void *user)
 	return NULL;
 }
 
-CHIAKI_EXPORT ChiakiErrorCode chiaki_congestion_control_start(ChiakiCongestionControl *control, ChiakiTakion *takion, ChiakiPacketStats *stats, double packet_loss_max)
+CHIAKI_EXPORT ChiakiErrorCode chiaki_congestion_control_start(ChiakiCongestionControl *control, ChiakiTakion *takion, ChiakiPacketStats *stats, double packet_loss_max, bool packet_loss_honest)
 {
 	control->takion = takion;
 	control->stats = stats;
 	control->packet_loss_max = packet_loss_max;
+	chiaki_loss_report_init(&control->loss_report, packet_loss_honest);
 	control->packet_loss = 0;
 	control->received_total = 0;
 	control->lost_total = 0;

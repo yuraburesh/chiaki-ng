@@ -10,6 +10,7 @@
 #include "seqnum.h"
 #include "stoppipe.h"
 #include "reorderqueue.h"
+#include "reorderwait.h"
 #include "feedback.h"
 #include "takionsendbuffer.h"
 
@@ -158,6 +159,7 @@ typedef struct chiaki_takion_t
 	bool video_queue_initialized;
 	int64_t video_queue_head_wait_start_us;
 	uint64_t video_queue_head_wait_seq_num;
+	ChiakiReorderWait video_reorder_wait; // AnyPlay: how long to wait for a missing video packet
 	ChiakiTakionSendBuffer send_buffer;
 	/**
 	 * send_buffer only exists from the end of the handshake until the receive loop ends.

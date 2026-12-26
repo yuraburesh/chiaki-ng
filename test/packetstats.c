@@ -69,6 +69,39 @@ static MunitResult test_burst_not_reported(const MunitParameter params[], void *
 	return MUNIT_OK;
 }
 
+// computers: lasting loss stays under the usual clamp; phones: heavy, lasting loss is reported as it is, even when it comes
+// in bursts, and short bursts are still kept from the console
+static MunitResult test_reported_loss(const MunitParameter params[], void *user)
+{
+	ChiakiCongestionControl pc;
+	memset(&pc, 0, sizeof(pc));
+	pc.packet_loss_max = 0.05;
+	chiaki_loss_report_init(&pc.loss_report, false);
+	ChiakiCongestionControl phone = pc;
+	chiaki_loss_report_init(&phone.loss_report, true);
+
+	uint64_t now = 1000;
+	munit_assert_uint64(chiaki_congestion_control_reported_loss(&pc, now, 100, 100), ==, 0);
+	munit_assert_uint64(chiaki_congestion_control_reported_loss(&phone, now, 100, 100), ==, 0);
+	for(int i = 0; i < 30; i++)
+	{
+		now += 200;
+		const uint64_t lost = i % 3 ? 100 : 20; // 10% to 50%, in bursts
+		munit_assert_uint64(chiaki_congestion_control_reported_loss(&pc, now, 200 - lost, lost), <=, 10);
+		const uint64_t told = chiaki_congestion_control_reported_loss(&phone, now, 200 - lost, lost);
+		if(i > 15)
+			munit_assert_uint64(told, ==, lost > 60 ? 60 : lost);
+	}
+	munit_assert_false(pc.loss_report.lifted);
+	munit_assert_true(phone.loss_report.lifted);
+	for(int i = 0; i < 100; i++)
+		munit_assert_uint64(chiaki_congestion_control_reported_loss(&phone, now += 200, 200, 0), ==, 0);
+	munit_assert_false(phone.loss_report.lifted);
+	munit_assert_uint64(chiaki_congestion_control_reported_loss(&phone, now += 200, 100, 100), ==, 0);
+	munit_assert_uint64(chiaki_congestion_control_reported_loss(&phone, now += 200, 0, 0), ==, 0);
+	return MUNIT_OK;
+}
+
 static MunitResult test_late_packet(const MunitParameter params[], void *user)
 {
 	ChiakiPacketStats stats;
@@ -168,6 +201,7 @@ MunitTest tests_packetstats[] = {
 	{ "/real_loss", test_real_loss, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/late_packet", test_late_packet, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/burst_not_reported", test_burst_not_reported, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+	{ "/reported_loss", test_reported_loss, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/frame_without_fec", test_frame_without_fec, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/quality_watch", test_quality_watch, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL }

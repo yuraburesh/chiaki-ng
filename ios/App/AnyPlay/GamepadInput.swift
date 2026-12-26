@@ -191,14 +191,28 @@ final class GamepadInput
 	private func attach(_ c: GCController)
 	{
 		guard let g = c.extendedGamepad else { return }
+		claimButtons(c)
+		Log.add(2, tr("Геймпад: {0}, кнопку PS забрали в системи ({1})", c.vendorName ?? "?", g.buttonHome?.preferredSystemGestureState == .disabled ? "так" : "ні"))
+		Log.add(2, tr("Кнопка PS у Параметрах системи: {0}", HomeButton.mode.rawValue))
+		g.valueChangedHandler = { [weak self] gp, _ in self?.read(gp) }
+		onConnect?()
+	}
+
+	/** Геймпад підключився (гра тоді перевіряє, чи віддає система кнопку PS) */
+	var onConnect: (() -> Void)?
+
+	/** Знову попросити кнопки в системи: після повернення з Параметрів, де кнопку PS щойно віддали програмі */
+	func claimAll() { GCController.controllers().forEach(claimButtons) }
+
+	private func claimButtons(_ c: GCController)
+	{
+		guard let g = c.extendedGamepad else { return }
 		// 139: кнопки PS, Options, Create і тачпад — у гру, а не системі iPad (PS відкривав «Ігри» Apple у Safari)
 		for e in [g.buttonHome, g.buttonMenu, g.buttonOptions] as [GCControllerElement?] { e?.preferredSystemGestureState = .disabled }
 		// 142: і всі інші елементи геймпада (на новіших iPadOS кнопка PS — окремий елемент профілю)
 		for e in c.physicalInputProfile.allElements { e.preferredSystemGestureState = .disabled }
-		Log.add(2, tr("Геймпад: {0}, кнопку PS забрали в системи ({1})", c.vendorName ?? "?", g.buttonHome?.preferredSystemGestureState == .disabled ? "так" : "ні"))
 		if let ds = g as? GCDualSenseGamepad { ds.touchpadButton.preferredSystemGestureState = .disabled }
 		if let d4 = g as? GCDualShockGamepad { d4.touchpadButton.preferredSystemGestureState = .disabled }
-		g.valueChangedHandler = { [weak self] gp, _ in self?.read(gp) }
 	}
 
 	private func axis(_ v: Float) -> Int16 { Int16((v.clamped(-1, 1) * 32767).rounded()) }
@@ -276,24 +290,38 @@ enum Sticks
 	}
 }
 
-extension GamepadInput
+/** Кнопка PS (Home) геймпада на iOS та iPadOS 27: система забирає її собі («Ігри» Apple, Safari) і віддає програмі, лише якщо
+ *  людина додала програму до винятків: Параметри → Загальні → Ігровий контролер → Кнопка Home (Home Button Overrides).
+ *  Сама програма цього змінити не може, але може прочитати стан і відкрити саме цей екран: GCControllerHomeButtonSettingsManager.
+ *  Кличемо через Objective-C, бо CI збирає і старішими Xcode, де цього класу ще немає.
+ *  (До 195 виклик ішов до GCController, де такого методу немає, тож відкривалась сторінка самої AnyPlay без потрібного пункту) */
+enum HomeButton
 {
-	/** 145: iPadOS 27 сам вирішує, що робить кнопка PS (Home) у програмах: Налаштування → Загальні → Ігровий контролер.
-	 *  Там «у програмах» треба віддати її програмі, тоді наш вибір (кнопка йде в гру) діє. Відкриваємо цей екран;
-	 *  на старіших iOS або без такого виклику — просто Налаштування */
-	static func openHomeButtonSettings()
+	enum Mode: String { case app, system, unknown }
+
+	private static let manager: NSObject? = (NSClassFromString("GCControllerHomeButtonSettingsManager") as? NSObject.Type)?.init()
+
+	/** Кому система віддає кнопку, поки відкрита AnyPlay. Без підключеного геймпада й на старіших iOS — unknown */
+	static var mode: Mode
 	{
-		let sel = NSSelectorFromString("openControllerHomeButtonSettingsForActivity:")
-		if let m = class_getClassMethod(GCController.self, sel)
-		{
-			typealias F = @convention(c) (AnyClass, Selector, Int) -> Void
-			let f = unsafeBitCast(method_getImplementation(m), to: F.self)
-			f(GCController.self, sel, 0)   // customizeInAppAction
-			Log.add(2, tr("Кнопка PS: відкрили налаштування контролера"))
-			return
-		}
-		#if os(iOS)
-		if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
-		#endif
+		let sel = NSSelectorFromString("readControllerHomeButtonInAppActionWithError:")
+		guard let m = manager, m.responds(to: sel) else { return .unknown }
+		typealias F = @convention(c) (NSObject, Selector, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Int
+		var e: NSError?
+		let r = unsafeBitCast(m.method(for: sel), to: F.self)(m, sel, &e)
+		return r == 1 ? .app : r == 0 ? .system : .unknown   // 1 — «віддати програмі», 0 — типова дія системи, -1 — не прочиталось
+	}
+
+	/** Відкрити екран кнопки Home в Параметрах; false — не вийшло (стара iOS, немає геймпада) */
+	static func openSettings() -> Bool
+	{
+		let sel = NSSelectorFromString("openControllerHomeButtonSettingsForActivity:error:")
+		guard let m = manager, m.responds(to: sel) else { Log.add(3, tr("Кнопка PS: система не має екрана для кнопки Home")); return false }
+		typealias F = @convention(c) (NSObject, Selector, Int, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Bool
+		var e: NSError?
+		let ok = unsafeBitCast(m.method(for: sel), to: F.self)(m, sel, 2, &e)   // 2 — дія в програмах (customizeInAppAction)
+		if ok { Log.add(2, tr("Кнопка PS: відкрили налаштування контролера")) }
+		else { Log.add(3, tr("Кнопка PS: налаштування контролера не відкрились ({0})", e?.localizedDescription ?? "?")) }
+		return ok
 	}
 }

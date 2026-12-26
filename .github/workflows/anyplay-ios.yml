@@ -196,3 +196,9 @@ jobs:
         with:
           name: AnyPlay-iOS
           path: AnyPlay-iOS.zip
+      # пробна збірка з робочої гілки: готовий .ipa без релізу (щоб перевірити на своєму iPad до випуску)
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref != 'refs/heads/anyplay' && steps.ipa.outcome == 'success' }}
+        with:
+          name: AnyPlay-iPhone-ipa
+          path: dist/AnyPlay-iPhone-*.ipa

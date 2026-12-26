@@ -39,6 +39,10 @@
 
 #define MTU_AV_PACKET_ADD CHIAKI_TAKION_V7_AV_HEADER_SIZE_BASE
 
+// AnyPlay: how exactly the MTU has to be known. Every size that does not fit costs 1.5 s (3 tries of 500 ms), so searching
+// down to the last byte took 15 s through a tunnel, and a quality change is a new connection.
+#define MTU_SEARCH_PRECISION 32
+
 // Amount of bytes to add to AV data size for MTU pings to get the full size of the ip packet for MTU
 #define MTU_PING_DATA_ADD (MTU_UDP_PACKET_ADD + MTU_AV_PACKET_ADD)
 
@@ -395,7 +399,7 @@ static ChiakiErrorCode senkusha_run_mtu_in_test(ChiakiSenkusha *senkusha, uint32
 
 	uint32_t cur = max;
 	uint32_t request_id = 0;
-	while((max - min) > 1)
+	while((max - min) >= MTU_SEARCH_PRECISION)
 	{
 		bool success = false;
 		for(uint32_t attempt=0; attempt<retries; attempt++)
@@ -513,7 +517,7 @@ static ChiakiErrorCode senkusha_run_mtu_out_test(ChiakiSenkusha *senkusha, uint3
 	err = CHIAKI_ERR_SUCCESS;
 
 	uint32_t cur = mtu_in;
-	while((max - min) > 1)
+	while((max - min) >= MTU_SEARCH_PRECISION)
 	{
 		bool success = false;
 		for(uint32_t attempt=0; attempt<retries; attempt++)
@@ -589,6 +593,8 @@ static ChiakiErrorCode senkusha_run_mtu_out_test(ChiakiSenkusha *senkusha, uint3
 			max = cur;
 		cur = min + (max - min) / 2;
 	}
+	if(max > min + 1)
+		max = min + 1; // the console is told the size that is known to fit
 
 	CHIAKI_LOGI(senkusha->log, "Senkusha determined outbound MTU %u", (unsigned int)min);
 	*mtu = min;

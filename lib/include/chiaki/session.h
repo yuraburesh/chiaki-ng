@@ -88,6 +88,7 @@ typedef struct chiaki_connect_info_t
 	chiaki_socket_t *rudp_sock;
 	uint8_t psn_account_id[CHIAKI_PSN_ACCOUNT_ID_SIZE];
 	double packet_loss_max;
+	bool packet_loss_honest; // AnyPlay: while the loss is high and lasting, report more than packet_loss_max (see lossreport.h)
 	bool enable_idr_on_fec_failure;
 } ChiakiConnectInfo;
 
@@ -226,6 +227,7 @@ typedef struct chiaki_session_t
 		bool enable_keyboard;
 		bool enable_dualsense;
 		uint8_t psn_account_id[CHIAKI_PSN_ACCOUNT_ID_SIZE];
+		bool packet_loss_honest;
 		bool enable_idr_on_fec_failure;
 	} connect_info;
 

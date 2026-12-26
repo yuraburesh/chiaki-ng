@@ -7,6 +7,8 @@
 
 #include <chiaki/idrpolicy.h>
 #include <chiaki/bitstream.h>
+#include <chiaki/lossreport.h>
+#include <chiaki/reorderwait.h>
 #include <string.h>
 
 #define ARRAY_SIZE(a) sizeof(a) / sizeof(a[0])
@@ -194,6 +196,124 @@ static MunitResult test_idr_storm_guard(const MunitParameter params[], void *fix
 	return MUNIT_OK;
 }
 
+// a train on mobile internet: the key frame itself keeps getting lost
+static MunitResult test_idr_retry_rtt(const MunitParameter params[], void *fixture)
+{
+	ChiakiIdrPolicy p;
+	bool send;
+	chiaki_idr_policy_init(&p);
+	munit_assert_uint64(p.retry_ms, ==, CHIAKI_IDR_RETRY_MS);
+	chiaki_idr_policy_set_rtt(&p, 0);      // not measured
+	munit_assert_uint64(p.retry_ms, ==, CHIAKI_IDR_RETRY_MS);
+	chiaki_idr_policy_set_rtt(&p, 5);
+	munit_assert_uint64(p.retry_ms, ==, CHIAKI_IDR_RETRY_MIN_MS);
+	chiaki_idr_policy_set_rtt(&p, 2000);
+	munit_assert_uint64(p.retry_ms, ==, CHIAKI_IDR_RETRY_MS);
+	chiaki_idr_policy_set_rtt(&p, 130);
+	munit_assert_uint64(p.retry_ms, ==, 540);
+
+	munit_assert(frame(&p, 1000, CHIAKI_IDR_FRAME_I, &send));
+	munit_assert(chiaki_idr_policy_corrupt(&p, 2000, true));
+	uint32_t sent = 1;
+	// only every 10th frame is complete, the others are reported as broken; the storm guard must not slow this down
+	for(uint64_t t = 2033, i = 1; t < 7400; t += 33, i++)
+	{
+		if(i % 10 == 0)
+		{
+			frame(&p, t, CHIAKI_IDR_FRAME_P, &send);
+			sent += send ? 1 : 0;
+		}
+		else if(chiaki_idr_policy_corrupt(&p, t, true))
+			sent++;
+	}
+	munit_assert_uint32(sent, >=, 9);
+	munit_assert_uint32(sent, <=, 11);
+	return MUNIT_OK;
+}
+
+// nothing but broken frames: the request still has to be repeated
+static MunitResult test_idr_repeat_without_frames(const MunitParameter params[], void *fixture)
+{
+	ChiakiIdrPolicy p;
+	bool send;
+	chiaki_idr_policy_init(&p);
+	munit_assert(frame(&p, 1000, CHIAKI_IDR_FRAME_I, &send));
+	munit_assert(chiaki_idr_policy_corrupt(&p, 2000, true));
+	munit_assert(!chiaki_idr_policy_corrupt(&p, 2990, true));
+	munit_assert(chiaki_idr_policy_corrupt(&p, 3000, true));
+	munit_assert(!chiaki_idr_policy_corrupt(&p, 3016, true));
+	return MUNIT_OK;
+}
+
+static MunitResult test_loss_report(const MunitParameter params[], void *fixture)
+{
+	ChiakiLossReport r;
+	uint64_t t = 1000;
+	// off (computers): always the usual clamp
+	chiaki_loss_report_init(&r, false);
+	for(int i = 0; i < 100; i++, t += 200)
+		munit_assert_double(chiaki_loss_report_max(&r, t, 0.5, 0.05), ==, 0.05);
+	// a burst of one second must not lower the quality for the rest of the session
+	chiaki_loss_report_init(&r, true);
+	for(int i = 0; i < 50; i++, t += 200)
+		munit_assert_double(chiaki_loss_report_max(&r, t, i >= 10 && i < 13 ? 0.4 : 0.0, 0.05), ==, 0.05);
+	// lasting loss: the console is told within three seconds
+	chiaki_loss_report_init(&r, true);
+	int n = 0;
+	while(chiaki_loss_report_max(&r, t, 0.4, 0.05) == 0.05)
+	{
+		n++;
+		t += 200;
+		munit_assert_int(n, <, 100);
+	}
+	munit_assert_int(n, <=, 13);
+	munit_assert_double(chiaki_loss_report_max(&r, t, 0.4, 0.05), ==, CHIAKI_LOSS_REPORT_MAX);
+	// calm again: back to the usual clamp, but not at once
+	int back = 0;
+	while(chiaki_loss_report_max(&r, t, 0.0, 0.05) != 0.05)
+	{
+		back++;
+		t += 200;
+		munit_assert_int(back, <, 200);
+	}
+	munit_assert_int(back, >=, 50);
+	return MUNIT_OK;
+}
+
+static MunitResult test_reorder_wait(const MunitParameter params[], void *fixture)
+{
+	ChiakiReorderWait w;
+	chiaki_reorder_wait_init(&w);
+	int64_t t = 1000000;
+	munit_assert_int64(chiaki_reorder_wait_get(&w, t), ==, CHIAKI_REORDER_WAIT_MIN_US);
+	// plain loss, nothing comes late: the wait stays
+	for(int i = 0; i < 100; i++, t += 50000)
+	{
+		chiaki_reorder_wait_skipped(&w, t);
+		munit_assert_int64(chiaki_reorder_wait_get(&w, t), ==, CHIAKI_REORDER_WAIT_MIN_US);
+	}
+	// a run of 18 packets 10 ms after the skip: covered once, not added up
+	chiaki_reorder_wait_skipped(&w, t);
+	for(int i = 0; i < 18; i++)
+		chiaki_reorder_wait_late(&w, t + 10000 + i * 100);
+	munit_assert_int64(w.wait_us, ==, CHIAKI_REORDER_WAIT_MIN_US + 11700 + CHIAKI_REORDER_WAIT_MARGIN_US);
+	t += 20000;
+	// far too late: waiting could not have helped
+	const int64_t before = w.wait_us;
+	chiaki_reorder_wait_skipped(&w, t);
+	chiaki_reorder_wait_late(&w, t + 400000);
+	munit_assert_int64(w.wait_us, ==, before);
+	// never above the limit
+	chiaki_reorder_wait_skipped(&w, t);
+	chiaki_reorder_wait_late(&w, t + 90000);
+	munit_assert_int64(w.wait_us, ==, CHIAKI_REORDER_WAIT_MAX_US);
+	// calm: back to the shortest wait
+	for(int i = 0; i < 60; i++, t += 1000000)
+		chiaki_reorder_wait_get(&w, t);
+	munit_assert_int64(chiaki_reorder_wait_get(&w, t), ==, CHIAKI_REORDER_WAIT_MIN_US);
+	return MUNIT_OK;
+}
+
 static MunitResult test_corrupt_report_limit(const MunitParameter params[], void *fixture)
 {
 	ChiakiCorruptReportLimit l;
@@ -289,6 +409,10 @@ MunitTest tests_idrpolicy[] = {
 	{ "/corrupt_hold", test_idr_corrupt_hold, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/external", test_idr_external, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/storm_guard", test_idr_storm_guard, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+	{ "/retry_rtt", test_idr_retry_rtt, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+	{ "/repeat_without_frames", test_idr_repeat_without_frames, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+	{ "/loss_report", test_loss_report, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+	{ "/reorder_wait", test_reorder_wait, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/corrupt_report_limit", test_corrupt_report_limit, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/bitstream_key_frame_packing", test_bitstream_key_frame_packing, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL }

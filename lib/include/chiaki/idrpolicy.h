@@ -16,7 +16,9 @@
  *  - Any sign of corruption (FEC failure, missing frames, missing reference, decoder error,
  *    frame flagged corrupt) asks for an IDR. In "hard" mode P-frames are also held back until it
  *    arrives, so the last good picture stays on screen instead of garbage.
- *  - While the IDR has not arrived it is asked for again once per second.
+ *  - While the IDR has not arrived it is asked for again once per second, or sooner when the round trip time is known
+ *    (chiaki_idr_policy_set_rtt): on a bad connection the key frame itself is often lost, and every lost one used to
+ *    mean another second of a frozen picture.
  *  - Holding back never lasts forever: after a limit frames go through again (the request keeps
  *    repeating), so a console that is slow to answer can't freeze the picture.
  *
@@ -34,6 +36,7 @@ extern "C" {
 #endif
 
 #define CHIAKI_IDR_RETRY_MS 1000           // repeat an unanswered request this often
+#define CHIAKI_IDR_RETRY_MIN_MS 450        // never sooner than this, however short the round trip
 #define CHIAKI_IDR_MIN_GAP_MS 250          // never send two requests closer than this
 #define CHIAKI_IDR_START_HOLD_MAX_MS 5000  // at the start hold P-frames back at most this long
 #define CHIAKI_IDR_HOLD_MAX_MS 1000        // during play hold P-frames back at most this long
@@ -63,6 +66,7 @@ typedef struct chiaki_idr_policy_t
 	bool unsent;            // wanted, but the request was put off (too soon after the last one)
 	uint64_t hold_since_ms; // 0 = start of the stream (set by the first frame)
 	uint64_t last_request_ms;
+	uint64_t retry_ms;      // repeat an unanswered request after this long
 	uint32_t requests;      // requests sent, including repeats
 	uint32_t held_frames;   // frames held back in total
 	uint64_t burst_start_ms;  // storm guard window start
@@ -125,25 +129,41 @@ static inline void chiaki_idr_policy_init(ChiakiIdrPolicy *p)
 	p->unsent = false;
 	p->hold_since_ms = 0;
 	p->last_request_ms = 0;
+	p->retry_ms = CHIAKI_IDR_RETRY_MS;
 	p->requests = 0;
 	p->held_frames = 0;
 	p->burst_start_ms = 0;
 	p->burst_requests = 0;
 }
 
+/**
+ * The answer takes a round trip plus the time to send a key frame (260-400 ms at 60-130 ms in real logs), so three
+ * round trips and a bit are enough to know that it was lost. Without a measured time (0) nothing changes.
+ */
+static inline void chiaki_idr_policy_set_rtt(ChiakiIdrPolicy *p, uint64_t rtt_ms)
+{
+	uint64_t retry = rtt_ms ? rtt_ms * 3 + 150 : CHIAKI_IDR_RETRY_MS;
+	if(retry < CHIAKI_IDR_RETRY_MIN_MS)
+		retry = CHIAKI_IDR_RETRY_MIN_MS;
+	if(retry > CHIAKI_IDR_RETRY_MS)
+		retry = CHIAKI_IDR_RETRY_MS;
+	p->retry_ms = retry;
+}
+
 static inline bool chiaki_idr_policy_request_due_(const ChiakiIdrPolicy *p, uint64_t now_ms, uint64_t gap_ms)
 {
-	// storm guard: many requests in a short time — ask less often (a normal loss sends one or two)
-	if(p->burst_requests >= CHIAKI_IDR_STORM_REQUESTS && now_ms - p->burst_start_ms < CHIAKI_IDR_STORM_WINDOW_MS
+	// storm guard: many requests in a short time — ask less often (a normal loss sends one or two).
+	// Repeats of a request nobody has answered are not a storm: they are already limited by retry_ms.
+	if((!p->wanted || p->unsent) && p->burst_requests >= CHIAKI_IDR_STORM_REQUESTS && now_ms - p->burst_start_ms < CHIAKI_IDR_STORM_WINDOW_MS
 		&& gap_ms < CHIAKI_IDR_STORM_GAP_MS)
 		gap_ms = CHIAKI_IDR_STORM_GAP_MS;
 	return p->last_request_ms == 0 || now_ms - p->last_request_ms >= gap_ms;
 }
 
-// a request put off by the minimum gap goes out as soon as the gap allows, a sent one is repeated once per second
+// a request put off by the minimum gap goes out as soon as the gap allows, a sent one is repeated after retry_ms
 static inline uint64_t chiaki_idr_policy_repeat_gap_(const ChiakiIdrPolicy *p)
 {
-	return p->unsent ? CHIAKI_IDR_MIN_GAP_MS : CHIAKI_IDR_RETRY_MS;
+	return p->unsent ? CHIAKI_IDR_MIN_GAP_MS : p->retry_ms;
 }
 
 static inline void chiaki_idr_policy_mark_sent_(ChiakiIdrPolicy *p, uint64_t now_ms)
@@ -235,9 +255,17 @@ static inline bool chiaki_idr_policy_corrupt(ChiakiIdrPolicy *p, uint64_t now_ms
 		p->hold_since_ms = now_ms ? now_ms : 1;
 	}
 	if(p->wanted)
-		return false;   // already asked: the per-second repeat in chiaki_idr_policy_frame takes care of it
+	{
+		// already asked. Repeats also have to go out from here: when the network loses so much that hardly any frame
+		// arrives complete, chiaki_idr_policy_frame is not called for a long time
+		if(!chiaki_idr_policy_request_due_(p, now_ms, chiaki_idr_policy_repeat_gap_(p)))
+			return false;
+		chiaki_idr_policy_mark_sent_(p, now_ms);
+		return true;
+	}
+	const bool due = chiaki_idr_policy_request_due_(p, now_ms, CHIAKI_IDR_MIN_GAP_MS);
 	p->wanted = true;
-	if(!chiaki_idr_policy_request_due_(p, now_ms, CHIAKI_IDR_MIN_GAP_MS))
+	if(!due)
 	{
 		p->unsent = true;
 		return false;   // chiaki_idr_policy_frame sends it once the gap allows

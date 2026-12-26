@@ -8,6 +8,7 @@
 #include <chiaki/controller.h>
 #include <chiaki/remote/holepunch.h>
 #include "anyplay_live_hooks.h"
+#include "anyplay_haptics.h"
 
 #include <opus.h>
 
@@ -70,9 +71,36 @@ static void core_event_cb(ChiakiEvent *event, void *user)
 		case CHIAKI_EVENT_LOGIN_PIN_REQUEST:
 			core->cb.event(core->cb.user, ANYPLAY_EVENT_LOGIN_PIN, event->login_pin_request.pin_incorrect ? 1 : 0, 0, NULL, NULL, 0);
 			break;
+		case CHIAKI_EVENT_LED_COLOR:
+			// 195: колір підсвітки DualSense, який задає гра
+			core->cb.event(core->cb.user, ANYPLAY_EVENT_LED, 0, 0, NULL, event->led_state, 3);
+			break;
 		default:
 			break;
 	}
+}
+
+// 195: тактильний звук DualSense (PS5 шле його замість «моторів»): опис кожного пакета йде в Swift
+static void core_haptics_frame_cb(uint8_t *buf, size_t buf_size, void *user)
+{
+	AnyPlayCore *core = user;
+	if(!core->cb.event || buf_size < 4)
+		return;
+	int16_t pcm[256];
+	size_t samples = buf_size / sizeof(int16_t);
+	if(samples > sizeof(pcm) / sizeof(pcm[0]))
+		samples = sizeof(pcm) / sizeof(pcm[0]);
+	memcpy(pcm, buf, samples * sizeof(int16_t));
+	AnyPlayHapticsStats st;
+	anyplay_haptics_measure(pcm, samples / 2, &st);
+	uint8_t d[10];
+	const uint16_t v[5] = { st.mean_l, st.mean_r, st.peak_l, st.peak_r, st.zero_crossings };
+	for(int i = 0; i < 5; i++)
+	{
+		d[2 * i] = (uint8_t)(v[i] & 0xff);
+		d[2 * i + 1] = (uint8_t)(v[i] >> 8);
+	}
+	core->cb.event(core->cb.user, ANYPLAY_EVENT_HAPTICS, (int)st.frames, 0, NULL, d, sizeof(d));
 }
 
 static bool core_video_cb(uint8_t *buf, size_t buf_size, int32_t frames_lost, bool frame_recovered, void *user)
@@ -209,6 +237,10 @@ AnyPlayCore *anyplay_core_create(const AnyPlayConnect *info, const AnyPlayCallba
 	sink.header_cb = core_audio_header_cb;
 	sink.frame_cb = core_audio_frame_cb;
 	chiaki_session_set_audio_sink(&core->session, &sink);
+	ChiakiAudioSink haptics = { 0 };
+	haptics.user = core;
+	haptics.frame_cb = core_haptics_frame_cb;
+	chiaki_session_set_haptics_sink(&core->session, &haptics);
 	if(err_out) *err_out = 0;
 	return core;
 

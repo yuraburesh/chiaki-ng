@@ -15,6 +15,7 @@ FetchContent_MakeAvailable(opus)
 
 add_library(anyplay-core STATIC
 	include/anyplay_core.h
+	anyplay_haptics.h
 	anyplay_core.c)
 target_include_directories(anyplay-core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(anyplay-core PUBLIC chiaki-lib opus)

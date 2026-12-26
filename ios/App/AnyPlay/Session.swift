@@ -65,8 +65,11 @@ final class Session
 			let s = Unmanaged<Session>.fromOpaque(user).takeUnretainedValue()
 			let t = text.map { String(cString: $0) } ?? ""
 			let bytes = data.map { Array(UnsafeBufferPointer(start: $0, count: size)) } ?? []
+			// 195: тактильний звук (100 разів на секунду) і підсвітка DualSense — одразу, без головного потоку
+			if type == 6 { if s.delegate != nil { PadHaptics.shared.frame(frames: Int(a), data: bytes) }; return }
+			if type == 7 { if s.delegate != nil { PadHaptics.shared.light(bytes) }; return }
 			DispatchQueue.main.async {
-				// ANYPLAY_EVENT_*: 1 підключено, 2 кінець, 3 вібрація, 4 курки, 5 PIN
+				// ANYPLAY_EVENT_*: 1 підключено, 2 кінець, 3 вібрація, 4 курки, 5 PIN (6 тактильний звук, 7 підсвітка — вище)
 				switch Int(type)
 				{
 				case 1: s.delegate?.sessionConnected()

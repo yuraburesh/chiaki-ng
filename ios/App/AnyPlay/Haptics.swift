@@ -98,7 +98,9 @@ final class Haptics
 		// граємо справжнім геймпадом з моторчиками — віддача на нього, як на приставці
 		if let c = GCController.current, c.haptics != nil, Date().timeIntervalSince(GamepadInput.shared.lastPadAt) < 20
 		{
-			setRumble(on: padEngineFor(c), player: &padPlayer, level: level)
+			// 195: DualSense уже грає тактильний звук з PS5 (PadHaptics) — «мотори» поверх нього лише заважають
+			let padLevel = (c.extendedGamepad is GCDualSenseGamepad && PadHaptics.shared.active) ? 0 : level
+			setRumble(on: padEngineFor(c), player: &padPlayer, level: padLevel)
 			setRumble(on: engine, player: &rumblePlayer, level: 0)
 			return
 		}
@@ -146,6 +148,7 @@ final class Haptics
 		rumbleNow = 0
 		try? rumblePlayer?.stop(atTime: 0); rumblePlayer = nil
 		try? padPlayer?.stop(atTime: 0); padPlayer = nil
+		PadHaptics.shared.stop()
 		resetTriggers()
 	}
 
@@ -154,14 +157,17 @@ final class Haptics
 	private(set) var effL = Trigger.none
 	private(set) var effR = Trigger.none
 
-	/** Ефекти курків від гри (тип і 10 байтів для L2 і R2), як parse() на Android */
-	func triggerEffects(typeL: Int, typeR: Int, data: [UInt8])
+	/** Ефекти курків від гри (тип і 10 байтів для L2 і R2), як parse() на Android.
+	    screen — відчувати їх і на екранних курках (налаштування «Адаптивні курки»). Справжній DualSense отримує їх
+	    завжди, як на приставці (195: раніше на iPad курки джойстика мовчали, доки не ввімкнеш налаштування). */
+	func triggerEffects(typeL: Int, typeR: Int, data: [UInt8], screen: Bool = true)
 	{
 		let l = Array(data.prefix(10)), r = Array(data.dropFirst(10).prefix(10))
 		let pl = parse(typeL, l), pr = parse(typeR, r)
-		effL = pl.0; effR = pr.0
+		effL = screen ? pl.0 : .none
+		effR = screen ? pr.0 : .none
 		// справжній DualSense: ті самі ефекти на його адаптивні курки
-		if let ds = GCController.current?.extendedGamepad as? GCDualSenseGamepad
+		if let ds = PadHaptics.dualSense()?.extendedGamepad as? GCDualSenseGamepad
 		{
 			apply(ds.leftTrigger, pl)
 			apply(ds.rightTrigger, pr)
@@ -171,7 +177,7 @@ final class Haptics
 	func resetTriggers()
 	{
 		effL = .none; effR = .none
-		if let ds = GCController.current?.extendedGamepad as? GCDualSenseGamepad
+		if let ds = PadHaptics.dualSense()?.extendedGamepad as? GCDualSenseGamepad
 		{
 			ds.leftTrigger.setModeOff()
 			ds.rightTrigger.setModeOff()

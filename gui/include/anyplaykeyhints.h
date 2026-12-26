@@ -12,10 +12,13 @@
 
 struct APHintGlyph
 {
-	std::string button;   // CROSS, MOON, BOX, PYRAMID, L1, R1, L2, R2, LSTICK, RSTICK, LSTICK_LR, RSTICK_ROT
+	std::string button;   // CROSS, MOON, BOX, PYRAMID, L1, R1, L2, R2, L3, R3, DPAD_UP/RIGHT/DOWN/LEFT, LSTICK, RSTICK, LSTICK_LR, RSTICK_ROT
 	float x = 0, y = 0;   // центр значка (пікселі шматка)
 	float r = 0;          // радіус сірого кільця
 	float score = 0;      // збіг зі зразком 0..1
+	int level = 255;      // яскравість світлої частини значка
+	bool plain = false;   // L1/R1/L2/R2 без кільця: звичайна дія, а не «тисни курки» міні-гри (автоматика транспорту)
+	bool dim = false;     // гра показує кнопку сірою: дія зараз недоступна («ПРОЛОЖИТЬ МАРШРУТ (✕)», «ПОДСЕЧЬ (R2)»)
 	bool weak = false;    // збіг слабший за звичайний: такий значок лише втримує вже показану підказку
 };
 
@@ -24,6 +27,8 @@ struct APHintRow
 	std::vector<APHintGlyph> glyphs;   // зліва направо
 	float text_left = 0;   // де починається текст підказки ліворуч від значків (або лівий край значків, якщо тексту нема)
 	float y = 0, r = 0;    // середина рядка й радіус значків
+	bool plain = false;    // є значок без кільця (див. APHintGlyph::plain)
+	bool dim = false;      // дія зараз недоступна (див. APHintGlyph::dim)
 	bool weak = false;     // є слабкий значок (див. APHintGlyph::weak)
 };
 

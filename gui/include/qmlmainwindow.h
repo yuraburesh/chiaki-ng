@@ -557,6 +557,7 @@ private:
     struct KeyHintTrack {
         QString sig; QStringList buttons;
         double x = 0, y = 0, h = 0, gx0 = 0, gx1 = 0, vx = 0, vy = 0;
+        bool dim = false;
         qint64 seen_ms = 0;
     };
     // 24.12: що шукати в наступному знімку: увесь кадр чи лише навколо показаних підказок (частки вікна)

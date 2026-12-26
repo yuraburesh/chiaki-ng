@@ -9653,6 +9653,8 @@ void QmlMainWindow::pollKeyHintDownload()
             row[QStringLiteral("y")] = wy(r.y);
             row[QStringLiteral("h")] = (2.0 * r.r / h) * (vy1 - vy0);
             row[QStringLiteral("weak")] = r.weak;
+            row[QStringLiteral("dim")] = r.dim;
+            row[QStringLiteral("plain")] = r.plain;
             row[QStringLiteral("score")] = min_score;
             row[QStringLiteral("gx0")] = wx(r.glyphs.front().x - r.glyphs.front().r);
             row[QStringLiteral("gx1")] = wx(r.glyphs.back().x + r.glyphs.back().r);
@@ -9698,7 +9700,9 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
             if (row.value(QStringLiteral("weak")).toBool())
                 continue;
             const QStringList b = row.value(QStringLiteral("buttons")).toStringList();
-            triggers |= b.contains(QStringLiteral("L2")) || b.contains(QStringLiteral("R2"));
+            // 26.12: L2/R2 без кільця («ГАЗ (R2)» тощо) — звичайна підказка, автоматику транспорту вона не чіпає
+            triggers |= !row.value(QStringLiteral("plain")).toBool()
+                && (b.contains(QStringLiteral("L2")) || b.contains(QStringLiteral("R2")));
             // 20.12: риболовля — «СМАТЫВАТЬ (R по колу)», «ВЫВАЖИВАТЬ (‹L›)»
             activity |= b.contains(QStringLiteral("RSTICK_ROT")) || b.contains(QStringLiteral("LSTICK_ROT"))
                 || b.contains(QStringLiteral("LSTICK_LR"));
@@ -9772,6 +9776,7 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
             t.sig = sig;
             t.buttons = buttons;
             t.x = x; t.y = y; t.h = h; t.gx0 = gx0; t.gx1 = gx1;
+            t.dim = v.toMap().value(QStringLiteral("dim")).toBool();
             t.seen_ms = now;
             key_hint_tracks << t;
             matched << true;
@@ -9804,6 +9809,8 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
         }
         t.y = y;
         t.h = h;
+        if (!weak && !part)
+            t.dim = v.toMap().value(QStringLiteral("dim")).toBool();
         t.seen_ms = now;
     }
     for (int i = key_hint_tracks.size() - 1; i >= 0; i--) {
@@ -9843,6 +9850,7 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
         m[QStringLiteral("h")] = t.h;
         m[QStringLiteral("keys")] = keys;
         m[QStringLiteral("buttons")] = t.buttons;
+        m[QStringLiteral("dim")] = t.dim;   // дія в грі зараз недоступна (кнопка сіра)
         out << m;
     }
     if (out != key_hints) {

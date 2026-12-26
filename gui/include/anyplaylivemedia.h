@@ -261,6 +261,10 @@ public:
 	// глядачам трек, по якому від публікації не прийшло жодного пакета (not_found_track_error): мікрофон, увімкнений
 	// посеред ефіру, так і лишався нечутним. Тепер пакети йдуть з першої секунди, а голос просто заміняє тишу.
 	void keepAudioAlive(int64_t idleUs);
+	// 195: те саме для відео: порожній NAL-заповнювач (12 байтів RTP і 3 байти) у треках, що мовчать довше idleUs.
+	// Cloudflare видаляє трек, по якому 30 с немає пакетів: «Гра й меню» в адміна не вмикалась, якщо перші пів хвилини
+	// він дивився лише гру. Декодер глядача заповнювач пропускає.
+	void keepVideoAlive(int64_t idleUs);
 	bool connected() const { return connected_.load(); }
 	int64_t videoBytesSent() const { return video_bytes_.load(); }
 	// звіти SFU про наше відео (RTCP RR): втрати (0…255 / 256) і час туди-назад
@@ -278,7 +282,9 @@ private:
 		std::shared_ptr<rtc::RtpPacketizationConfig> cfg;
 		uint32_t ts = 0;
 		bool audio = false;
-		int64_t last_us = 0;   // коли пішов останній звуковий пакет
+		Codec codec = Codec::H264;   // лише відео
+		int64_t last_us = 0;   // коли пішов останній пакет
+		int64_t cap_us = 0;    // відео: час останнього кадру чи заповнювача
 		int64_t start_us = 0;  // відео: час першого кадру
 	};
 	std::map<std::string, Out> out_;

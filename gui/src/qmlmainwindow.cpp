@@ -9828,6 +9828,8 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
         // 20.12: гра просить прокрутити правим стіком (телефон, риболовля) — коліщатко й тачпад ведуть стік
         if (t.buttons.contains(QStringLiteral("RSTICK")))
             session->NoteScrollPrompt();
+        if (t.buttons.contains(QStringLiteral("DPAD_UD")) && !t.dim)   // бінокль: коліщатко змінює масштаб
+            session->NoteDpadPrompt();
         // риболовля («СМАТЫВАТЬ (R по колу)» або поруч «ВЫВАЖИВАТЬ (‹L›)»): коліщатко крутить стік по колу
         if (t.buttons.contains(QStringLiteral("RSTICK_ROT")) || t.buttons.contains(QStringLiteral("LSTICK_LR")))
             session->NoteReelPrompt();

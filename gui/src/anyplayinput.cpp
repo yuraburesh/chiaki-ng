@@ -571,6 +571,19 @@ QStringList AnyPlayInput::KeysForButton(const QString &button) const
 			return {dir[1] + QLatin1Char('/') + dir[3]};
 		return {};
 	}
+	// хрестовина з двома білими пелюстками: пари клавіш («↑/↓»), а вгору-вниз ще й коліщатком (DpadStep)
+	if(button == QLatin1String("DPAD_UD") || button == QLatin1String("DPAD_LR"))
+	{
+		const bool ud = button == QLatin1String("DPAD_UD");
+		const QStringList a = KeysForButton(ud ? QStringLiteral("DPAD_UP") : QStringLiteral("DPAD_LEFT"));
+		const QStringList b = KeysForButton(ud ? QStringLiteral("DPAD_DOWN") : QStringLiteral("DPAD_RIGHT"));
+		QStringList pairs;
+		if(ud)
+			pairs << QStringLiteral("Wheel");
+		if(!a.isEmpty() && !b.isEmpty())   // остання — спільна для всіх режимів (стрілки)
+			pairs << a.last() + QLatin1Char('/') + b.last();
+		return pairs;
+	}
 	const uint32_t bit = ButtonFromName(button);
 	if(!bit)
 		return {};
@@ -1379,6 +1392,29 @@ bool AnyPlayInput::ScrollPromptActive() const
 	return !hotwire_active && scroll_prompt_until >= 0 && clock.elapsed() < scroll_prompt_until;
 }
 
+void AnyPlayInput::NoteDpadPrompt()
+{
+	if(preview)
+		return;
+	dpad_prompt_until = clock.elapsed() + ScrollPromptMs;
+}
+
+bool AnyPlayInput::DpadPromptActive() const
+{
+	// відкрите колесо зброї головніше: там коліщатко вибирає сектор
+	return !hotwire_active && dpad_prompt_until >= 0 && clock.elapsed() < dpad_prompt_until
+		&& !(Output().buttons & CHIAKI_CONTROLLER_BUTTON_L1);
+}
+
+bool AnyPlayInput::DpadStep(int dir)
+{
+	APStep step;
+	step.buttons = dir > 0 ? CHIAKI_CONTROLLER_BUTTON_DPAD_UP : CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN;
+	AddTap(step, ScrollTapMs);
+	emit Changed();
+	return true;
+}
+
 void AnyPlayInput::NoteReelPrompt()
 {
 	if(preview)
@@ -1869,6 +1905,9 @@ QString AnyPlayInput::DisplayName(const QString &key)
 		return apTr(names.value(key).toUtf8().constData());
 	if(key.startsWith("Num") && key.size() == 4)
 		return QStringLiteral("Num %1").arg(key.at(3));
+	const int slash = key.indexOf(QLatin1Char('/'));   // пара клавіш у підказці («A/D», «↑/↓»)
+	if(slash > 0 && slash < key.size() - 1)
+		return DisplayName(key.left(slash)) + QLatin1Char('/') + DisplayName(key.mid(slash + 1));
 	return key;
 }
 

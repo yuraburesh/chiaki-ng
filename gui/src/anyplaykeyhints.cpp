@@ -220,7 +220,8 @@ void RefineBadge(const Image &img, Candidate *c)
 }
 
 // вид D, 26.12.2026: хрестовина. Чотири пелюстки в чорній обвідці на відстані ~10 px від центру; та, яку треба
-// натиснути, біла, решта однаково сірі. Повертає назву кнопки або nullptr
+// натиснути, біла, решта однаково сірі. Дві білі навпроти (бінокль «ИЗМЕНИТЬ МАСШТАБ») — DPAD_UD або DPAD_LR.
+// Повертає назву кнопки або nullptr
 struct DpadTable
 {
 	int margin = 20;
@@ -262,16 +263,24 @@ const char *DpadButton(const uint8_t *c, const DpadTable &t)
 			return nullptr;
 		level[k] = (a + b + d) / 3;
 	}
-	int top = 0;
-	for(int k = 1; k < 4; k++)
-		if(level[k] > level[top]) top = k;
-	int lo = 255, hi = 0;
+	int lit = 0, lit_lo = 255, lo = 255, hi = 0;
 	for(int k = 0; k < 4; k++)
-		if(k != top) { lo = std::min(lo, level[k]); hi = std::max(hi, level[k]); }
-	if(level[top] < 170 || hi > 150 || hi - lo > 35 || level[top] - hi < 60)
+	{
+		if(level[k] >= 170) { lit |= 1 << k; lit_lo = std::min(lit_lo, level[k]); }
+		else { lo = std::min(lo, level[k]); hi = std::max(hi, level[k]); }
+	}
+	if(!lit || hi > 150 || hi - lo > 35 || lit_lo - hi < 60)
 		return nullptr;
-	static const char *names[4] = {"DPAD_UP", "DPAD_RIGHT", "DPAD_DOWN", "DPAD_LEFT"};
-	return names[top];
+	switch(lit)
+	{
+		case 1: return "DPAD_UP";
+		case 2: return "DPAD_RIGHT";
+		case 4: return "DPAD_DOWN";
+		case 8: return "DPAD_LEFT";
+		case 5: return "DPAD_UD";
+		case 10: return "DPAD_LR";
+		default: return nullptr;
+	}
 }
 
 float RingFit(const Image &img, float x, float y, float r, float sign, int angles)

@@ -64,7 +64,7 @@ static void Draw(Frame *f, const char *name, float cx, float cy, float hw, float
 		}
 }
 
-static void DrawDpad(Frame *f, int cx, int cy, int lit)
+static void DrawDpad(Frame *f, int cx, int cy, int lit, int lit2 = -1)
 {
 	static const int dir[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 	for(int k = 0; k < 4; k++)
@@ -72,7 +72,7 @@ static void DrawDpad(Frame *f, int cx, int cy, int lit)
 			for(int b = -6; b <= 6; b++)
 			{
 				const bool edge = a <= 6 || a >= 15 || b <= -5 || b >= 5;
-				f->Set(cx + dir[k][0] * a + dir[k][1] * b, cy + dir[k][1] * a + dir[k][0] * b, edge ? 8 : k == lit ? 246 : 98);
+				f->Set(cx + dir[k][0] * a + dir[k][1] * b, cy + dir[k][1] * a + dir[k][0] * b, edge ? 8 : k == lit || k == lit2 ? 246 : 98);
 			}
 }
 
@@ -131,6 +131,18 @@ static void test_dpad()
 			DrawDpad(&f, 500 + shift, 200 + shift, k);
 			CHECK(Names(AnyPlayKeyHintScanner::Scan(f.p.data(), W, H)) == names[k], std::string(names[k]));
 		}
+	for(int base : {0, 60, 170})   // дві білі пелюстки навпроти (бінокль)
+		for(int k = 0; k < 2; k++)
+		{
+			Frame f(base);
+			DrawDpad(&f, 500, 200, k, k + 2);
+			CHECK(Names(AnyPlayKeyHintScanner::Scan(f.p.data(), W, H)) == (k ? "DPAD_LR" : "DPAD_UD"), std::string("пара пелюсток, тло ") + std::to_string(base));
+		}
+	{
+		Frame f(170);   // дві білі поруч: такої кнопки нема
+		DrawDpad(&f, 500, 200, 0, 1);
+		CHECK(AnyPlayKeyHintScanner::Scan(f.p.data(), W, H).empty(), std::string("дві сусідні пелюстки"));
+	}
 	Frame f(170);   // жодна пелюстка не біла: натискати нічого
 	DrawDpad(&f, 500, 200, -1);
 	CHECK(AnyPlayKeyHintScanner::Scan(f.p.data(), W, H).empty(), std::string("хрестовина без білої пелюстки"));

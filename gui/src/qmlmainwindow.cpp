@@ -9850,6 +9850,11 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
         m[QStringLiteral("h")] = t.h;
         m[QStringLiteral("keys")] = keys;
         m[QStringLiteral("buttons")] = t.buttons;
+        // клавіша стоїть праворуч від значка, коли ліворуч їй нема місця: бокове меню карти (хрестовина) і верхня
+        // смуга вкладок «… ПРОГРЕСС (R1)»
+        const bool tabs_end = ey < 0.09 && t.buttons.size() == 1
+            && (t.buttons.first() == QLatin1String("R1") || t.buttons.first() == QLatin1String("R2"));
+        m[QStringLiteral("right")] = ex < 0.08 || tabs_end ? ex + (t.gx1 - t.x) : -1.0;
         m[QStringLiteral("dim")] = t.dim;   // дія в грі зараз недоступна (кнопка сіра)
         out << m;
     }

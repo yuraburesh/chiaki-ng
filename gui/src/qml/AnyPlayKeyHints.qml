@@ -41,7 +41,7 @@ Item {
         for (let i = 0; i < list.length; i++) {
             const base = list[i].buttons.join("+");
             seen[base] = (seen[base] || 0) + 1;
-            rows.push({ uid: base + "#" + seen[base], hx: list[i].x, hy: list[i].y, hh: list[i].h, off: list[i].dim === true, keysText: list[i].keys.map(g => [].concat(g).join("\t")).join("\n") });
+            rows.push({ uid: base + "#" + seen[base], hx: list[i].x, hy: list[i].y, hh: list[i].h, hr: list[i].right >= 0 ? list[i].right : -1, off: list[i].dim === true, keysText: list[i].keys.map(g => [].concat(g).join("\t")).join("\n") });
         }
         for (let i = hintModel.count - 1; i >= 0; i--)
             if (!rows.some(r => r.uid === hintModel.get(i).uid))
@@ -67,6 +67,7 @@ Item {
             required property real hx
             required property real hy
             required property real hh
+            required property real hr    // ≥ 0: край значка, праворуч від якого стати (ліворуч нема місця)
             required property bool off   // гра показує кнопку сірою: дія зараз недоступна, тож і клавіша бліда
             required property string keysText
             // висота клавіші — як значок гри, щоб читалось однаково
@@ -87,7 +88,7 @@ Item {
                 return w;
             }
             spacing: Math.round(capH * 0.45)   // між групами (різні кнопки гри) — ширше, ніж між клавішами однієї кнопки
-            x: Math.round(hx * root.width - width - capH * 0.4)
+            x: hr >= 0 ? Math.round(hr * root.width + capH * 0.4) : Math.round(hx * root.width - width - capH * 0.4)
             y: Math.round(hy * root.height - capH / 2)
             Behavior on x { NumberAnimation { duration: 90 } }
             Behavior on y { NumberAnimation { duration: 90 } }

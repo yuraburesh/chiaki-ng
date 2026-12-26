@@ -28,6 +28,7 @@ targets:
       - path: AnyPlay/AudioOut.swift
       - path: AnyPlay/GamepadInput.swift
       - path: AnyPlay/Haptics.swift
+      - path: AnyPlay/PadHaptics.swift
       - path: AnyPlay/Quality.swift
       - path: AnyPlay/I18n.swift
       - path: AnyPlay/KeyLayout.swift

@@ -82,6 +82,7 @@ extern "C" {
 #include <QProcessEnvironment>
 #include <QtGlobal>
 #include <algorithm>
+#include <utility>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -2315,7 +2316,7 @@ static void anyplay_display_referred(struct pl_frame *frame)
 //    перерахунку гами (anyplay_display_referred, 108), і на моніторі ноутбука з гамою 2,2 середні тони
 //    світліші, ніж на телевізорі з гамою 2,4, — звідси «блідо й тьмяно». Повний перерахунок (1,09) давав
 //    скарги «темно» у 107, тож беремо половину шляху;
-//  - насиченість ×1,06: телевізори у звичайному режимі трохи підсилюють колір, без кислотності;
+//  - насиченість ×1,12 (до 195 було 1,06): соковитіше, як телевізор у звичайному режимі, але ще без кислотності;
 //  - контраст і теплота без змін.
 // Яскравість міняє гаму (світлішають і темнішають середні тони, біле лишається білим і не пересвічується),
 // контраст тягне навколо середньо-сірого, теплота зсуває колірну температуру.
@@ -2328,7 +2329,7 @@ static struct pl_color_adjustment anyplayColorAdjustment(int brightness, int con
     const float sat = qBound(-100, saturation, 100) / 100.0f;
     const float w = qBound(-100, warmth, 100) / 100.0f;
     static const float kBaseGamma = 1.0f / 1.045f;
-    static const float kBaseSaturation = 1.06f;
+    static const float kBaseSaturation = 1.12f;
     adj.gamma *= kBaseGamma * std::pow(2.0f, b * 0.6f);
     const float gain = 1.0f + c * 0.35f;
     adj.brightness = adj.brightness * gain + 0.5f * (1.0f - gain);
@@ -2584,6 +2585,24 @@ static bool uses_fsrcnnx(PlaceboUpscaler upscaler)
 
 static constexpr float spatial_upscale_threshold = 1.2f;
 
+// AnyPlay 195: сила чіткості (параметр ap_sharp у FSR.glsl і Sharp.glsl) з повзунка «Чіткість» -100…100:
+// -100 — без підсилення, 0 — типова 0,7, 100 — найбільша, за якої ще немає ореолів навколо контурів
+static float anyplaySharpness(int v)
+{
+    static const float kBase = 0.7f;
+    const float t = qBound(-100, v, 100) / 100.0f;
+    return t < 0.0f ? kBase * (1.0f + t) : kBase + (1.0f - kBase) * t;
+}
+
+static void set_hook_sharpness(const struct pl_hook *hook, float value)
+{
+    if (!hook)
+        return;
+    for (int i = 0; i < hook->num_parameters; i++)
+        if (!qstrcmp(hook->parameters[i].name, "ap_sharp"))
+            hook->parameters[i].data->f = value;
+}
+
 static bool uses_custom_upscale_hook(PlaceboUpscaler upscaler)
 {
     return upscaler == PlaceboUpscaler::FSR || uses_fsrcnnx(upscaler);
@@ -2600,6 +2619,10 @@ static const struct pl_hook *select_spatial_hook(QmlMainWindow::VideoPreset pres
         return nullptr;
 
     switch (preset) {
+    // 195: чіткість FSR і без ШІ. Вона дешевша за важкий фільтр збільшення, тож її тягнуть і слабші ноутбуки
+    case QmlMainWindow::VideoPreset::Default:
+    case QmlMainWindow::VideoPreset::HighQuality:
+        return fsr_hook;
     case QmlMainWindow::VideoPreset::HighQualitySpatial:
         return upscale_factor >= spatial_upscale_threshold ? hook8 : fsr_hook;
     case QmlMainWindow::VideoPreset::HighQualityAdvancedSpatial:
@@ -2830,6 +2853,7 @@ QmlMainWindow::~QmlMainWindow()
     // User shader hooks hold a reference to the GPU (their descriptors destroy
     // buffers/textures via p->gpu), so they must be released before the GPU is.
     pl_mpv_user_shader_destroy(&fsr_hook);
+    pl_mpv_user_shader_destroy(&sharp_hook);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_8);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_16);
     if (render_backend == RenderBackend::Vulkan) {
@@ -3279,6 +3303,9 @@ void QmlMainWindow::logRenderStats()
         << " gpu_мс_сер/макс=" << gpu << " рендер_мс_сер/макс=" << cpu
         << " інтерфейс_перемальовано=" << t.quick_renders << " гра_ще_раз=" << t.repeat_renders
         << " інтерфейс_з_кадром=" << t.ui_coalesced
+        << " показ_мс_сер/макс=" << (t.delay_frames > 0 ? ms(t.delay_ms_sum / t.delay_frames) + QLatin1Char('/') + ms(t.delay_ms_max) : QStringLiteral("н/д"))
+        << " злив_черги=" << t.drained << " швидкий_відгук=" << (lowLatencyPresent() ? 1 : 0)
+        << " чіткість=" << picSharpness()
         << " вікно=" << width() << "x" << height() << " пікселів=" << px.width() << "x" << px.height()
         << " збільшення=" << QString::number(upscale, 'f', 2)
         << " екран_гц=" << qRound(displayRefreshRate())
@@ -5645,6 +5672,8 @@ renderer_backend_ready:
         pic_contrast.store(qBound(-100, anyplay_settings.value(QStringLiteral("anyplay/pic_contrast"), 0).toInt(), 100));
         pic_saturation.store(qBound(-100, anyplay_settings.value(QStringLiteral("anyplay/pic_saturation"), 0).toInt(), 100));
         pic_warmth.store(qBound(-100, anyplay_settings.value(QStringLiteral("anyplay/pic_warmth"), 0).toInt(), 100));
+        pic_sharpness.store(qBound(-100, anyplay_settings.value(QStringLiteral("anyplay/pic_sharpness"), 0).toInt(), 100));
+        quick_response.store(anyplay_settings.value(QStringLiteral("anyplay/quick_response"), true).toBool());
         // «Власна» обробка (вікна chiaki) більше не показується в AnyPlay: хто її обрав, переходить на «Висока
         // якість»; перед наступною грою рівень якості сам виставить свою обробку (AnyPlayCloud::applyRender)
         if (anyplay_settings.value(QStringLiteral("anyplay/custom_preset_migrated"), 0).toInt() < 110) {
@@ -5876,6 +5905,7 @@ renderer_backend_ready:
     pl_options_reset(this->renderparams_opts, &pl_render_high_quality_params);
     this->renderparams_changed = true;
     this->fsr_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSR.glsl"));
+    this->sharp_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/Sharp.glsl"));
     this->fsrcnnx_hook_8 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_8-0-4-1.glsl"));
     this->fsrcnnx_hook_16 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_16-0-4-1.glsl"));
 
@@ -7490,14 +7520,30 @@ void QmlMainWindow::render()
     if (bypass_frame_queue) {
         AVFrame *incoming = nullptr;
         bool reset_direct_frame = false;
+        qint64 incoming_arrival_us = 0;
         {
             QMutexLocker locker(&direct_frame_mutex);
             std::swap(incoming, direct_pending_frame);
+            incoming_arrival_us = direct_pending_arrival_us;
             reset_direct_frame = direct_frame_reset.fetchAndStoreRelaxed(0) != 0;
         }
         if (reset_direct_frame) {
             pl_unmap_avframe(placeboGpu(), &direct_frame);
             direct_frame = {};
+        }
+        direct_shown_arrival_us = 0;
+        // AnyPlay 195: у черзі показу назбирався зайвий кадр — цей не показуємо, і гра знову йде без зайвої затримки
+        if (incoming && !reset_direct_frame && direct_frame.num_planes > 0 && has_video && lowLatencyPresent()) {
+            const qint64 now_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+            if (queue_drain.shouldSkip(now_us, stream_interval_s * 1000000.0, refresh_interval_s * 1000000.0)) {
+                av_frame_free(&incoming);
+                withRenderStats([](RenderTick &t) { t.drained++; });
+                // щоб «рівний темп показу» не поставив на це місце повтор попереднього кадру
+                steady_last_kick_us.storeRelease(now_us + static_cast<qint64>(stream_interval_s * 500000.0));
+                finalize_render();
+                schedulePostSwapchainRecreateRefresh();
+                return;
+            }
         }
         if (!incoming && direct_frame.num_planes > 0 && stream_session_active.loadAcquire() != 0)
             withRenderStats([](RenderTick &t) { t.repeat_renders++; });   // AnyPlay 121: той самий кадр гри ще раз
@@ -7516,6 +7562,7 @@ void QmlMainWindow::render()
             } else {
                 anyplay_display_referred(&direct_frame);
                 noteShownFrame();   // новий кадр піде на екран у цьому проході
+                direct_shown_arrival_us = incoming_arrival_us;
             }
             av_frame_free(&incoming);
         }
@@ -7829,7 +7876,9 @@ void QmlMainWindow::render()
             deferred_swap_thread &&
             deferred_present_in_flight.loadAcquire() == 0;
         if (!use_deferred_swap) {
-            if (present) {
+            if (present && lowLatencyPresent()) {
+                throttleFramePresentation(0.0);   // 195: темп задає екран, не чекаємо
+            } else if (present) {
                 const double pace_multiplier = pending_overflow_waiting
                     ? 0.80
                     : (present_backpressure_active.loadAcquire() != 0 ? 0.90 : 1.0);
@@ -7979,6 +8028,16 @@ void QmlMainWindow::render()
             if (present && !async_present_completion) {
                 this->last_present_complete_us.storeRelease(present_complete_us);
                 notePresent(present_complete_us);
+                if (direct_shown_arrival_us > 0 && stream_session_active.loadAcquire() != 0) {
+                    const double delay_ms = qMax<qint64>(0, present_complete_us - direct_shown_arrival_us) / 1000.0;
+                    withRenderStats([delay_ms](RenderTick &t) {
+                        t.delay_frames++;
+                        t.delay_ms_sum += delay_ms;
+                        t.delay_ms_max = qMax(t.delay_ms_max, delay_ms);
+                    });
+                    queue_drain.notePresented(present_complete_us, present_complete_us - last_render_entry_us.loadAcquire(),
+                                              static_cast<double>(present_interval_us));
+                }
                 if (startup_video_visible_pending.loadAcquire() != 0) {
                     const quint64 startup_visibility_generation = startup_video_visible_generation.loadAcquire();
                     QMetaObject::invokeMethod(this, [this, startup_visibility_generation]() {
@@ -8319,7 +8378,19 @@ void QmlMainWindow::render()
                                                fsr_hook, fsrcnnx_hook_8, fsrcnnx_hook_16);
         }
     }
-    const struct pl_hook *active_hooks[] = {fsrcnnx_hook};
+    // 195: чіткість. FSR має її в собі; після ШІ-збільшення і без збільшення (екран 1080p) додаємо окремим проходом.
+    // «Проста» (дуже слабкий ноутбук) і «Своя» лишаються без неї
+    const float sharpness = anyplaySharpness(picSharpness());
+    const bool with_sharp = hint_frame && sharp_hook && sharpness > 0.0f && fsrcnnx_hook != fsr_hook
+        && video_preset != VideoPreset::Fast && video_preset != VideoPreset::Custom && stream_session_active.loadAcquire() != 0;
+    set_hook_sharpness(fsr_hook, sharpness);
+    set_hook_sharpness(sharp_hook, sharpness);
+    const struct pl_hook *active_hooks[2] = {};
+    int num_active_hooks = 0;
+    if (fsrcnnx_hook)
+        active_hooks[num_active_hooks++] = fsrcnnx_hook;
+    if (with_sharp)
+        active_hooks[num_active_hooks++] = sharp_hook;
     // AnyPlay 121: що саме малюємо — для рядка [anyplay-render] (потік рендеру пише, головний читає раз на 10 с)
     {
         QMutexLocker locker(&render_stats_mutex);
@@ -8331,9 +8402,11 @@ void QmlMainWindow::render()
                 render_log_upscale = qMin(fabsf(pl_rect_w(target_frame.crop)) / src_w, fabsf(pl_rect_h(target_frame.crop)) / src_h);
         }
     }
-    if (fsrcnnx_hook) {
+    if (num_active_hooks > 0) {
         params.hooks = active_hooks;
-        params.num_hooks = 1;
+        params.num_hooks = num_active_hooks;
+    }
+    if (fsrcnnx_hook) {
         switch (video_preset) {
         case VideoPreset::HighQualitySpatial:
             if (fsrcnnx_hook == fsr_hook)
@@ -8753,6 +8826,11 @@ QVariantMap QmlMainWindow::takePresentStats()
     out[QStringLiteral("presentGapMax")] = static_cast<int>(present_gap_max_us.fetchAndStoreRelaxed(0) / 1000);
     out[QStringLiteral("presentGaps")] = present_gaps.fetchAndStoreRelaxed(0);
     out[QStringLiteral("swapchainResets")] = swapchain_resets.fetchAndStoreRelaxed(0);
+    {
+        QMutexLocker locker(&render_stats_mutex);
+        const RenderTick t = std::exchange(render_tick_beat, RenderTick());
+        out[QStringLiteral("showMs")] = t.delay_frames > 0 ? t.delay_ms_sum / t.delay_frames : 0.0;   // 195
+    }
     out[QStringLiteral("steadyRepaints")] = steady_repaints.fetchAndStoreRelaxed(0);
     out[QStringLiteral("vrr")] = QVariant();   // з Vulkan на Windows і macOS надійно не дізнатись
     return out;
@@ -8765,6 +8843,7 @@ void QmlMainWindow::savePicture()
     s.setValue(QStringLiteral("anyplay/pic_contrast"), picContrast());
     s.setValue(QStringLiteral("anyplay/pic_saturation"), picSaturation());
     s.setValue(QStringLiteral("anyplay/pic_warmth"), picWarmth());
+    s.setValue(QStringLiteral("anyplay/pic_sharpness"), picSharpness());
     emit pictureChanged();
     scheduleUpdate(false, UpdateRequestReason::RenderRequested);
 }
@@ -8773,6 +8852,23 @@ void QmlMainWindow::setPicBrightness(int v) { v = qBound(-100, v, 100); if (pic_
 void QmlMainWindow::setPicContrast(int v) { v = qBound(-100, v, 100); if (pic_contrast.exchange(v) != v) savePicture(); }
 void QmlMainWindow::setPicSaturation(int v) { v = qBound(-100, v, 100); if (pic_saturation.exchange(v) != v) savePicture(); }
 void QmlMainWindow::setPicWarmth(int v) { v = qBound(-100, v, 100); if (pic_warmth.exchange(v) != v) savePicture(); }
+void QmlMainWindow::setPicSharpness(int v) { v = qBound(-100, v, 100); if (pic_sharpness.exchange(v) != v) savePicture(); }
+
+// AnyPlay 195: «Швидкий відгук» — кадр іде на екран одразу, як намальований. Без нього показ чекає рівного темпу
+// (throttleFramePresentation), хоча темп і так задає екран (вертикальна синхронізація): у моделі це зайві 8–15 мс
+void QmlMainWindow::setQuickResponse(bool on)
+{
+    if (quick_response.exchange(on) == on)
+        return;
+    QSettings().setValue(QStringLiteral("anyplay/quick_response"), on);
+    emit quickResponseChanged();
+}
+
+bool QmlMainWindow::lowLatencyPresent() const
+{
+    return quickResponse() && bypass_frame_queue && present_vsync_enabled && !vulkan_deferred_swap_enabled
+        && stream_session_active.loadAcquire() != 0;
+}
 
 void QmlMainWindow::resetPicture()
 {
@@ -8780,6 +8876,7 @@ void QmlMainWindow::resetPicture()
     pic_contrast.store(0);
     pic_saturation.store(0);
     pic_warmth.store(0);
+    pic_sharpness.store(0);
     savePicture();
 }
 

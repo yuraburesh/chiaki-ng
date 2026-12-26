@@ -1398,6 +1398,11 @@ QJsonObject AnyPlayCloud::takeStats()
 		for(const char *k : { "presentGapMax", "presentGaps", "swapchainResets" })
 			if(p.contains(QString::fromLatin1(k)))
 				o[QString::fromLatin1(k)] = p.value(QString::fromLatin1(k)).toInt();
+		// 195: затримка для панелі адміна: показ на цьому комп'ютері (сер., мс) і дорога до приставки й назад (на старті гри)
+		if(p.value(QStringLiteral("showMs")).toDouble() > 0)
+			o["showMs"] = qRound(p.value(QStringLiteral("showMs")).toDouble() * 10.0) / 10.0;
+		if(s->GetNetworkRttMs() > 0)
+			o["rttMs"] = s->GetNetworkRttMs();
 		if(p.contains(QStringLiteral("vrr")) && p.value(QStringLiteral("vrr")).isValid())
 			o["vrr"] = p.value(QStringLiteral("vrr")).toBool();
 	}
@@ -2386,10 +2391,13 @@ static const QmlMainWindow::VideoPreset QUALITY_RENDER[] = { QmlMainWindow::Vide
 // 118: скільки тримаємо простішу обробку після «не встигає»: добу і лише в цій версії програми (нова версія може малювати
 // швидше, а до 118 обмеження ставилось і хибно: через короткі зупинки картинки на запит ключового кадру).
 // 121: це лише поки спрощення перевіряється. Перевірене (стало плавно, вимір відрізняє мережу від комп'ютера) тримаємо
-// тиждень і в нових версіях теж (позначка render_cap_v = 2): інакше кожна нова версія знову починала б гру з
+// тиждень і в нових версіях теж (позначка render_cap_v, з 195 це 3): інакше кожна нова версія знову починала б гру з
 // ШІ-чіткістю, яку MacBook Air на Retina-екрані не тягне, і перші 20 с гра йшла б на 40–50 кадр/с
 static const qint64 RENDER_CAP_SECS = 24 * 3600;
 static const qint64 RENDER_CAP_CONFIRMED_SECS = 7 * 24 * 3600;
+// 195: «Висока якість» збільшує картинку через FSR замість важкого фільтра, тож ноутбук, який до 195 її не тягнув, пробує
+// ще раз. Перевірене до 195 (позначка 2) тому не опускаємо нижче за неї, а ШІ-чіткість йому самі не вмикаємо
+static const int RENDER_CAP_V = 3;
 static void dropRenderCapKeys(QSettings &s)
 {
 	for(const char *k : { "anyplay/render_cap", "anyplay/render_cap_until", "anyplay/render_cap_from", "anyplay/render_cap_build",
@@ -2596,7 +2604,7 @@ void AnyPlayCloud::renderConfirm()
 		return;
 	s.setValue(QStringLiteral("anyplay/render_cap_until"), QDateTime::currentSecsSinceEpoch() + RENDER_CAP_CONFIRMED_SECS);
 	s.setValue(QStringLiteral("anyplay/render_cap_build"), ANYPLAY_BUILD);
-	s.setValue(QStringLiteral("anyplay/render_cap_v"), 2);
+	s.setValue(QStringLiteral("anyplay/render_cap_v"), RENDER_CAP_V);
 	qInfo().noquote() << "[anyplay-render] спрощення допомогло, запам'ятали для цього комп'ютера на 7 днів:" << renderName();
 	emit renderChanged();
 }
@@ -2613,12 +2621,14 @@ int AnyPlayCloud::renderCap() const
 	if(!s.contains(QStringLiteral("anyplay/render_cap")))
 		return -1;
 	// 118: обмеження сходить саме — через добу або з новою версією програми (до 118: 3 дні, будь-яка версія).
-	// 121: перевірене новим виміром (render_cap_v = 2) — через тиждень, і нова версія його не скидає
+	// 121: перевірене новим виміром (render_cap_v від 2) — через тиждень, і нова версія його не скидає
 	const qint64 until = s.value(QStringLiteral("anyplay/render_cap_until"), 0).toLongLong();
-	const bool confirmed = s.value(QStringLiteral("anyplay/render_cap_v"), 0).toInt() >= 2;
+	const int verified = s.value(QStringLiteral("anyplay/render_cap_v"), 0).toInt();
+	const bool confirmed = verified >= 2;
 	if(QDateTime::currentSecsSinceEpoch() >= until || (!confirmed && s.value(QStringLiteral("anyplay/render_cap_build"), 0).toInt() != ANYPLAY_BUILD))
 		return -1;
-	return qBound(0, s.value(QStringLiteral("anyplay/render_cap"), QUALITY_TOP).toInt(), QUALITY_TOP);
+	const int cap = qBound(0, s.value(QStringLiteral("anyplay/render_cap"), QUALITY_TOP).toInt(), QUALITY_TOP);
+	return confirmed && verified < RENDER_CAP_V ? qMax(cap, 2) : cap;
 }
 
 int AnyPlayCloud::renderCappedFrom() const

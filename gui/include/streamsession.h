@@ -162,6 +162,7 @@ class StreamSession : public QObject
 	Q_OBJECT
 	Q_PROPERTY(QString host READ GetHost CONSTANT)
 	Q_PROPERTY(bool connected READ GetConnected NOTIFY ConnectedChanged)
+	Q_PROPERTY(int networkRttMs READ GetNetworkRttMs NOTIFY ConnectedChanged)	// 195: дорога до приставки й назад, мс
 	Q_PROPERTY(double measuredBitrate READ GetMeasuredBitrate NOTIFY MeasuredBitrateChanged)
 	// AnyPlay: false, поки чесного виміру ще немає (перші секунди гри): індикатор замість числа пише «вимірюю»
 	Q_PROPERTY(bool measuredBitrateReady READ GetMeasuredBitrateReady NOTIFY MeasuredBitrateReadyChanged)
@@ -439,6 +440,7 @@ class StreamSession : public QObject
 		int GetFramesLost()		{ return frames_lost; }
 		// AnyPlay К14: скільки разів просили ключовий кадр і скільки помилок декодера (від початку гри)
 		quint32 GetIdrRequestsTotal();
+		int GetNetworkRttMs() const;	// 195: дорога до приставки й назад, мс (виміряно на старті гри); -1 — невідомо
 		quint32 GetDecodeErrorsTotal();
 		// AnyPlay: декодер зламав картинку — просимо ключовий кадр (з будь-якого потоку)
 		void ReportVideoCorrupt(const char *reason, bool decoder_error);

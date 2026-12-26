@@ -431,6 +431,59 @@ static void sectionCodec(Codec codec)
 		CHECK(rms > 3000, "звук гри дійшов (RMS %.0f)", rms);
 		CHECK(fwd.audio_sent.load() == static_cast<int>(sent_audio.size()), "Forwarder переслав %d пакетів звуку", fwd.audio_sent.load());
 	}
+	// 195: відео мовчить (адмін дивиться інше): заповнювач тримає трек живим, далі гра йде без помилок
+	{
+		size_t before;
+		{
+			std::lock_guard<std::mutex> l(au_mutex);
+			before = received.size();
+		}
+		pub.keepVideoAlive(60000000);              // мовчить ще не довго: нічого не шлемо
+		std::this_thread::sleep_for(200ms);
+		pub.keepVideoAlive(100000);
+		pub.keepVideoAlive(100000);                // щойно слали: вдруге не треба
+		std::this_thread::sleep_for(200ms);
+		std::vector<std::vector<uint8_t>> tail;
+		{
+			std::lock_guard<std::mutex> l(au_mutex);
+			tail.assign(received.begin() + static_cast<ptrdiff_t>(before), received.end());
+		}
+		const auto fill = tail.empty() ? std::vector<std::vector<uint8_t>>() : annexNals(tail[0], codec);
+		CHECK(tail.size() == 1 && fill.size() == 1 && (hevc ? ((fill[0][0] >> 1) & 0x3f) == 38 : (fill[0][0] & 0x1f) == 12),
+			"мовчазний трек: дійшов рівно один заповнювач (отримано %zu)", tail.size());
+		for(int k = 0; k < 10; k++)
+		{
+			const std::vector<uint8_t> au = ps5.next(k == 0);
+			if(!au.empty())
+				fwd.pushVideo(au.data(), au.size(), nowUs());
+			std::this_thread::sleep_for(16ms);
+		}
+		std::this_thread::sleep_for(400ms);
+		{
+			std::lock_guard<std::mutex> l(au_mutex);
+			tail.assign(received.begin() + static_cast<ptrdiff_t>(before), received.end());
+		}
+		AVCodecContext *d = avcodec_alloc_context3(dec_codec);
+		avcodec_open2(d, dec_codec, nullptr);
+		AVPacket *p = av_packet_alloc();
+		AVFrame *f = av_frame_alloc();
+		int shown = 0;
+		for(auto &au : tail)
+		{
+			p->data = au.data();
+			p->size = static_cast<int>(au.size());
+			avcodec_send_packet(d, p);
+			while(avcodec_receive_frame(d, f) == 0)
+				shown += f->decode_error_flags == 0;
+		}
+		avcodec_send_packet(d, nullptr);
+		while(avcodec_receive_frame(d, f) == 0)
+			shown++;
+		av_frame_free(&f);
+		av_packet_free(&p);
+		avcodec_free_context(&d);
+		CHECK(tail.size() == 11 && shown == 10, "після заповнювача гра йде далі: отримано %zu, показано %d з 10", tail.size(), shown);
+	}
 	fwd.stop();
 	pub.close();
 	rx->close();

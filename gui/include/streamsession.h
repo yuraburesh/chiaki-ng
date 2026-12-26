@@ -474,6 +474,7 @@ class StreamSession : public QObject
 		// 180: на екрані підказка гри з L2/R2 (міні-гра) — автоматика транспорту не вмикає «Транспорт»
 		void NoteTriggerPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteTriggerPrompt(); }
 		void NoteScrollPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteScrollPrompt(); }
+		void NoteDpadPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteDpadPrompt(); }
 		void NoteReelPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteReelPrompt(); }
 		void NoteActivityPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteActivityPrompt(); }
 		// «Підказки клавіш»: назви всіх клавіш для кнопки геймпада в поточному режимі («Ctrl», «Backspace»), порожньо — нема

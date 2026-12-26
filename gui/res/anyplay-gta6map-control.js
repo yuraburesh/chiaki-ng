@@ -49,6 +49,30 @@
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
+  // ── 195: реклама сайту (Google AdSense: на весь екран між сторінками, смуга внизу, збоку) ──
+  // Програми (ПК з 195, Android, iPhone) не завантажують її зовсім; тут запасний варіант для старіших збірок:
+  // рекламу ховаємо й прибираємо, щойно вона з'являється, і знімаємо блокування прокрутки, яке вона ставить.
+  var AD_SEL = 'ins.adsbygoogle,.adsbygoogle,.google-auto-placed,iframe[id^="aswift_"],iframe[id^="google_ads_iframe"],'
+    + 'iframe[src*="googlesyndication.com"],iframe[src*="doubleclick.net"],div[id^="google_ads_"],[id^="google_vignette"],'
+    + '[data-vignette-loaded],[data-anchor-status],[data-side-rail-status]';
+  var adCss = document.createElement('style');
+  adCss.textContent = AD_SEL + '{display:none!important;visibility:hidden!important;width:0!important;height:0!important}';
+  (document.head || document.documentElement).appendChild(adCss);
+  function adsAway() {
+    var n = 0;
+    try {
+      document.querySelectorAll(AD_SEL).forEach(function (e) { e.remove(); n++; });
+      if (/google_vignette/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
+      if (n) [document.documentElement, document.body].forEach(function (e) {   // смуга внизу додає відступ сторінці
+        if (e && e.style) { e.style.removeProperty('padding-bottom'); e.style.removeProperty('padding-top'); if (e.style.overflow === 'hidden') e.style.removeProperty('overflow'); }
+      });
+    } catch (e) {}
+  }
+  adsAway();
+  var adsT = 0;   // не частіше ніж раз на 150 мс: сторінка карти змінюється дуже часто
+  try { new MutationObserver(function () { if (!adsT) adsT = setTimeout(function () { adsT = 0; adsAway(); }, 150); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+  addEventListener('hashchange', adsAway);
+
   // ── курсор джойстика ──
   var css = document.createElement('style');
   css.textContent = '#ap-cur{position:fixed;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;'

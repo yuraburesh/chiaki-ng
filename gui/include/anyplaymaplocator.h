@@ -12,14 +12,16 @@
 struct APMapLocatorParams
 {
 	// вода на кадрі: b - r > water_br і b >= g - water_bg (карта сайту: вода 47,144,176, суша 112,154,132, місто 161,170,177)
-	int water_br = 60;
+	// 195, за кадрами з гри (23.12): вода 67..97,154..178,182..199 (b - r ≈ 100..120), будинки 120,140,170 (b - r ≈ 50)
+	int water_br = 80;
 	int water_bg = 10;
-	int dark = 40;                 // темніші точки — написи, рамки, легенда гри: не рахуються
-	// де на кадрі сама карта (частки ширини й висоти): без смуг гри вгорі й унизу
-	double roi[4] = {0.0, 0.09, 1.0, 0.92};
+	int dark = 70;                 // темніші точки — смуга й меню гри, тіні: не рахуються
+	// де на кадрі сама карта (частки ширини й висоти): без смуги гри вгорі й меню ліворуч
+	double roi[4] = {0.05, 0.09, 1.0, 0.97};
 	double scale_min = 4, scale_max = 48;   // одиниць карти на точку кадру висотою 1080
 	int scales = 26;
-	double min_score = 0.55;       // від -1 до 1: наскільки збігаються вода й суша
+	double min_score = 0.8;        // від -1 до 1: наскільки збігаються вода й суша (хибні збіги в 3D були 0,55..0,72)
+	double min_water = 0.03, max_water = 0.97;   // кадр майже весь вода чи весь суша — збіг нічого не означає
 };
 
 struct APMapFit
@@ -28,6 +30,7 @@ struct APMapFit
 	double score = -1;
 	double s = 0;                  // одиниць карти на точку кадру
 	double cx = 0, cy = 0;         // які координати карти в центрі кадру
+	double water = 0;              // яка частка кадру — вода
 };
 
 class AnyPlayMapLocator
@@ -38,15 +41,23 @@ class AnyPlayMapLocator
 		bool Ready() const { return !fine.empty(); }
 		// rgba — кадр гри; hint — попереднє положення (тоді лише уточнення поруч)
 		APMapFit Locate(const uint8_t *rgba, int w, int h, int stride, const APMapLocatorParams &p, const APMapFit *hint = nullptr) const;
+		// 195: після наближення: центр відомий (курсор гри був на місці, а наближення не зсуває центр), масштаб — ні.
+		// Уточнення з кількох масштабів між s_min і s_max, без пошуку по всій карті (над водою він знаходив хибне).
+		APMapFit LocateNear(const uint8_t *rgba, int w, int h, int stride, const APMapLocatorParams &p, double cx, double cy, double s_min, double s_max) const;
+		// 195: чи на кадрі карта гри (пауза → «КАРТА»): темна смуга вгорі, темне меню ліворуч, світла карта посередині.
+		// Без цього програма вела стік у самій грі, коли карта не відкрилась, і «впізнавала» карту в небі й асфальті.
+		static bool IsMapScreen(const uint8_t *rgba, int w, int h, int stride, double *why = nullptr);
 		// де на кадрі точка карти (x, y), якщо карта лежить так, як fit
 		static void ToScreen(const APMapFit &fit, int w, int h, double x, double y, double *px, double *py);
 
-	private:
 		struct Pt { int x, y; float v; };
+
+	private:
 		std::vector<Pt> Points(const uint8_t *rgba, int w, int h, int stride, const APMapLocatorParams &p, int step) const;
 		double Score(const std::vector<Pt> &pts, int w, int h, double s, double cx, double cy) const;
 		APMapFit Coarse(const std::vector<Pt> &pts, int w, int h, const APMapLocatorParams &p) const;
 		APMapFit Refine(const std::vector<Pt> &pts, int w, int h, APMapFit f) const;
+		static APMapFit Checked(APMapFit f, const std::vector<Pt> &pts, const APMapLocatorParams &p);
 		double ext[4] = {0, 0, 0, 0};
 		double fine_u = 16;            // одиниць на точку точного рівня
 		int fw = 0, fh = 0;

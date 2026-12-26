@@ -3,6 +3,7 @@
 #include "anyplayvoice.h"
 #include "anyplaylive.h"
 #include "anyplaycloud.h"
+#include "anyplaypacedupload.h"
 #include "anyplayupdater.h"
 #include "qmlbackend.h"
 #include "qmlmainwindow.h"
@@ -313,6 +314,14 @@ AnyPlayLive::AnyPlayLive(AnyPlayCloud *cloud, QmlBackend *backend, QObject *pare
 			return;
 		}
 		game_timer_.stop();
+		// журнал надсилаємо вже після гри: під час неї він сам забрав би канал
+		if(live_log_due_)
+			QTimer::singleShot(5000, this, [this]() {
+				if(session_ || !live_log_due_ || !cloud_)
+					return;
+				live_log_due_ = false;
+				cloud_->uploadLog(QStringLiteral("live"));
+			});
 		game_kbps_ = game_fps_ = game_peak_kbps_ = 0;
 		game_bytes_hist_.clear();
 		emit gameChanged();
@@ -744,6 +753,8 @@ void AnyPlayLive::prepareStart()
 {
 #ifdef ANYPLAY_HAVE_LIVE
 	generation_++;
+	rtt_hist_.clear();
+	jam_ticks_ = jam_holds_ = calm_s_ = jams_total_ = live_seconds_ = log_seconds_ = 0;
 	if(!hidden_)
 		askMedia();
 	ever_live_ = false;
@@ -789,7 +800,7 @@ void AnyPlayLive::adminWatch(bool on, bool screenTrack)
 		game_audio_ = true;
 		prepareStart();
 		const int base = qMax(needKbps(), 4000);
-		pace_kbps_ = qMax(base * 2, base + 8000);   // без перевірки інтернету: не навантажуємо канал гравця пробним потоком
+		pace_kbps_ = base * 3 / 2;   // без перевірки інтернету: не навантажуємо канал гравця пробним потоком
 		qInfo().noquote() << "[anyplay-live] admin is watching: hidden stream, game" << game_codec_ << game_kbps_ << "kbps";
 		setState(QStringLiteral("starting"));
 		beginServer();
@@ -819,48 +830,35 @@ void AnyPlayLive::checkUplink()
 	setState(QStringLiteral("checking"), tr("Перевіряю швидкість відправлення (кілька секунд)…"));
 	if(!nam_)
 		nam_ = new QNetworkAccessManager(this);
-	// ~2,5 с потоку з потрібною швидкістю, від 1,5 до 12 МБ. Гравець у цей час у меню, гра на паузі.
-	const qint64 bytes = qBound<qint64>(qint64(1500000), static_cast<qint64>(qMax(need, 8000)) * 1000 / 8 * 5 / 2, qint64(12000000));
-	QByteArray payload(static_cast<int>(bytes), Qt::Uninitialized);
-	QRandomGenerator *rnd = QRandomGenerator::global();
-	for(int i = 0; i + 4 <= payload.size(); i += 4)
-	{
-		const quint32 x = rnd->generate();
-		memcpy(payload.data() + i, &x, 4);
-	}
+	// 195: ~2,5 с потоку рівно з тією швидкістю, яка буде потрібна ефіру, і не швидше. До того проба йшла на всю ширину
+	// каналу просто під час гри: через затор PS5 знижувала якість картинки й сама її вже не повертала.
+	const int rate = qMax(need * 3 / 2, 4000);
+	const qint64 bytes = static_cast<qint64>(rate) * 1000 / 8 * 5 / 2;
 	QNetworkRequest req{QUrl(QString::fromLatin1(kUplinkUrl))};
 	req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/octet-stream"));
+	req.setHeader(QNetworkRequest::ContentLengthHeader, bytes);
+	req.setAttribute(QNetworkRequest::DoNotBufferUploadDataAttribute, true);
+	req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
 	req.setTransferTimeout(10000);
 	const quint32 gen = generation_;
-	auto clock = std::make_shared<QElapsedTimer>();
-	auto first = std::make_shared<qint64>(-1);
-	auto sent = std::make_shared<qint64>(0);
 	auto done = std::make_shared<bool>(false);
-	QNetworkReply *reply = nam_->post(req, payload);
-	clock->start();
-	auto finish = [this, gen, reply, clock, first, sent, done, bytes](bool complete) {
+	auto *body = new AnyPlayPacedUpload(bytes, rate);
+	QNetworkReply *reply = nam_->post(req, body);
+	body->setParent(reply);
+	auto finish = [this, gen, reply, body, done](bool complete) {
 		if(*done)
 			return;
 		*done = true;
-		const qint64 t0 = *first >= 0 ? *first : 0;
-		const qint64 ms = clock->elapsed() - t0;
-		const qint64 b = complete ? bytes : *sent;
+		const qint64 ms = body->sentMs(), b = body->sentBytes();
 		reply->abort();
 		reply->deleteLater();
 		if(gen != generation_)
 			return;
 		int kbps = -1;
-		if(ms > 200 && b >= 500000)
+		if(ms > 200 && b >= 200000)
 			kbps = static_cast<int>(b * 8 / ms);   // біт/мс = кбіт/с
 		uplinkResult(kbps, complete ? QStringLiteral("measured") : QStringLiteral("partial"));
 	};
-	connect(reply, &QNetworkReply::uploadProgress, this, [clock, first, sent, finish](qint64 s, qint64) {
-		if(s > 0 && *first < 0)
-			*first = clock->elapsed();
-		*sent = s;
-		if(clock->elapsed() > 8000)
-			finish(false);
-	});
 	connect(reply, &QNetworkReply::finished, this, [reply, finish]() {
 		finish(reply->error() == QNetworkReply::NoError);
 	});
@@ -887,10 +885,9 @@ void AnyPlayLive::uplinkResult(int kbps, const QString &why)
 			.arg(mbps(kbps), mbps(need), mbps(game_kbps_)));
 		return;
 	}
-	// межа швидкості відправлення: не більше 90 % виміряного (щоб не забити канал гравця), але з запасом на ключові кадри
+	// межа швидкості відправлення: ключові кадри розтягуємо в часі, щоб сплески не забивали канал гравця
 	const int base = qMax(need, 4000);
-	pace_kbps_ = kbps > 0 ? qMax(qMin(kbps * 9 / 10, qMax(base * 5 / 2, base + 8000)), base * 11 / 10)
-	                      : qMax(base * 2, base + 8000);
+	pace_kbps_ = kbps > 0 ? qBound(base * 11 / 10, kbps, base * 3 / 2) : base * 3 / 2;
 	if(kbps <= 0)
 		qWarning() << "[anyplay-live] uplink check failed, pacing at" << pace_kbps_ << "kbps";
 	setState(QStringLiteral("starting"), tr("Готуємо трансляцію…"));
@@ -3109,8 +3106,40 @@ void AnyPlayLive::closeVoiceOut()
 #endif
 }
 
+// 195: гра важливіша за ефір. Коли канал на відправлення забито (затримка різко виросла або пакети губляться 3 с поспіль),
+// кадри глядачам на дві й більше секунд зупиняємо: черга в роутері розсмоктується, і приставка не знижує якість гри.
+void AnyPlayLive::watchUplink(int rtt, int loss, bool fresh)
+{
+#ifdef ANYPLAY_HAVE_LIVE
+	if(!fresh || rtt <= 0 || media_->fwd.holding())
+		return;
+	rtt_hist_.append(rtt);
+	if(rtt_hist_.size() > 60)
+		rtt_hist_.removeFirst();
+	const int usual = *std::min_element(rtt_hist_.cbegin(), rtt_hist_.cend());
+	const bool jam = rtt_hist_.size() >= 5 && (rtt > usual * 2 + 80 || loss >= 8);
+	jam_ticks_ = jam ? jam_ticks_ + 1 : 0;
+	calm_s_ = jam ? 0 : calm_s_ + 1;
+	if(calm_s_ > 60)
+		jam_holds_ = 0;
+	if(jam_ticks_ < 3)
+		return;
+	jam_ticks_ = 0;
+	const int ms = qMin(2000 << qMin(jam_holds_, 3), 10000);
+	jam_holds_++;
+	jams_total_++;
+	qWarning().noquote() << "[anyplay-live] uplink jammed: rtt" << rtt << "ms (usual" << usual << "), loss" << loss
+	                     << "%, video paused for" << ms << "ms to protect the game";
+	media_->fwd.hold(ms);
+#else
+	Q_UNUSED(rtt);
+	Q_UNUSED(loss);
+	Q_UNUSED(fresh);
+#endif
+}
+
 // ───────────────────────────── показники (раз на секунду) ─────────────────────────────
-// Лише рахуємо й показуємо. Нічого не вмикає, не вимикає й не знижує: ефір зупиняє тільки гравець.
+// Рахуємо й показуємо. Ефір зупиняє тільки гравець; 195: коли забито його канал, кадри глядачам на кілька секунд чекають.
 
 void AnyPlayLive::statsTick()
 {
@@ -3142,6 +3171,22 @@ void AnyPlayLive::statsTick()
 		screen_loss_ticks_ = 0;
 		media_->cast.lower("loss");
 	}
+	watchUplink(rtt, loss, live);
+	// власник чекає вікно програми, а кадрів немає: у журнал, на якому кроці вони губляться
+	screen_dry_s_ = media_->casting && live && !media_->cast.frames_out.load() ? screen_dry_s_ + 1 : 0;
+	if(screen_dry_s_ == 5 || screen_dry_s_ == 60)
+		qWarning().noquote() << "[anyplay-live] screen for the admin: no frames for" << screen_dry_s_ << "s, encoder"
+		                     << QString::fromStdString(media_->cast.encoderName()) << "failed" << media_->cast.failed.load();
+	if(live && !hidden_ && ++live_seconds_ >= 60)
+		live_log_due_ = true;
+	if(live && ++log_seconds_ >= 60)
+	{
+		log_seconds_ = 0;
+		qInfo().noquote() << "[anyplay-live] minute: game" << game_kbps_ << "kbps, sent" << kbps << "kbps" << fps << "fps, pace" << pace_kbps_
+		                  << "rtt" << rtt << "loss" << loss << "backlog" << f.backlog_ms.load() << "ms, skipped" << f.frames_skipped.load()
+		                  << "keys" << key_requests_ << "jams" << jams_total_ << "voice" << qRound(anyplayvoice::processor().speechDb())
+		                  << "dB gain" << qRound(anyplayvoice::processor().gainDb()) << "dB";
+	}
 	// вихідний канал не встигав (кадри глядачам пропущено до ключового) — за останню хвилину
 	const int ov = f.overflows.load();
 	const qint64 now = nowMs();
@@ -3158,7 +3203,7 @@ void AnyPlayLive::statsTick()
 		emit changed();
 	}
 	// довго немає ключового кадру (запит загубився): просимо ще раз
-	if(live && f.waiting_key.load() && f.frames_skipped.load() > 0)
+	if(live && f.waiting_key.load() && f.frames_skipped.load() > 0 && !f.holding())
 		requestKeyframe("still-waiting");
 	const int show_fps = live ? fps : 0, show_kbps = live ? kbps : 0;
 	if(live_fps_ != show_fps || qAbs(live_kbps_ - show_kbps) > qMax(200, live_kbps_ / 10))
@@ -3190,6 +3235,7 @@ void AnyPlayLive::statsTick()
 		stats["keyReq"] = key_requests_;
 		stats["rttMs"] = rtt;
 		stats["loss"] = loss;
+		stats["jams"] = jams_total_;
 		stats["helper"] = remote_active_;
 		if(media_->casting)
 		{

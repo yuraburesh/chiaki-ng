@@ -4,6 +4,23 @@
 
 #define CONGESTION_CONTROL_INTERVAL_MS 200
 
+CHIAKI_EXPORT uint64_t chiaki_congestion_control_smooth_loss(ChiakiCongestionControl *control, uint64_t received, uint64_t lost)
+{
+	const uint64_t total = received + lost;
+	if(!total)
+		return 0; // nothing arrived at all: says nothing about the network, keep the history
+	const double now = (double)lost / (double)total;
+	double least = now;
+	for(int i = 0; i < 2; i++)
+		if(control->loss_recent[i] < least)
+			least = control->loss_recent[i];
+	control->loss_recent[0] = control->loss_recent[1];
+	control->loss_recent[1] = now;
+	if(lost && least <= 0.0)
+		control->bursts_ignored++;
+	return (uint64_t)((double)total * least + 0.5);
+}
+
 static void *congestion_control_thread_func(void *user)
 {
 	ChiakiCongestionControl *control = user;
@@ -25,7 +42,9 @@ static void *congestion_control_thread_func(void *user)
 		ChiakiTakionCongestionPacket packet = { 0 };
 		uint64_t total = received + lost;
 		control->packet_loss = total > 0 ? (double)lost / total : 0;
-		if(control->packet_loss > control->packet_loss_max)
+		lost = chiaki_congestion_control_smooth_loss(control, received, lost);
+		received = total - lost;
+		if(total > 0 && (double)lost / total > control->packet_loss_max)
 		{
 			CHIAKI_LOGD(control->takion->log, "Clamping reported packet loss: measured=%.1f%% reported_max=%.1f%%",
 				control->packet_loss * 100.0, control->packet_loss_max * 100.0);
@@ -53,6 +72,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_congestion_control_start(ChiakiCongestionCo
 	control->packet_loss = 0;
 	control->received_total = 0;
 	control->lost_total = 0;
+	control->loss_recent[0] = control->loss_recent[1] = 0;
+	control->bursts_ignored = 0;
 
 	ChiakiErrorCode err = chiaki_bool_pred_cond_init(&control->stop_cond);
 	if(err != CHIAKI_ERR_SUCCESS)

@@ -97,6 +97,7 @@ if(ANYPLAY_LIVE)
 		include/anyplaylivemedia.h
 		src/anyplaylivemedia.cpp
 		include/anyplayvoice.h
+		include/anyplaypacedupload.h
 		src/anyplayvoice.cpp
 		include/anyplayrecorder.h
 		src/anyplayrecorder.cpp

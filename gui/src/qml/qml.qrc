@@ -41,6 +41,7 @@
         <file>AnyPlayAccountMenu.qml</file>
         <file>AnyPlayLangMenu.qml</file>
         <file>AnyPlayWebPage.qml</file>
+        <file>AnyPlayFullLayer.qml</file>
         <file>AnyPlayMapPage.qml</file>
         <file>AnyPlayQr.qml</file>
         <file>AnyPlayGuide.qml</file>

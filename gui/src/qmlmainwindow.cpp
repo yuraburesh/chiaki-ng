@@ -9223,9 +9223,11 @@ void QmlMainWindow::renderScreenCast(const struct pl_frame *source)
         if (rgba.size() == bytes && pl_buf_read(gpu, cast_buf, 0, rgba.data(), bytes))
             AnyPlayLive::tapScreenFrame(std::move(rgba), cast_w, cast_h, cast_us);
     }
+    const int64_t now = static_cast<int64_t>(chiaki_time_now_monotonic_us());
+    if (cast_failures >= 5 && now >= cast_retry_us)
+        cast_failures = 4;   // 195: одна невдала секунда не вимикає відео вікна до кінця гри
     if (!source || source->num_planes <= 0 || cast_failures >= 5)
         return;
-    const int64_t now = static_cast<int64_t>(chiaki_time_now_monotonic_us());
     int max_w = 0, max_h = 0;
     if (!AnyPlayLive::screenDue(now, &max_w, &max_h))
         return;
@@ -9236,8 +9238,10 @@ void QmlMainWindow::renderScreenCast(const struct pl_frame *source)
     const float scale = qMin(1.0f, qMin(max_w / out_w, max_h / out_h));
     const int w = qMax(64, static_cast<int>(out_w * scale)) & ~1, h = qMax(64, static_cast<int>(out_h * scale)) & ~1;
     auto failed = [this](const char *step) {
-        if (++cast_failures == 5)
-            qCWarning(chiakiGui).nospace() << "[anyplay-preview] live window video stopped at " << step << ", snapshots only";
+        if (++cast_failures == 5) {
+            cast_retry_us = static_cast<int64_t>(chiaki_time_now_monotonic_us()) + 10000000;
+            qCWarning(chiakiGui).nospace() << "[anyplay-preview] live window video stopped at " << step << ", snapshots only, next try in 10 s";
+        }
     };
     pl_fmt fmt = pl_find_named_fmt(gpu, "rgba8");
     if (!fmt || !(fmt->caps & PL_FMT_CAP_RENDERABLE) || !(fmt->caps & PL_FMT_CAP_HOST_READABLE)) {

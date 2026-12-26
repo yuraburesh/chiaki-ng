@@ -3815,7 +3815,10 @@ void AnyPlayCloud::uploadLog(const QString &reason)
 	if(files.isEmpty())
 		head += "(журналів трансляції на цьому комп'ютері ще немає)\n";
 	head += "\n";
-	rawRequest("POST", "/api/app/log", "text/plain; charset=utf-8", head + tail, [](int status, const QByteArray &, const QByteArray &) {
+	// 195: причину показує CRM поруч із журналом
+	const QByteArray why = reason.startsWith(QLatin1String("live")) ? "live" : reason.startsWith(QLatin1String("complaint")) ? "complaint"
+		: reason.startsWith(QLatin1String("connect_error")) ? "error" : reason == QLatin1String("admin") ? "request" : "app";
+	rawRequest("POST", "/api/app/log?reason=" + why, "text/plain; charset=utf-8", head + tail, [](int status, const QByteArray &, const QByteArray &) {
 		if(status != 200)
 			qWarning() << "AnyPlay: log upload failed with HTTP" << status;
 	});

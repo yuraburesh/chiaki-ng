@@ -506,6 +506,24 @@ int main()
 			fwd.overflows.load(), fwd.frames_skipped.load(), uplink_req.load());
 		CHECK(kbps < 4000 * 1.35, "у мережу пішло %.0f кбіт/с при межі 4000 (гра давала ~19000): канал гравця не забито", kbps);
 		CHECK(fwd.running(), "пересилання й далі працює (ефір не на паузі)");
+		// 195: канал гравця забито — кілька сотень мс у мережу не йде нічого, далі лише з ключового кадру
+		fwd.setPaceKbps(60000);
+		std::this_thread::sleep_for(700ms);
+		fwd.pushVideo(key.data(), key.size(), nowUs());
+		std::this_thread::sleep_for(20ms);
+		const int before = fwd.frames_sent.load();
+		fwd.hold(300);
+		fwd.pushVideo(key.data(), key.size(), nowUs());
+		std::this_thread::sleep_for(20ms);
+		const int during = fwd.frames_sent.load();
+		std::this_thread::sleep_for(320ms);
+		fwd.pushVideo(p.data(), p.size(), nowUs());
+		std::this_thread::sleep_for(20ms);
+		const int after_p = fwd.frames_sent.load();
+		fwd.pushVideo(key.data(), key.size(), nowUs());
+		std::this_thread::sleep_for(20ms);
+		CHECK(during == before && after_p == before && fwd.frames_sent.load() == before + 1 && !fwd.holding(),
+			"пауза, коли канал гравця забито: під час неї %d кадрів, після неї з ключового %d", during - before, fwd.frames_sent.load() - before);
 		fwd.stop();
 	}
 

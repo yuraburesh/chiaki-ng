@@ -365,6 +365,12 @@ private:
 	int uplink_kbps_ = -1;
 	qint64 uplink_at_ms_ = 0;
 	int pace_kbps_ = 0;
+	// 195: ефір не має забивати канал гравця: стежимо за затримкою й втратами до сервера трансляцій
+	QList<int> rtt_hist_;             // остання хвилина
+	int jam_ticks_ = 0, jam_holds_ = 0, calm_s_ = 0, jams_total_ = 0;
+	int live_seconds_ = 0, log_seconds_ = 0, screen_dry_s_ = 0;
+	bool live_log_due_ = false;       // після гри надіслати журнал: ефір був, і причину скарги видно лише в ньому
+	void watchUplink(int rtt, int loss, bool fresh);
 	QNetworkAccessManager *nam_ = nullptr;
 
 	// обрив / перепідключення

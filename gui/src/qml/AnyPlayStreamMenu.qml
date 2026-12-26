@@ -261,14 +261,17 @@ Item {
         property real picContrast: 0
         property real picSaturation: 0
         property real picWarmth: 0
-        readonly property bool picIsDefault: !picBrightness && !picContrast && !picSaturation && !picWarmth
-        function resetPicture() { picBrightness = 0; picContrast = 0; picSaturation = 0; picWarmth = 0; }
+        property real picSharpness: 0
+        property bool quickResponse: true
+        readonly property bool picIsDefault: !picBrightness && !picContrast && !picSaturation && !picWarmth && !picSharpness
+        function resetPicture() { picBrightness = 0; picContrast = 0; picSaturation = 0; picWarmth = 0; picSharpness = 0; }
     }
     QtObject {
         id: demoSession
         property bool connected: true
         property string host: "PS5"
         property real measuredBitrate: 14.6
+        property int networkRttMs: 24
         property bool measuredBitrateReady: true
         property real averagePacketLoss: 0.001
         property int framesLost: 0

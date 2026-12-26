@@ -1,5 +1,6 @@
 #pragma once
 
+#include "anyplayqueuedrain.h"
 #include "streamsession.h"
 #include "settings.h"
 
@@ -86,6 +87,8 @@ class QmlMainWindow : public QWindow
     Q_PROPERTY(int picContrast READ picContrast WRITE setPicContrast NOTIFY pictureChanged)
     Q_PROPERTY(int picSaturation READ picSaturation WRITE setPicSaturation NOTIFY pictureChanged)
     Q_PROPERTY(int picWarmth READ picWarmth WRITE setPicWarmth NOTIFY pictureChanged)
+    Q_PROPERTY(int picSharpness READ picSharpness WRITE setPicSharpness NOTIFY pictureChanged)   // 195: чіткість
+    Q_PROPERTY(bool quickResponse READ quickResponse WRITE setQuickResponse NOTIFY quickResponseChanged)   // 195: «Швидкий відгук»
     Q_PROPERTY(bool picIsDefault READ picIsDefault NOTIFY pictureChanged)
     // AnyPlay «Підказки клавіш»: рядки підказок гри, біля яких показати клавішу (setKeyHintsActive)
     Q_PROPERTY(double rightInset READ rightInset WRITE setRightInset NOTIFY rightInsetChanged)   // 192: частка ширини праворуч під чат трансляції
@@ -190,6 +193,9 @@ public:
         int quick_renders = 0;    // скільки разів перемальовано інтерфейс (QML) поверх гри
         int repeat_renders = 0;   // кадр гри намальовано ще раз без нового кадру (через зміну інтерфейсу чи вікна)
         int ui_coalesced = 0;     // зміни інтерфейсу, що пішли разом з наступним кадром гри, а не окремим проходом
+        int delay_frames = 0;     // 195: нових кадрів гри з виміряною затримкою показу
+        double delay_ms_sum = 0, delay_ms_max = 0;    // від готового кадру (декодер) до кінця показу на цьому комп'ютері
+        int drained = 0;          // 195: кадрів пропущено навмисно, щоб прибрати зайвий кадр із черги показу
         qint64 span_us = 0;       // тривалість проміжку
     };
     RenderTick takeRenderTick();          // для AnyPlayCloud::renderCheck (раз на 2 с); журнал має свої лічильники
@@ -209,7 +215,11 @@ public:
     int picContrast() const { return pic_contrast.load(std::memory_order_relaxed); }
     int picSaturation() const { return pic_saturation.load(std::memory_order_relaxed); }
     int picWarmth() const { return pic_warmth.load(std::memory_order_relaxed); }
-    bool picIsDefault() const { return !picBrightness() && !picContrast() && !picSaturation() && !picWarmth(); }
+    int picSharpness() const { return pic_sharpness.load(std::memory_order_relaxed); }
+    bool picIsDefault() const { return !picBrightness() && !picContrast() && !picSaturation() && !picWarmth() && !picSharpness(); }
+    bool quickResponse() const { return quick_response.load(std::memory_order_relaxed); }
+    void setQuickResponse(bool on);
+    void setPicSharpness(int v);
     void setPicBrightness(int v);
     void setPicContrast(int v);
     void setPicSaturation(int v);
@@ -278,6 +288,7 @@ signals:
     void statsOverlayActiveChanged();
     void streamFpsChanged();
     void pictureChanged();
+    void quickResponseChanged();
     void previewFrameReady(const QByteArray &jpeg);
     void previewFrameFailed(const QString &reason);   // К12: кадр не вдалося зняти (причина для журналу)
     void keyHintsChanged();
@@ -420,6 +431,7 @@ private:
     QMutex render_stats_mutex;
     RenderTick render_tick_check;           // з останнього takeRenderTick()
     RenderTick render_tick_log;             // з останнього рядка [anyplay-render]
+    RenderTick render_tick_beat;            // 195: з останнього takePresentStats() (звіт на сервер)
     qint64 render_tick_check_mark_us = 0;
     qint64 render_tick_log_mark_us = 0;
     qint64 last_arrival_us = 0;             // коли прийшов попередній кадр (потік декодера)
@@ -435,6 +447,7 @@ private:
         QMutexLocker locker(&render_stats_mutex);
         f(render_tick_check);
         f(render_tick_log);
+        f(render_tick_beat);
     }
     void noteShownFrame();
     void logRenderStats();
@@ -498,7 +511,11 @@ private:
     bool hint_logged_valid = false;
     int hint_logged_prim = -1, hint_logged_trc = -1;
     int swapchain_logged_prim = -1, swapchain_logged_trc = -1;
-    std::atomic<int> pic_brightness{0}, pic_contrast{0}, pic_saturation{0}, pic_warmth{0};
+    std::atomic<int> pic_brightness{0}, pic_contrast{0}, pic_saturation{0}, pic_warmth{0}, pic_sharpness{0};
+    std::atomic<bool> quick_response{true};
+    bool lowLatencyPresent() const;         // 195: показувати кадр одразу, без вирівнювання темпу
+    AnyPlayQueueDrain queue_drain;          // 195: лише потік рендеру
+    qint64 direct_shown_arrival_us = 0;     // 195: коли прийшов новий кадр, який малює цей прохід (0 — кадр той самий)
     struct pl_color_adjustment anyplay_color_adj = {};
     QAtomicInteger<int> preview_request_width = 0;   // >0 — чекаємо кадр такої ширини
     bool preview_download_pending = false;
@@ -716,6 +733,7 @@ private:
     pl_options renderparams_opts = {};
     bool renderparams_changed = false;
     const struct pl_hook *fsr_hook = nullptr;
+    const struct pl_hook *sharp_hook = nullptr;   // 195: лише чіткість, без збільшення
     const struct pl_hook *fsrcnnx_hook_8 = nullptr;
     const struct pl_hook *fsrcnnx_hook_16 = nullptr;
 

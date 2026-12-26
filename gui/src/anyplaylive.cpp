@@ -135,12 +135,14 @@ struct AnyPlayLiveMedia
 		return peer && peer->sendAudio(mid, data, size, samples);
 	}
 
-	// 19.12: тиша в мікрофоні й звуку гри, поки по них нічого не йде (див. Peer::keepAudioAlive)
+	// 19.12: тиша в мікрофоні й звуку гри, поки по них нічого не йде; 195: і у відео (див. Peer::keepAudioAlive)
 	void keepAudioAlive()
 	{
 		std::lock_guard<std::mutex> lock(peer_mutex);
-		if(peer && peer->connected())
-			peer->keepAudioAlive(60000);
+		if(!peer || !peer->connected())
+			return;
+		peer->keepAudioAlive(60000);
+		peer->keepVideoAlive(5000000);   // 195: відео гри чи вікна, яке зараз ніхто не дивиться (Cloudflare чекає 30 с)
 	}
 };
 

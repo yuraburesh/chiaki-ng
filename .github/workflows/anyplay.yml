@@ -27,7 +27,7 @@ on:
 # новіший push у гілку зупиняє ще не завершену збірку старішого (вона вже нікому не потрібна і займає машини);
 # запуски вручну не зупиняються
 concurrency:
-  group: anyplay-desktop-${{ github.ref }}-${{ github.event_name }}
+  group: anyplay-desktop-${{ github.ref }}-${{ github.event_name }}-${{ inputs.platforms }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:

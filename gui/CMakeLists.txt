@@ -16,7 +16,7 @@ find_package(Qt6 COMPONENTS WebEngineQuick)
 find_package(Qt6 COMPONENTS DBus)
 
 if(WIN32)
-	add_definitions(-DWIN32_LEAN_AND_MEAN)
+	add_definitions(-DWIN32_LEAN_AND_MEAN -DNOMINMAX)   # без макросів min/max з windows.h: інакше std::min у заголовках не збирається
 endif()
 
 set(SOURCE_FILES

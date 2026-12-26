@@ -20,15 +20,17 @@ enum Cloud
 
 	static var token: String
 	{
-		get { UserDefaults.standard.string(forKey: "device_token") ?? "" }
-		set { UserDefaults.standard.set(newValue, forKey: "device_token") }
+		get { demoToken ?? UserDefaults.standard.string(forKey: "device_token") ?? "" }
+		set { if demoToken != nil { demoToken = newValue } else { UserDefaults.standard.set(newValue, forKey: "device_token") } }
 	}
+	/** Знімки -demo: токен лише в пам'яті, справжній вхід пристрою не чіпаємо (23.12: -demo на Apple TV затер вхід Юрія) */
+	static var demoToken: String?
 
 	// ── 164: кілька акаунтів на одному пристрої (як у Steam): [{id, name, login, avatar, token}] ──
 	static var accounts: [[String: String]]
 	{
 		get { UserDefaults.standard.array(forKey: "accounts") as? [[String: String]] ?? [] }
-		set { UserDefaults.standard.set(newValue, forKey: "accounts") }
+		set { if demoToken == nil { UserDefaults.standard.set(newValue, forKey: "accounts") } }   // демо список акаунтів не чіпає
 	}
 
 	/** Запам'ятати (або оновити) акаунт із цим токеном; той самий id двічі — лишається один */

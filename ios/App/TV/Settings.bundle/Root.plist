@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>FooterText</key>
+			<string>Car models: “Mclaren Senna GLB” by Sxi.Sai, “Lamborghini Huracan (2020)” by kirigami318, “Dodge Charger SRT” by David_Holiday (sketchfab.com), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Repainted and modified. Sky, textures and plants: Poly Haven, CC0. Skyline photo: Armando Lazo, gulls photo: Zeynep Sude Emek (Pexels).</string>
+			<key>Title</key>
+			<string>Banner artwork</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+	</array>
+</dict>
+</plist>

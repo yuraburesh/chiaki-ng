@@ -1,6 +1,6 @@
-// AnyPlay для Apple TV: головний екран. На Apple TV немає вбудованого браузера (WebKit), тож сторінку програми
-// (app.html) тут замінюють рідні екрани: вхід QR-кодом з телефона, стан броні, «Грати», якість, мова, акаунт.
-// Бронювання й оплата — у Telegram на телефоні (QR-код на екрані веде в бот).
+// AnyPlay для Apple TV: головний екран. Вхід — свій екран із QR-кодом (з телефона так найпростіше). Після входу
+// поверх нього відкривається та сама сторінка програми, що на телефоні (TVWebController: бронювання, оплата, баланс,
+// друзі, підтримка, профіль, налаштування), а цей екран лишається запасним (немає сторінки, демо-знімки).
 import UIKit
 import GameController
 
@@ -17,6 +17,11 @@ final class TVHomeViewController: UIViewController
 	private var updateCheckedAt = Date.distantPast
 	private var loggedIn: Bool { !Cloud.token.isEmpty }
 	private var isAdmin: Bool { session["admin"] as? Bool ?? false }
+	/** сторінка програми поверх цього екрана (після входу) */
+	private var web: TVWebController?
+	/** «Ще один акаунт»: токен, до якого можна повернутись */
+	private var addingFrom = ""
+	private var homeJson = "{}"
 	/** Знімки екранів для перевірки (запуск з -demo <стан>): без мережі, з вигаданими даними */
 	private let demo: String? = {
 		let a = ProcessInfo.processInfo.arguments
@@ -135,11 +140,12 @@ final class TVHomeViewController: UIViewController
 	override func viewDidAppear(_ animated: Bool)
 	{
 		super.viewDidAppear(animated)
+		syncWeb()
 		guard demo == nil else { return }
 		active()
 		refreshTimer?.invalidate()
 		refreshTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
-			guard let s = self, s.presentedViewController == nil else { return }
+			guard let s = self, !s.gameShown else { return }
 			Task { await s.refresh() }
 		}
 	}
@@ -168,6 +174,8 @@ final class TVHomeViewController: UIViewController
 	// ── що показати ──
 	private func render()
 	{
+		buildInfo()
+		syncWeb()
 		let user = session["user"] as? String ?? ""
 		who.text = loggedIn && !user.isEmpty ? user : ""
 		var kick = "", title = "", body = "", chipList: [(String, UIColor)] = [], codeText = ""
@@ -178,12 +186,14 @@ final class TVHomeViewController: UIViewController
 		switch state
 		{
 		case "login":
-			kick = tr("Ласкаво просимо")
+			kick = addingFrom.isEmpty ? tr("Ласкаво просимо") : tr("Ще один акаунт")
 			title = tr("Увійди, щоб грати")
 			body = tr("1. Наведи камеру телефона на QR-код праворуч.\n2. У Telegram натисни «Старт» у боті AnyPlay.\n\nАбо надішли боту {0} ці шість цифр:", "@play_any_bot")
 			codeText = pairShort.isEmpty ? "…" : formatShort(pairShort)
 			cardMode = "qr-login"
-			btns = [TVButton(tr("Новий код")) { [weak self] in self?.login() }, TVButton(tr("Мова")) { [weak self] in self?.chooseLanguage() }]
+			btns = [TVButton(tr("Новий код")) { [weak self] in self?.login() },
+				addingFrom.isEmpty ? TVButton(tr("Мова")) { [weak self] in self?.chooseLanguage() }
+					: TVButton(tr("Назад")) { [weak self] in self?.cancelAdd() }]
 		case "play":
 			kick = tr("Твоя гра")
 			title = tr("Можна грати!")
@@ -386,6 +396,7 @@ final class TVHomeViewController: UIViewController
 					let token = r.str("token")
 					if !token.isEmpty
 					{
+						addingFrom = ""
 						Cloud.token = token
 						Cloud.rememberAccount(token: token, profile: [:])
 						state = "wait"
@@ -402,11 +413,30 @@ final class TVHomeViewController: UIViewController
 
 	private func logout()
 	{
+		pairTask?.cancel()
+		// акаунт зникає зі списку; якщо на пристрої є інші — переходимо на перший
 		Cloud.forgetToken(Cloud.token)
+		if let next = Cloud.accounts.first?["token"], !next.isEmpty { adoptToken(next); return }
+		addingFrom = ""
 		Cloud.token = ""
 		session = [:]
 		login()
 	}
+
+	/** Увійти з цим токеном (інший акаунт зі списку, вхід на сторінці) */
+	private func adoptToken(_ t: String)
+	{
+		pairTask?.cancel()
+		addingFrom = ""
+		Cloud.token = t
+		Cloud.rememberAccount(token: t, profile: [:])
+		session = [:]
+		state = "wait"
+		render()
+		refreshNow()
+	}
+
+	private func cancelAdd() { if !addingFrom.isEmpty { adoptToken(addingFrom) } }
 
 	// ── гра ──
 	private func play(takeover: Bool)
@@ -420,7 +450,7 @@ final class TVHomeViewController: UIViewController
 				preferredStyle: .alert)
 			a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .cancel))
 			a.addAction(UIAlertAction(title: tr("Все одно грати"), style: .default) { [weak self] _ in self?.startPlay(takeover: takeover) })
-			present(a, animated: true)
+			show(a)
 			return
 		}
 		startPlay(takeover: takeover)
@@ -457,7 +487,7 @@ final class TVHomeViewController: UIViewController
 	private func presentGame(_ g: TVGameViewController)
 	{
 		g.onFinish = { [weak self] in Task { await self?.refresh() } }
-		present(g, animated: true)
+		show(g)
 	}
 
 	// ── вибір якості, мови, акаунт ──
@@ -465,13 +495,13 @@ final class TVHomeViewController: UIViewController
 	{
 		let a = UIAlertController(title: tr("Якість картинки"), message: tr("Для телевізора найкраще «Максимальна» (1080p) через кабель або Wi-Fi 5 ГГц."), preferredStyle: .actionSheet)
 		let cur = Quality.auto ? -1 : Quality.level
-		let opts: [(Int, String)] = [(-1, tr("Авто"))] + Quality.levels.enumerated().map { ($0.offset, $0.element.title + " (" + "\($0.element.h)p" + ")") }
+		let opts: [(Int, String)] = [(-1, tr("Авто (радимо)"))] + Quality.levels.enumerated().map { ($0.offset, $0.element.title + " (" + "\($0.element.h)p" + ")") }
 		for (v, name) in opts
 		{
 			a.addAction(UIAlertAction(title: (v == cur ? "✓ " : "") + name, style: .default) { [weak self] _ in Quality.select(v); self?.render() })
 		}
 		a.addAction(UIAlertAction(title: tr("Скасувати"), style: .cancel))
-		present(a, animated: true)
+		show(a)
 	}
 
 	private func chooseLanguage()
@@ -485,7 +515,7 @@ final class TVHomeViewController: UIViewController
 			a.addAction(UIAlertAction(title: (cur == l ? "✓ " : "") + (names[l] ?? l), style: .default) { [weak self] _ in I18n.setChoice(l); self?.relabel() })
 		}
 		a.addAction(UIAlertAction(title: tr("Скасувати"), style: .cancel))
-		present(a, animated: true)
+		show(a)
 	}
 
 	private func relabel()
@@ -502,14 +532,14 @@ final class TVHomeViewController: UIViewController
 		if updateBuild > 0 { a.addAction(UIAlertAction(title: tr("Як оновити програму"), style: .default) { [weak self] _ in self?.showUpdateHelp() }) }
 		a.addAction(UIAlertAction(title: tr("Вийти з акаунта"), style: .destructive) { [weak self] _ in self?.logout() })
 		a.addAction(UIAlertAction(title: tr("Скасувати"), style: .cancel))
-		present(a, animated: true)
+		show(a)
 	}
 
 	private func alert(_ text: String)
 	{
 		let a = UIAlertController(title: nil, message: text, preferredStyle: .alert)
 		a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .default))
-		if presentedViewController == nil { present(a, animated: true) }
+		if !(topController is UIAlertController) { show(a) }
 	}
 
 	// ── нова збірка ──
@@ -533,7 +563,7 @@ final class TVHomeViewController: UIViewController
 			let fresh = n > Cloud.build ? n : 0
 			if fresh != updateBuild { updateBuild = fresh; render() }
 			let key = "anyplay_update_shown"
-			if fresh > 0, UserDefaults.standard.integer(forKey: key) != fresh, presentedViewController == nil, state != "login"
+			if fresh > 0, UserDefaults.standard.integer(forKey: key) != fresh, !gameShown, !(topController is UIAlertController), state != "login"
 			{
 				UserDefaults.standard.set(fresh, forKey: key)
 				showUpdateHelp()
@@ -548,7 +578,7 @@ final class TVHomeViewController: UIViewController
 			message: tr("У тебе збірка {0}. Apple TV не дає програмам, поставленим не з App Store, оновлюватись самим.\n\nЯк оновити: на комп'ютері в тій самій Wi-Fi відкрий Sideloadly, вибери цей Apple TV, перетягни файл AnyPlay-AppleTV-{1}.ipa і натисни Start. Вхід і налаштування збережуться.", Cloud.build, n),
 			preferredStyle: .alert)
 		a.addAction(UIAlertAction(title: tr("Зрозуміло"), style: .default))
-		present(a, animated: true)
+		show(a)
 	}
 
 	// ── знімки для перевірки ──
@@ -557,7 +587,7 @@ final class TVHomeViewController: UIViewController
 		let now = Int(Date().timeIntervalSince1970)
 		let hour = 3600
 		let today18 = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: Date()).map { Int($0.timeIntervalSince1970) } ?? now + hour
-		Cloud.token = d == "login" ? "" : "demo"
+		Cloud.demoToken = d == "login" ? "" : "demo"
 		session = ["user": "Юрій", "console": ["psn": "play-dro_pro2"]]
 		switch d
 		{
@@ -566,6 +596,12 @@ final class TVHomeViewController: UIViewController
 		case "nobooking": state = "wait"
 		case "play", "game", "menu": state = "play"; session["next"] = ["start": now - hour, "end": now + 2 * hour]
 		case "other": state = "other_device"; session["otherDevice"] = "iPhone (27.2)"; session["canTakeover"] = true
+		case let w where w.hasPrefix("map"):
+			// карта GTA VI: «map:k-right-ok-out-back*3» — кнопки пульта по черзі, карту відкрити й закрити 3 рази
+			state = "play"; session["next"] = ["start": now - hour, "end": now + 2 * hour]
+		case let w where w.hasPrefix("web"):
+			// сторінка програми: гра йде, бронь до вечора, баланс
+			state = "play"; session["next"] = ["start": now - hour, "end": now + 2 * hour]
 		default: state = d
 		}
 		render()
@@ -574,8 +610,144 @@ final class TVHomeViewController: UIViewController
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
 				let g = TVGameViewController(demo: true)
 				g.demoMenu = d == "menu"
-				self?.present(g, animated: false)
+				self?.show(g, animated: false)
 			}
+		}
+		if d.hasPrefix("map")
+		{
+			var steps = d.hasPrefix("map:") ? String(d.dropFirst(4)) : ""
+			var times = 1
+			if let star = steps.lastIndex(of: "*") { times = max(1, Int(steps[steps.index(after: star)...]) ?? 1); steps = String(steps[..<star]) }
+			DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.demoMap(steps, times) }
+		}
+	}
+
+	/** Знімки карти: відкрити, натиснути кнопки, після «back» відкрити знову (перевірка пам'яті) */
+	private func demoMap(_ steps: String, _ left: Int)
+	{
+		guard left > 0, let u = URL(string: "https://gta6map.io/" + (I18n.choice == "uk" || I18n.choice == "auto" ? "ru" : I18n.choice)) else { return }
+		let w = TVWebController(.map(u), host: nil)
+		w.demoTab = steps
+		w.onClose = { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self?.demoMap(steps, left - 1) } }
+		show(w)
+	}
+}
+
+// ── сторінка програми поверх головного екрана ──
+extension TVHomeViewController: TVWebHost
+{
+	/** Найвищий відкритий екран (нові вікна відкриваються поверх нього) */
+	fileprivate var topController: UIViewController
+	{
+		var t: UIViewController = self
+		while let p = t.presentedViewController, !p.isBeingDismissed { t = p }
+		return t
+	}
+
+	fileprivate var gameShown: Bool
+	{
+		var t: UIViewController? = presentedViewController
+		while let c = t { if c is TVGameViewController { return true }; t = c.presentedViewController }
+		return false
+	}
+
+	fileprivate func show(_ vc: UIViewController, animated: Bool = true) { topController.present(vc, animated: animated) }
+
+	/** Стан для сторінки — ті самі поля, що на iPhone, платформа «tvos» */
+	fileprivate func buildInfo()
+	{
+		var o: [String: Any] = ["state": state, "loggedIn": loggedIn, "busy": busy, "admin": isAdmin, "skew": skew, "build": Cloud.build, "platform": "tvos",
+			"user": loggedIn ? (session["user"] as? String ?? "") : "", "quality": Quality.json, "pairShort": "", "pairBot": "", "inGame": false,
+			"accounts": Cloud.accountsPublic, "accountId": Cloud.currentAccountId, "adding": !addingFrom.isEmpty && !loggedIn]
+		if updateBuild > 0 { o["update"] = ["build": updateBuild, "ios": true] as [String: Any] }
+		var s: [String: Any] = [:]
+		for k in ["next", "booking", "closed", "myPsn", "myPsnReady", "myPsnStatus", "otherDevice", "otherSeen", "canTakeover", "guest", "guestAccess", "guestWait", "guestFreeAt", "guestOther", "handoff", "handoffOffer"]
+		{
+			if let v = session[k] { s[k] = v }
+		}
+		if let c = session["console"] as? [String: Any] { s["console"] = ["psn": c["psn"] as? String ?? "", "own": c["own"] as? Bool ?? false] }
+		if !isAdmin, let w = session["wallet"] { s["wallet"] = w }
+		o["session"] = s
+		homeJson = jsonText(o)
+	}
+
+	/** Після входу — сторінка програми; без входу (екран QR-коду) — прибираємо її */
+	fileprivate func syncWeb()
+	{
+		let want = loggedIn && state != "login" && (demo == nil || demo!.hasPrefix("web"))
+		if want
+		{
+			if let w = web { w.pushHome(homeJson); return }
+			guard view.window != nil else { return }   // ще не на екрані: покажемо з viewDidAppear
+			let w = TVWebController(.app("home"), host: self)
+			if let d = demo, d.hasPrefix("web:") { w.demoTab = String(d.dropFirst(4)) }
+			web = w
+			show(w, animated: false)
+		}
+		else if let w = web
+		{
+			web = nil
+			if w.presentingViewController != nil { w.presentingViewController?.dismiss(animated: false) }
+		}
+	}
+
+	func info() -> String { homeJson }
+
+	func action(_ name: String, _ arg: String)
+	{
+		switch name
+		{
+		case "play": play(takeover: false)
+		case "takeover": if !isAdmin { play(takeover: true) }
+		case "retry", "refresh", "handoffChanged": refreshNow()
+		case "lang": I18n.setChoice(arg); relabel()
+		case "auth":
+			let o = (try? JSONSerialization.jsonObject(with: Data(arg.utf8))) as? [String: Any] ?? [:]
+			if let t = o["token"] as? String, !t.isEmpty
+			{
+				adoptToken(t)
+				if let p = o["profile"] as? [String: Any], !p.isEmpty { Cloud.rememberAccount(token: t, profile: p); render() }
+				web?.toast(tr("Вхід виконано ✓"))
+			}
+		case "profile":
+			if loggedIn, let p = (try? JSONSerialization.jsonObject(with: Data(arg.utf8))) as? [String: Any]
+			{
+				Cloud.rememberAccount(token: Cloud.token, profile: p)
+				render()
+			}
+		case "switchAccount":
+			if let a = Cloud.accounts.first(where: { $0["id"] == arg }), let t = a["token"], !t.isEmpty
+			{
+				adoptToken(t)
+				web?.toast(tr("Акаунт: {0}", a["name"] ?? ""))
+			}
+		case "addAccount":
+			// новий акаунт входить QR-кодом на рідному екрані; «Назад» там повертає до цього
+			if loggedIn && !busy
+			{
+				addingFrom = Cloud.token
+				Cloud.token = ""
+				session = [:]
+				login()
+			}
+		case "cancelAdd": cancelAdd()
+		case "bot": web?.openLink(Cloud.botURL)
+		case "update": showUpdateHelp()
+		case "crm": if isAdmin { show(TVWebController(.server("/app/admin.html"), host: nil)) }
+		case "gtamap":
+			// карта GTA VI окремим екраном на повну роздільність (керування пультом — TVWebController.mapKey)
+			if let u = URL(string: arg), u.scheme == "https", u.host == "gta6map.io" { show(TVWebController(.map(u), host: nil)) }
+		case "adminState": web?.eval("window.__anyplayAdmin && window.__anyplayAdmin(\(jsQuote(jsonText(["kind": "state", "online": ""]))))")
+		case "adminPsnLogin", "adminLink", "adminSharedLink":
+			let kind = name == "adminPsnLogin" ? "login" : name
+			let uid = ((try? JSONSerialization.jsonObject(with: Data(arg.utf8))) as? [String: Any])?["userId"] ?? 0
+			web?.eval("window.__anyplayAdmin && window.__anyplayAdmin(\(jsQuote(jsonText(["kind": kind, "ok": false, "userId": uid, "text": tr("Прив'язка приставки на Apple TV не працює: зроби це з комп'ютера або телефона на Android.")]))))")
+		case "logout":
+			let a = UIAlertController(title: nil, message: tr("Вийти з цього акаунта на цьому пристрої?"), preferredStyle: .alert)
+			a.addAction(UIAlertAction(title: tr("Скасувати"), style: .cancel))
+			a.addAction(UIAlertAction(title: tr("Вийти"), style: .destructive) { [weak self] _ in self?.logout() })
+			show(a)
+		default: break
 		}
 	}
 }

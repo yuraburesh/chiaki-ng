@@ -51,7 +51,7 @@ jobs:
             exit 1
           fi
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
-          echo "notes=$(head -c 600 anyplay-notes.txt 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g')" >> "$GITHUB_OUTPUT"
+          echo "notes=$(LC_ALL=C awk '{n+=length($0)+1; if(n>600) exit; print}' anyplay-notes.txt 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g')" >> "$GITHUB_OUTPUT"
           echo "Збірка AnyPlay: $BUILD"
       - name: Залежності
         run: |

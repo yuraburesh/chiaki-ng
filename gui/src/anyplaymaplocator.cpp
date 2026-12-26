@@ -182,7 +182,9 @@ APMapFit AnyPlayMapLocator::Locate(const uint8_t *rgba, int w, int h, int stride
 		if(fit.score >= p.min_score)
 		{
 			fit.ok = true;
-			return fit;
+			fit = Checked(fit, dense, p);
+			if(fit.ok)
+				return fit;
 		}
 	}
 	fit = Coarse(pts, w, h, p);
@@ -190,7 +192,76 @@ APMapFit AnyPlayMapLocator::Locate(const uint8_t *rgba, int w, int h, int stride
 		return fit;
 	fit = Refine(dense, w, h, fit);
 	fit.ok = fit.score >= p.min_score;
-	return fit;
+	return Checked(fit, dense, p);
+}
+
+APMapFit AnyPlayMapLocator::LocateNear(const uint8_t *rgba, int w, int h, int stride, const APMapLocatorParams &p, double cx, double cy, double s_min, double s_max) const
+{
+	APMapFit best;
+	if(!Ready() || !rgba || w < 64 || h < 64 || s_min <= 0 || s_max < s_min)
+		return best;
+	const std::vector<Pt> dense = Points(rgba, w, h, stride, p, 6);
+	if(dense.size() < 400)
+		return best;
+	const int n = 12;
+	for(int i = 0; i < n; i++)
+	{
+		APMapFit start;
+		start.s = s_min * std::pow(s_max / s_min, n > 1 ? static_cast<double>(i) / (n - 1) : 0.0);
+		start.cx = cx;
+		start.cy = cy;
+		const APMapFit f = Refine(dense, w, h, start);
+		if(f.score > best.score)
+			best = f;
+	}
+	best.ok = best.score >= p.min_score;
+	return Checked(best, dense, p);
+}
+
+APMapFit AnyPlayMapLocator::Checked(APMapFit f, const std::vector<Pt> &pts, const APMapLocatorParams &p)
+{
+	size_t water = 0;
+	for(const Pt &q : pts)
+		water += q.v > 0;
+	f.water = pts.empty() ? 0 : static_cast<double>(water) / pts.size();
+	if(f.water < p.min_water || f.water > p.max_water)
+		f.ok = false;
+	return f;
+}
+
+bool AnyPlayMapLocator::IsMapScreen(const uint8_t *rgba, int w, int h, int stride, double *why)
+{
+	if(!rgba || w < 64 || h < 64)
+		return false;
+	// частка точок прямокутника (частки кадру), що відповідають умові
+	auto share = [&](double fx0, double fy0, double fx1, double fy1, auto cond) {
+		int n = 0, yes = 0;
+		const int x0 = static_cast<int>(fx0 * w), x1 = static_cast<int>(fx1 * w), y0 = static_cast<int>(fy0 * h), y1 = static_cast<int>(fy1 * h);
+		for(int y = y0; y < y1; y += 4)
+		{
+			const uint8_t *row = rgba + static_cast<size_t>(y) * stride;
+			for(int x = x0; x < x1; x += 4)
+			{
+				const int r = row[x * 4], g = row[x * 4 + 1], b = row[x * 4 + 2];
+				yes += cond(r, g, b);
+				n++;
+			}
+		}
+		return n ? static_cast<double>(yes) / n : 0.0;
+	};
+	// смуга гри вгорі (вкладки «ДЖЕЙСОН І ЛЮСІЯ  КАРТА  ЖУРНАЛ»): темно-сіра, рівна
+	auto bar = [](int r, int g, int b) { const int mx = std::max(r, std::max(g, b)), mn = std::min(r, std::min(g, b)); return mx < 95 && mx - mn < 30; };
+	const double top = share(0.02, 0.012, 0.28, 0.075, bar);        // лише ліва частина: праворуч від неї — назви вкладок
+	const double side = share(0.012, 0.12, 0.047, 0.55, bar);       // меню ліворуч (значки білі, тому поріг нижчий)
+	// сама карта: світла (дороги, суша, вода), майже без темного
+	const double light = share(0.2, 0.15, 0.8, 0.85, [](int r, int g, int b) { return (r * 3 + g * 6 + b) / 10 > 100; });
+	if(why)
+	{
+		why[0] = top;
+		why[1] = side;
+		why[2] = light;
+	}
+	return top > 0.85 && side > 0.55 && light > 0.75;
 }
 
 void AnyPlayMapLocator::ToScreen(const APMapFit &fit, int w, int h, double x, double y, double *px, double *py)

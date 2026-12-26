@@ -43,13 +43,17 @@ class AnyPlayRoute : public QObject
 		void Released();   // останню кнопку відпущено: керування можна віддати клієнту
 
 	private:
-		enum class Step { Idle, Prepare, WaitIdle, Opening, Locating, Moving, Settling, Marking, Closing };
+		enum class Step { Idle, Prepare, WaitIdle, Opening, CheckOpen, Locating, Moving, Settling, Marking, Closing };
 		void LoadParams(const QString &server);
 		void LoadReference();
 		void Ready();
 		void Next(int ms, Step s);
 		void Tick();
 		void Press(uint32_t buttons, int ms);
+		void Hold(bool left, int ms);            // курок: L2 віддаляє карту гри, R2 наближає
+		void Ask(Step s, const QString &tag);    // попросити кадр
+		void Zoom(bool out, int ms, const QString &why);
+		void OnFit(const APMapFit &f, int w, int h);
 		void Stick(double x, double y);
 		void Release();
 		void Finish(int ms);
@@ -79,6 +83,14 @@ class AnyPlayRoute : public QObject
 		bool last_full = true;             // останній крок був повним стіком (лише такі міряють швидкість)
 		double rate = 0;                   // точок кадру за мс при стіку push (вимірюється по ходу)
 		bool frame_wanted = false;
+		QString frame_tag, settle_tag;     // як назвати збережений кадр
+		bool map_seen = false;             // карту гри бачили на кадрі (тоді в разі зупинки її треба закрити)
+		bool view_toggled = false;         // уже перемикали 2D/3D
+		bool zoomed_more = false;          // уже віддаляли вдруге
+		bool fine = false;                 // наблизили для точного наведення
+		double fine_from = 0;              // масштаб перед наближенням
+		double fine_cx = 0, fine_cy = 0;   // центр перед наближенням
+		int opens = 0, lost = 0;
 		QElapsedTimer since;
 		ChiakiControllerState pad;
 };

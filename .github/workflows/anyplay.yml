@@ -194,6 +194,27 @@ jobs:
             Файли з номером збірки (AnyPlay-Windows-${{ steps.build.outputs.build }}.exe, AnyPlay-Mac-${{ steps.build.outputs.build }}.zip, AnyPlay-Mac-Intel-${{ steps.build.outputs.build }}.zip) програма завантажує сама, коли оновлення опубліковано.
           files: dist/*
 
+  # Пробна збірка для Linux з робочої гілки: одна спільна чернетка «anyplay-probna» (бачить лише власник репозиторію, сервер
+  # її не пропонує), щоб запустити програму й перевірити екрани до випуску. Кожна нова проба замінює попередню.
+  trial:
+    needs: linux
+    if: ${{ always() && needs.linux.result == 'success' && github.ref != 'refs/heads/anyplay' && !inputs.release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: chiaki-ng.AppImage_x86_64
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: anyplay-probna
+        run: |
+          cp out/*.AppImage AnyPlay-probna-Linux.AppImage
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+            --draft --latest=false --target "$GITHUB_SHA" --title "AnyPlay: пробна збірка для перевірки" --notes "Лише для перевірки, не для клієнтів."
+          gh release upload "$TAG" AnyPlay-probna-Linux.AppImage -R "$GITHUB_REPOSITORY" --clobber
+
   # Mac M з повтору: дописує файли в уже створений реліз anyplay-r<N> (ті самі назви файлів).
   # Якщо з першого разу не зібралось нічого, крім Mac M, релізу ще немає — тоді цей job його й створює.
   release_mac_late:

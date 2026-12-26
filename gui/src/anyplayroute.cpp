@@ -4,6 +4,7 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <QSettings>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -37,15 +38,16 @@ static QJsonObject Defaults()
 		{"roi", QJsonArray{0.05, 0.09, 1.0, 0.97}},
 		{"scale_min", 4}, {"scale_max", 48}, {"scales", 26}, {"min_score", 0.8},
 		{"min_water", 0.03}, {"max_water", 0.97},
-		{"open", "TOUCHPAD"}, {"open_wait_ms", 1700}, {"open_tries", 2}, {"mark", "CROSS"}, {"close", "MOON"}, {"close_presses", 1},
+		{"open", "TOUCHPAD"}, {"open_wait_ms", 2200}, {"open_poll_ms", 250}, {"open_tries", 2}, {"mark", "CROSS"}, {"close", "MOON"}, {"close_presses", 1},
 		// карта в грі відкривається дуже близько й у 3D (нахилена): спершу віддалити (L2), а якщо не впізнали —
 		// перемкнути на «2D-вид» (R3); у кінці наблизити (R2) і довести курсор точніше
-		{"zoom_out_ms", 1600}, {"zoom_more_ms", 1200}, {"zoom_wait_ms", 500}, {"view", "R3"}, {"view_wait_ms", 900},
-		{"zoom_in_ms", 900}, {"fine_scale", 5},
+		// 195.1 (Юрій: «10–20 секунд дуже довго»): коротші паузи, швидкість курсора запам'ятовується між маршрутами
+		{"zoom_out_ms", 1600}, {"zoom_more_ms", 1200}, {"zoom_wait_ms", 300}, {"view", "R3"}, {"view_wait_ms", 600},
+		{"zoom_in_ms", 900}, {"fine_scale", 5}, {"mark_units", 25}, {"mark_wait_ms", 450},
 		{"cursor", QJsonArray{0.5, 0.5}},        // де курсор гри на кадрі (частки): посередині, карта їде під ним
 		{"tolerance_px", 5},                     // наскільки близько до місця (точки кадру висотою 1080)
-		{"push", 0.6}, {"push_min", 0.3}, {"move_ms", 180}, {"min_move_ms", 35}, {"max_move_ms", 1200},
-		{"settle_ms", 240}, {"max_moves", 40}, {"save_frames", true}
+		{"push", 1.0}, {"push_min", 0.3}, {"move_ms", 180}, {"min_move_ms", 35}, {"max_move_ms", 2500},
+		{"settle_ms", 150}, {"max_moves", 40}, {"save_frames", true}
 	};
 }
 
@@ -88,7 +90,7 @@ void AnyPlayRoute::Start(double x, double y, const QString &name, const QString 
 	last_err = 1e9;
 	last_ex = last_ey = 0;
 	last_ms = 0;
-	rate = 0;
+	rate = 0;   // швидкість з минулого маршруту — у Ready, коли відомо push з route.json
 	last_full = true;
 	frame_wanted = false;
 	map_seen = view_toggled = zoomed_more = fine = false;
@@ -252,6 +254,9 @@ void AnyPlayRoute::Ready()
 		Fail(tr("Не вдалося підготувати карту місцевості для маршруту."));
 		return;
 	}
+	QSettings st;
+	if(qAbs(st.value(QStringLiteral("anyplay/route_push")).toDouble() - cfg["push"].toDouble(1.0)) < 1e-6)
+		rate = st.value(QStringLiteral("anyplay/route_rate")).toDouble();
 	Next(0, Step::WaitIdle);
 }
 
@@ -406,7 +411,7 @@ void AnyPlayRoute::Tick()
 			qCInfo(apRoute).noquote() << "[anyplay-route] мітка:" << cfg["mark"].toString();
 			Press(Button(cfg["mark"].toString()), 120);
 			step = Step::Closing;
-			timer->start(700);
+			timer->start(cfg["mark_wait_ms"].toInt(450));
 			return;
 		case Step::Closing:
 		{
@@ -415,7 +420,14 @@ void AnyPlayRoute::Tick()
 				QTimer::singleShot(i * 450, this, [this]() { Press(Button(cfg["close"].toString()), 120); });
 			step = Step::Idle;
 			Finish(presses * 450 + 300);
-			qCInfo(apRoute).noquote() << "[anyplay-route] готово за" << since.elapsed() << "мс, кроків" << moves;
+			qCInfo(apRoute).noquote() << "[anyplay-route] готово за" << since.elapsed() << "мс, кроків" << moves << "швидкість" << rate;
+			if(rate > 0)
+			{
+				// 195.1: наступний маршрут одразу робить великий крок, а не пробний
+				QSettings st;
+				st.setValue(QStringLiteral("anyplay/route_rate"), rate);
+				st.setValue(QStringLiteral("anyplay/route_push"), cfg["push"].toDouble(1.0));
+			}
 			emit Status(place.isEmpty() ? tr("Маршрут прокладено. GPS гри веде туди.")
 			                            : tr("Маршрут прокладено: %1. GPS гри веде туди.").arg(place), true);
 			return;
@@ -443,6 +455,12 @@ void AnyPlayRoute::OnFrame(const QImage &frame)
 	{
 		qCInfo(apRoute).noquote() << "[anyplay-route] карта гри на екрані:" << (is_map ? "так" : "ні")
 		                          << QString::number(why[0], 'f', 2) << QString::number(why[1], 'f', 2) << QString::number(why[2], 'f', 2);
+		if(!is_map && opens > 0 && open_since.isValid() && open_since.elapsed() < cfg["open_wait_ms"].toInt(2200))
+		{
+			// карта ще відкривається: дивимось частіше, а не чекаємо навмання (195.1)
+			Next(cfg["open_poll_ms"].toInt(250), Step::Opening);
+			return;
+		}
 		if(!is_map)
 		{
 			if(map_seen || opens >= cfg["open_tries"].toInt(2))
@@ -453,7 +471,8 @@ void AnyPlayRoute::OnFrame(const QImage &frame)
 			opens++;
 			qCInfo(apRoute).noquote() << "[anyplay-route] відкриваю карту гри:" << cfg["open"].toString();
 			Press(Button(cfg["open"].toString()), 150);
-			Next(cfg["open_wait_ms"].toInt(1700), Step::Opening);
+			open_since.start();
+			Next(cfg["open_poll_ms"].toInt(250), Step::Opening);
 			return;
 		}
 		map_seen = true;
@@ -476,11 +495,17 @@ void AnyPlayRoute::OnFrame(const QImage &frame)
 	const std::shared_ptr<AnyPlayMapLocator> loc = locator;
 	QPointer<AnyPlayRoute> self(this);
 	QThreadPool::globalInstance()->start([self, img, hint, params, loc, near, ncx, ncy, nmin, nmax]() {
+		QElapsedTimer took;
+		took.start();
 		const APMapFit f = near ? loc->LocateNear(img.constBits(), img.width(), img.height(), img.bytesPerLine(), params, ncx, ncy, nmin, nmax)
 		                        : loc->Locate(img.constBits(), img.width(), img.height(), img.bytesPerLine(), params, hint.ok ? &hint : nullptr);
-		QMetaObject::invokeMethod(QCoreApplication::instance(), [self, f, w = img.width(), h = img.height()]() {
+		const qint64 ms = took.elapsed();
+		QMetaObject::invokeMethod(QCoreApplication::instance(), [self, f, ms, w = img.width(), h = img.height()]() {
 			if(self && self->Busy())
+			{
+				self->locate_ms = ms;
 				self->OnFit(f, w, h);
+			}
 		}, Qt::QueuedConnection);
 	});
 }
@@ -489,7 +514,7 @@ void AnyPlayRoute::OnFit(const APMapFit &f, int w, int h)
 {
 	qCInfo(apRoute).noquote() << "[anyplay-route] карта на кадрі:" << (f.ok ? "так" : "ні") << "збіг" << QString::number(f.score, 'f', 2)
 	                          << "масштаб" << QString::number(f.s, 'f', 2) << "центр" << qRound(f.cx) << qRound(f.cy)
-	                          << "вода" << QString::number(f.water, 'f', 2) << (fine ? "(точно)" : "");
+	                          << "вода" << QString::number(f.water, 'f', 2) << (fine ? "(точно)" : "") << "за" << locate_ms << "мс";
 	if(!f.ok)
 	{
 		fit = APMapFit();
@@ -546,7 +571,8 @@ void AnyPlayRoute::OnFit(const APMapFit &f, int w, int h)
 	{
 		// курсор на місці; якщо карта ще далеко (великий масштаб) — наблизити й довести точніше
 		const int zin = cfg["zoom_in_ms"].toInt(900);
-		if(!fine && zin > 0 && f.s > cfg["fine_scale"].toDouble(5))
+		// 195.1: уже ближче за mark_units одиниць карти — наближати немає сенсу, це лише зайві 1,5 с
+		if(!fine && zin > 0 && f.s > cfg["fine_scale"].toDouble(5) && err * f.s > cfg["mark_units"].toDouble(25))
 		{
 			fine = true;
 			fine_from = f.s;
@@ -592,6 +618,14 @@ void AnyPlayRoute::OnFit(const APMapFit &f, int w, int h)
 		p = qMax(cfg["push_min"].toDouble(0.3), push * want / min_ms);
 	last_full = p >= push;
 	last_ms = ms;
+	// 195.1: куди приблизно приїде карта — підказка для наступного кадру (без неї після довгого кроку пошук іде по всій
+	// карті, ~0,5 с)
+	if(rate > 0 && last_full)
+	{
+		const double go = qMin(err, rate * ms);
+		fit.cx += go * ex / err * f.s;
+		fit.cy -= go * ey / err * f.s;
+	}
 	Stick(p * ex / err, p * ey / err);
 	step = Step::Moving;
 	QPointer<AnyPlayRoute> self(this);

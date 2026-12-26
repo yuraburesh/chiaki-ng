@@ -91,6 +91,7 @@ class AnyPlayRoute : public QObject
 		double fine_from = 0;              // масштаб перед наближенням
 		double fine_cx = 0, fine_cy = 0;   // центр перед наближенням
 		int opens = 0, lost = 0;
-		QElapsedTimer since;
+		QElapsedTimer since, open_since;
+		qint64 locate_ms = 0;
 		ChiakiControllerState pad;
 };

@@ -50,8 +50,9 @@ class AnyPlayMapLocator
 		// де на кадрі точка карти (x, y), якщо карта лежить так, як fit
 		static void ToScreen(const APMapFit &fit, int w, int h, double x, double y, double *px, double *py);
 
-	private:
 		struct Pt { int x, y; float v; };
+
+	private:
 		std::vector<Pt> Points(const uint8_t *rgba, int w, int h, int stride, const APMapLocatorParams &p, int step) const;
 		double Score(const std::vector<Pt> &pts, int w, int h, double s, double cx, double cy) const;
 		APMapFit Coarse(const std::vector<Pt> &pts, int w, int h, const APMapLocatorParams &p) const;

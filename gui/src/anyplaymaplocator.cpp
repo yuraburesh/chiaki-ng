@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 
 static inline bool IsWater(int r, int g, int b, const APMapLocatorParams &p)
 {
@@ -92,45 +93,59 @@ APMapFit AnyPlayMapLocator::Coarse(const std::vector<Pt> &pts, int w, int h, con
 	const size_t every = std::max<size_t>(1, pts.size() / 2500);
 	for(size_t i = 0; i < pts.size(); i += every)
 		few.push_back(pts[i]);
-	std::vector<float> acc(static_cast<size_t>(cw) * ch);
-	std::vector<int> ix(few.size()), iy(few.size());
 	const int n = std::max(2, p.scales);
-	for(int si = 0; si < n; si++)
-	{
-		const double s = p.scale_min * std::pow(p.scale_max / p.scale_min, static_cast<double>(si) / (n - 1));
-		bool fits = true;
-		for(size_t i = 0; i < few.size(); i++)
+	// 195: масштаби діляться між ядрами процесора (на 4 ядрах ~0,2 с замість ~0,7 с)
+	auto run = [&](int from, int step, APMapFit *out) {
+		std::vector<float> acc(static_cast<size_t>(cw) * ch);
+		std::vector<int> ix(few.size()), iy(few.size());
+		for(int si = from; si < n; si += step)
 		{
-			ix[i] = static_cast<int>(std::lround((few[i].x - w / 2.0) * s / coarse_u));
-			iy[i] = static_cast<int>(std::lround((few[i].y - h / 2.0) * s / coarse_u));
-			if(std::abs(ix[i]) >= pad || std::abs(iy[i]) >= pad)
-				fits = false;
-		}
-		if(!fits)
-			continue;   // так далеко віддалено, що кадр більший за всю карту з полями
-		std::fill(acc.begin(), acc.end(), 0.0f);
-		for(size_t i = 0; i < few.size(); i++)
-		{
-			const float v = few[i].v;
-			for(int cy = 0; cy < ch; cy++)
+			const double s = p.scale_min * std::pow(p.scale_max / p.scale_min, static_cast<double>(si) / (n - 1));
+			bool fits = true;
+			for(size_t i = 0; i < few.size(); i++)
 			{
-				const float *src = coarse.data() + static_cast<size_t>(cy + pad + iy[i]) * pw + pad + ix[i];
-				float *dst = acc.data() + static_cast<size_t>(cy) * cw;
-				for(int cx = 0; cx < cw; cx++)
-					dst[cx] += v * src[cx];
+				ix[i] = static_cast<int>(std::lround((few[i].x - w / 2.0) * s / coarse_u));
+				iy[i] = static_cast<int>(std::lround((few[i].y - h / 2.0) * s / coarse_u));
+				if(std::abs(ix[i]) >= pad || std::abs(iy[i]) >= pad)
+					fits = false;
+			}
+			if(!fits)
+				continue;   // так далеко віддалено, що кадр більший за всю карту з полями
+			std::fill(acc.begin(), acc.end(), 0.0f);
+			for(size_t i = 0; i < few.size(); i++)
+			{
+				const float v = few[i].v;
+				for(int cy = 0; cy < ch; cy++)
+				{
+					const float *src = coarse.data() + static_cast<size_t>(cy + pad + iy[i]) * pw + pad + ix[i];
+					float *dst = acc.data() + static_cast<size_t>(cy) * cw;
+					for(int cx = 0; cx < cw; cx++)
+						dst[cx] += v * src[cx];
+				}
+			}
+			const auto it = std::max_element(acc.begin(), acc.end());
+			const double score = *it / few.size();
+			if(score > out->score)
+			{
+				const size_t j = static_cast<size_t>(it - acc.begin());
+				out->score = score;
+				out->s = s;
+				out->cx = ext[0] + (static_cast<double>(j % cw) + 0.5) * coarse_u;
+				out->cy = ext[3] - (static_cast<double>(j / cw) + 0.5) * coarse_u;
 			}
 		}
-		const auto it = std::max_element(acc.begin(), acc.end());
-		const double score = *it / few.size();
-		if(score > best.score)
-		{
-			const size_t j = static_cast<size_t>(it - acc.begin());
-			best.score = score;
-			best.s = s;
-			best.cx = ext[0] + (static_cast<double>(j % cw) + 0.5) * coarse_u;
-			best.cy = ext[3] - (static_cast<double>(j / cw) + 0.5) * coarse_u;
-		}
-	}
+	};
+	const int threads = std::max(1, std::min(n, std::min(6, static_cast<int>(std::thread::hardware_concurrency()))));
+	std::vector<APMapFit> part(threads);
+	std::vector<std::thread> pool;
+	for(int t = 1; t < threads; t++)
+		pool.emplace_back(run, t, threads, &part[t]);
+	run(0, threads, &part[0]);
+	for(std::thread &t : pool)
+		t.join();
+	for(const APMapFit &f : part)
+		if(f.score > best.score)
+			best = f;
 	return best;
 }
 
@@ -167,6 +182,19 @@ APMapFit AnyPlayMapLocator::Refine(const std::vector<Pt> &pts, int w, int h, APM
 	return f;
 }
 
+// 195: не більше n точок, рівномірно по кадру (уточнення з 50 тисяч точок ішло секунди, а точніше не ставало)
+static std::vector<AnyPlayMapLocator::Pt> Thin(const std::vector<AnyPlayMapLocator::Pt> &pts, size_t n)
+{
+	if(pts.size() <= n)
+		return pts;
+	std::vector<AnyPlayMapLocator::Pt> few;
+	few.reserve(n + 1);
+	const double every = static_cast<double>(pts.size()) / n;
+	for(double i = 0; i < pts.size(); i += every)
+		few.push_back(pts[static_cast<size_t>(i)]);
+	return few;
+}
+
 APMapFit AnyPlayMapLocator::Locate(const uint8_t *rgba, int w, int h, int stride, const APMapLocatorParams &p, const APMapFit *hint) const
 {
 	APMapFit fit;
@@ -175,7 +203,7 @@ APMapFit AnyPlayMapLocator::Locate(const uint8_t *rgba, int w, int h, int stride
 	const std::vector<Pt> pts = Points(rgba, w, h, stride, p, 12);
 	if(pts.size() < 200)
 		return fit;   // на кадрі майже нічого світлого: це не карта
-	const std::vector<Pt> dense = Points(rgba, w, h, stride, p, 6);
+	const std::vector<Pt> dense = Thin(Points(rgba, w, h, stride, p, 6), 9000);
 	if(hint && hint->s > 0)
 	{
 		fit = Refine(dense, w, h, *hint);
@@ -200,16 +228,36 @@ APMapFit AnyPlayMapLocator::LocateNear(const uint8_t *rgba, int w, int h, int st
 	APMapFit best;
 	if(!Ready() || !rgba || w < 64 || h < 64 || s_min <= 0 || s_max < s_min)
 		return best;
-	const std::vector<Pt> dense = Points(rgba, w, h, stride, p, 6);
-	if(dense.size() < 400)
+	const std::vector<Pt> all = Points(rgba, w, h, stride, p, 6);
+	if(all.size() < 400)
 		return best;
-	const int n = 12;
+	const std::vector<Pt> dense = Thin(all, 9000), few = Thin(all, 1500);
+	// грубо: 24 масштаби і зсуви до ±40 точок кадру (центр після наближення трохи пливе), лише 1500 точок
+	const int n = 24;
+	struct Cand { double score, s, x, y; };
+	std::vector<Cand> top;
 	for(int i = 0; i < n; i++)
 	{
+		const double s = s_min * std::pow(s_max / s_min, static_cast<double>(i) / (n - 1));
+		Cand c{-2, s, cx, cy};
+		for(int dx = -4; dx <= 4; dx++)
+			for(int dy = -4; dy <= 4; dy++)
+			{
+				const double x = cx + dx * 10 * s, y = cy + dy * 10 * s;
+				const double sc = Score(few, w, h, s, x, y);
+				if(sc > c.score)
+					c = {sc, s, x, y};
+			}
+		top.push_back(c);
+	}
+	std::sort(top.begin(), top.end(), [](const Cand &a, const Cand &b) { return a.score > b.score; });
+	// точно: три найкращі
+	for(size_t i = 0; i < std::min<size_t>(3, top.size()); i++)
+	{
 		APMapFit start;
-		start.s = s_min * std::pow(s_max / s_min, n > 1 ? static_cast<double>(i) / (n - 1) : 0.0);
-		start.cx = cx;
-		start.cy = cy;
+		start.s = top[i].s;
+		start.cx = top[i].x;
+		start.cy = top[i].y;
 		const APMapFit f = Refine(dense, w, h, start);
 		if(f.score > best.score)
 			best = f;

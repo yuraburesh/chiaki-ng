@@ -540,7 +540,7 @@ private:
     void pollKeyHintDownload();
     void destroyKeyHintResources();
     void keyHintScanTick();                                   // головний потік, таймер
-    void applyKeyHintRows(const QVariantList &rows);          // головний потік: стійкість і клавіші з розкладки
+    void applyKeyHintRows(const QVariantList &rows, bool full);   // головний потік: стійкість і клавіші з розкладки
     QAtomicInteger<int> key_hint_request = 0;                 // головний потік просить знімок
     QAtomicInteger<int> key_hint_broken = 0;                  // відеокарта не вміє: підказки в цій грі вимкнено
     bool key_hint_download_pending = false;                   // лише потік малювання
@@ -553,7 +553,18 @@ private:
     bool key_hint_inflight = false;                           // лише головний потік
     qint64 key_hint_asked_ms = 0;                             // лише головний потік
     QTimer *key_hint_timer = nullptr;
-    struct KeyHintTrack { QString sig; double x = 0, y = 0, h = 0; QStringList buttons; int hits = 0, misses = 0; bool sure = false; };
+    // 24.12: підказка на екрані — місце (частки вікна), значки gx0..gx1, швидкість (частки/с), коли бачили востаннє
+    struct KeyHintTrack {
+        QString sig; QStringList buttons;
+        double x = 0, y = 0, h = 0, gx0 = 0, gx1 = 0, vx = 0, vy = 0;
+        bool dim = false;
+        qint64 seen_ms = 0;
+    };
+    // 24.12: що шукати в наступному знімку: увесь кадр чи лише навколо показаних підказок (частки вікна)
+    QMutex key_hint_roi_mutex;
+    bool key_hint_roi_full = true;
+    QVector<QRectF> key_hint_roi;
+    int key_hint_tick = 0;                                    // лише головний потік
     QList<KeyHintTrack> key_hint_tracks;                      // лише головний потік
     QVariantList key_hints;                                   // лише головний потік
     QSet<QString> key_hint_unknown_logged;                    // лише головний потік

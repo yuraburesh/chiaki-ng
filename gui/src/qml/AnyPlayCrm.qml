@@ -19,6 +19,7 @@ Item {
     readonly property bool available: cloud.webEngine && web !== null
     signal back()
     AnyPlayStyle { id: ap }
+    AnyPlayFullLayer { id: fullLayer; web: crm.web; home: holder }   // 195: «На весь екран» у «Дивитись гру»
 
     function reload() {
         failure = "";
@@ -104,6 +105,11 @@ Item {
                             id: v
                             property var cloud
                             signal failed(string text)
+                            signal fullScreen(bool on)
+                            settings.fullScreenSupportEnabled: true
+                            settings.playbackRequiresUserGesture: false
+                            onFullScreenRequested: (request) => { request.accept(); v.fullScreen(request.toggleOn); }
+                            function exitFs() { v.triggerWebAction(WebEngineView.ExitFullScreen); }
                             profile: WebEngineProfile { offTheRecord: true }
                             settings.javascriptCanOpenWindows: true
                             settings.localStorageEnabled: true
@@ -142,6 +148,7 @@ Item {
                     crm.web.cloud = crm.cloud;
                     crm.web.anchors.fill = holder;
                     crm.web.failed.connect((t) => crm.failure = t);
+                    crm.web.fullScreen.connect((on) => fullLayer.on = on);
                     crm.web.visible = Qt.binding(() => crm.failure === "");
                     const code = crm.cloud.webAppScript();
                     if (!code) {

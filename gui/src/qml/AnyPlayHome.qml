@@ -330,36 +330,9 @@ Rectangle {
     // 167: одна сторінка «Відео наживо» на всю панель. Картки приставок перестворюються з кожним оновленням,
     // а сторінка лише переїжджає в нове місце (без перезавантаження й нового підключення) — екран не мерехтить.
     Item { id: liveParking; visible: false; width: 1; height: 1 }
-    // 14.12: «На весь екран» у відео — сторінка переїжджає на все вікно програми (вікно теж на весь екран), Esc чи «✕» — назад
-    Rectangle {
-        id: liveFull
-        anchors.fill: parent
-        z: 1000
-        visible: liveHost.full
-        color: "#000000"
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: (w) => w.accepted = true }   // не пускаємо кліки під себе
-        Item { id: liveFullSlot; anchors.fill: parent }
-        ApButton {
-            anchors { top: parent.top; right: parent.right; topMargin: 12; rightMargin: 12 }
-            z: 2
-            small: true; ghost: true; solo: true
-            text: qsTr("✕ Вийти з повного екрана")
-            onClicked: liveHost.leaveFull()
-        }
-        Shortcut { sequence: "Esc"; enabled: liveHost.full; onActivated: liveHost.leaveFull() }
-    }
     Loader {
         id: liveHost
-        readonly property bool full: !!item && item.fullScreen === true
-        property int prevVisibility: -1
-        function leaveFull() { if (item) item.exitFullScreen(); }
-        onFullChanged: {
-            const w = Chiaki.window;
-            if (!w) return;
-            if (full) { prevVisibility = w.visibility; w.showFullScreen(); }
-            else if (prevVisibility >= 0) { if (prevVisibility === Window.FullScreen) w.showFullScreen(); else if (prevVisibility === Window.Maximized) w.showMaximized(); else w.showNormal(); prevVisibility = -1; }
-        }
-        parent: full ? liveFullSlot : (previewStore.slot || liveParking)
+        parent: previewStore.slot || liveParking   // повний екран (кнопка ⛶) розгортає сама AnyPlayWebPage
         anchors.fill: parent
         active: previewStore.liveCode !== "" && previewStore.booking !== 0 && Chiaki.cloud.webEngine === true
         sourceComponent: AnyPlayWebPage {

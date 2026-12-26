@@ -96,6 +96,8 @@ public:
 	bool running() const { return running_.load(); }
 
 	void setPaceKbps(int kbps);           // межа швидкості відправлення (з перевірки інтернету)
+	void hold(int ms);                    // канал гравця забито: стільки мс кадри не шлемо, далі з ключового
+	bool holding() const;
 	void setVideoOn(bool on);             // false — кадри не беремо (перепідключення)
 	bool videoOn() const { return video_on_.load(); }
 	void setAudioOn(bool on) { audio_on_.store(on); }
@@ -144,6 +146,7 @@ private:
 	std::atomic<bool> audio_on_{true};
 	std::atomic<int> pace_kbps_{20000};
 	std::atomic<bool> want_wait_key_{false};
+	std::atomic<int64_t> hold_until_us_{0};
 	// віртуальна черга пейсера (байти), лише потік пересилання
 	double vq_bytes_ = 0;
 	int64_t vq_us_ = 0;

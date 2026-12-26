@@ -8,6 +8,7 @@
 #include <chiaki/packetstats.h>
 #include <chiaki/frameprocessor.h>
 #include <chiaki/qualitywatch.h>
+#include <chiaki/congestioncontrol.h>
 
 #include <string.h>
 
@@ -48,6 +49,23 @@ static MunitResult test_real_loss(const MunitParameter params[], void *user)
 	munit_assert_uint64(received, ==, 18 + 97);
 	munit_assert_uint64(lost, ==, 2 + 3);
 	chiaki_packet_stats_fini(&stats);
+	return MUNIT_OK;
+}
+
+// a short burst must not reach the console, lasting congestion must
+static MunitResult test_burst_not_reported(const MunitParameter params[], void *user)
+{
+	ChiakiCongestionControl control;
+	memset(&control, 0, sizeof(control));
+	munit_assert_uint64(chiaki_congestion_control_smooth_loss(&control, 260, 0), ==, 0);
+	munit_assert_uint64(chiaki_congestion_control_smooth_loss(&control, 160, 100), ==, 0);
+	munit_assert_uint64(chiaki_congestion_control_smooth_loss(&control, 200, 60), ==, 0);
+	munit_assert_uint64(control.bursts_ignored, ==, 2);
+	munit_assert_uint64(chiaki_congestion_control_smooth_loss(&control, 0, 0), ==, 0);
+	munit_assert_uint64(chiaki_congestion_control_smooth_loss(&control, 234, 26), ==, 26);
+	munit_assert_uint64(chiaki_congestion_control_smooth_loss(&control, 130, 130), ==, 26);
+	munit_assert_uint64(chiaki_congestion_control_smooth_loss(&control, 260, 0), ==, 0);
+	munit_assert_uint64(control.bursts_ignored, ==, 2);
 	return MUNIT_OK;
 }
 
@@ -149,6 +167,7 @@ MunitTest tests_packetstats[] = {
 	{ "/clean_for_hours", test_clean_for_hours, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/real_loss", test_real_loss, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/late_packet", test_late_packet, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+	{ "/burst_not_reported", test_burst_not_reported, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/frame_without_fec", test_frame_without_fec, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/quality_watch", test_quality_watch, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL }

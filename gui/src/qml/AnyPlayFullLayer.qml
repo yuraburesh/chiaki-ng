@@ -56,7 +56,6 @@ Item {
         color: "#000000"
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: (w) => w.accepted = true }   // не пускаємо кліки під себе
         Item { id: slot; anchors.fill: parent }
-        HoverHandler { onPointChanged: exitHint.wake() }
         ApButton {
             id: exitHint
             anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: 12 }

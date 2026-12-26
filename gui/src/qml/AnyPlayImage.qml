@@ -460,7 +460,7 @@ FocusScope {
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 10
-                                ApText { role: "small"; color: ap.mute; text: row.modelData.lo; Layout.preferredWidth: 72 }
+                                ApText { role: "small"; color: ap.mute; text: row.modelData.lo; Layout.preferredWidth: 92 }
                                 PicSlider {
                                     id: sl
                                     Layout.fillWidth: true
@@ -468,7 +468,7 @@ FocusScope {
                                     value: img.win[row.modelData.key]
                                     onMoved: img.win[row.modelData.key] = Math.round(value)
                                 }
-                                ApText { role: "small"; color: ap.mute; text: row.modelData.hi; Layout.preferredWidth: 72; horizontalAlignment: Text.AlignRight }
+                                ApText { role: "small"; color: ap.mute; text: row.modelData.hi; Layout.preferredWidth: 92; horizontalAlignment: Text.AlignRight }
                             }
                             ApText { visible: row.modelData.hint !== "" && !img.compact; Layout.fillWidth: true; role: "hint"; text: row.modelData.hint }
                         }

@@ -53,8 +53,8 @@ FocusScope {
     ]
     readonly property var renders: [
         { id: ChiakiWindow.VideoPreset.Fast, name: qsTr("Проста"), sub: qsTr("Найлегша для комп'ютера, без згладжування. Для дуже слабкого ноутбука. Типова для «Економної»."), need: 0 },
-        { id: ChiakiWindow.VideoPreset.Default, name: qsTr("Стандартна"), sub: qsTr("Легке згладжування, майже не навантажує. Типова для «Оптимальної»."), need: 1 },
-        { id: ChiakiWindow.VideoPreset.HighQuality, name: qsTr("Висока якість"), sub: qsTr("Краще масштабування й плавні переходи кольору. Типова для «Максимальної»."), need: 2 },
+        { id: ChiakiWindow.VideoPreset.Default, name: qsTr("Стандартна"), sub: qsTr("Легка обробка з підсиленою чіткістю, майже не навантажує. Типова для «Оптимальної»."), need: 1 },
+        { id: ChiakiWindow.VideoPreset.HighQuality, name: qsTr("Висока якість"), sub: qsTr("Краще масштабування, підсилена чіткість і плавні переходи кольору. Типова для «Максимальної»."), need: 2 },
         { id: ChiakiWindow.VideoPreset.HighQualitySpatial, name: qsTr("ШІ-чіткість"), sub: qsTr("Нейромережа домальовує дрібні деталі, коли екран більший за 1080p. Обчислює відеокарта, тож на тонкому ноутбуці кадрів може бути менше. Типово ввімкнена в «Ультра»."), need: 3 },
         { id: ChiakiWindow.VideoPreset.HighQualityAdvancedSpatial, name: qsTr("Посилена ШІ-чіткість"), sub: qsTr("Удвічі важча нейромережа. Лише для потужної відеокарти."), need: 4 }
     ]
@@ -122,6 +122,8 @@ FocusScope {
         parts.push(s.measuredBitrateReady === false ? qsTr("швидкість вимірюю") : qsTr("%1 Мбіт/с").arg(num1(s.measuredBitrate)));
         const loss = (isFinite(s.averagePacketLoss) ? s.averagePacketLoss : 0) * 100;
         parts.push(loss > 0.5 ? warn(qsTr("втрати %1%").arg(num1(loss))) : qsTr("втрати %1%").arg(num1(loss)));
+        if (s.networkRttMs > 0)
+            parts.push(qsTr("мережа %1 мс").arg(s.networkRttMs));
         const r = qsTr("обробка %1").arg(img.cloud.renderLabel(img.preset));
         parts.push(img.cloud.renderCapped ? warn(r + qsTr(", спрощено")) : r);
         return parts.join(", ");
@@ -430,6 +432,8 @@ FocusScope {
                         { key: "picContrast", name: qsTr("Контраст"), lo: qsTr("м'якше"), hi: qsTr("різкіше"),
                           hint: qsTr("Більше — глибші тіні й яскравіші світлі місця. Якщо сонце сліпить, зменш контраст.") },
                         { key: "picSaturation", name: qsTr("Насиченість"), lo: qsTr("блідіше"), hi: qsTr("соковитіше"), hint: "" },
+                        { key: "picSharpness", name: qsTr("Чіткість"), lo: qsTr("м'якше"), hi: qsTr("різкіше"),
+                          hint: qsTr("Більше — виразніші дрібні деталі: листя, написи, обличчя. Якщо картинка здається надто різкою, зменш.") },
                         { key: "picWarmth", name: qsTr("Теплота"), lo: qsTr("холодніше"), hi: qsTr("тепліше"), hint: "" }
                     ]
                     ApText {
@@ -456,7 +460,7 @@ FocusScope {
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 10
-                                ApText { role: "small"; color: ap.mute; text: row.modelData.lo; Layout.preferredWidth: 72 }
+                                ApText { role: "small"; color: ap.mute; text: row.modelData.lo; Layout.preferredWidth: 92 }
                                 PicSlider {
                                     id: sl
                                     Layout.fillWidth: true
@@ -464,7 +468,7 @@ FocusScope {
                                     value: img.win[row.modelData.key]
                                     onMoved: img.win[row.modelData.key] = Math.round(value)
                                 }
-                                ApText { role: "small"; color: ap.mute; text: row.modelData.hi; Layout.preferredWidth: 72; horizontalAlignment: Text.AlignRight }
+                                ApText { role: "small"; color: ap.mute; text: row.modelData.hi; Layout.preferredWidth: 92; horizontalAlignment: Text.AlignRight }
                             }
                             ApText { visible: row.modelData.hint !== "" && !img.compact; Layout.fillWidth: true; role: "hint"; text: row.modelData.hint }
                         }
@@ -586,6 +590,17 @@ FocusScope {
                         sub: qsTr("на весь екран без смуг, пропорції можуть змінитись")
                         checked: img.win.videoMode == ChiakiWindow.VideoMode.Stretch
                         onClicked: img.win.videoMode = ChiakiWindow.VideoMode.Stretch
+                    }
+                    ApOpt {   // 195: показ без зайвого очікування
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 760
+                        Layout.topMargin: 10
+                        radio: false
+                        text: qsTr("Швидкий відгук")
+                        sub: qsTr("кадр з'являється на екрані одразу, щойно готовий, тож гра швидше відповідає на кнопки. Вимкни, якщо рух здається нерівним")
+                        checked: img.win.quickResponse === true
+                        onClicked: img.win.quickResponse = !img.win.quickResponse
+                        ApSwitch { activeFocusOnTab: false; checked: img.win.quickResponse === true; onToggled: img.win.quickResponse = !img.win.quickResponse }
                     }
                     ApOpt {   // 118: індикатор у кутку (до 118 — у вкладці «Трансляція зараз»)
                         visible: img.inGame

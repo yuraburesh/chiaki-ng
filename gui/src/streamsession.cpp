@@ -3643,6 +3643,13 @@ void StreamSession::TickScreenRumble()
 #endif
 }
 
+int StreamSession::GetNetworkRttMs() const
+{
+	// 1000 мкс рівно — запасне значення, коли перевірка мережі перед грою не вдалась (lib/src/session.c)
+	const uint64_t us = connected ? session.rtt_us : 0;
+	return us == 0 || us == 1000 ? -1 : qMax(1, static_cast<int>((us + 500) / 1000));
+}
+
 quint32 StreamSession::GetIdrRequestsTotal()
 {
 	quint32 r = 0;

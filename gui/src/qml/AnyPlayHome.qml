@@ -410,7 +410,7 @@ Rectangle {
         if (quality) out.push({ text: quality + (l.height > 0 ? " " + l.height + "p" : "") });
         // К18 (115): яку обробку картинки вмикає комп'ютер клієнта і чи встигає (сервер дає готовий рядок renderText;
         // старий сервер — лише render / renderName)
-        const slow = l.pcSlow === true || l.renderCapped === true;
+        const slow = l.pcSlow !== undefined ? l.pcSlow === true : l.renderCapped === true;   // 195: спрощена обробка сама собою не проблема
         const render = l.renderText || (l.render ? qsTr("обробка: %1").arg(l.renderName || home.renderNames[l.render] || l.render) : "");
         if (render) out.push({ text: render, kind: slow ? "wait" : "" });
         if (l.fpsShown !== undefined) {

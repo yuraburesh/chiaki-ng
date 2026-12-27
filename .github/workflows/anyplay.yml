@@ -197,23 +197,26 @@ jobs:
   # Пробна збірка для Linux з робочої гілки: одна спільна чернетка «anyplay-probna» (бачить лише власник репозиторію, сервер
   # її не пропонує), щоб запустити програму й перевірити екрани до випуску. Кожна нова проба замінює попередню.
   trial:
-    needs: linux
-    if: ${{ always() && needs.linux.result == 'success' && github.ref != 'refs/heads/anyplay' && !inputs.release }}
+    needs: [linux, macos, macos_retry1, macos_retry2]
+    if: ${{ always() && github.ref != 'refs/heads/anyplay' && !inputs.release && (needs.linux.result == 'success' || needs.macos.result == 'success' || needs.macos_retry1.result == 'success' || needs.macos_retry2.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: chiaki-ng.AppImage_x86_64
+          pattern: "{chiaki-ng.AppImage_x86_64,chiaki-ng-macos_arm64-Release}"
           path: out
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: anyplay-probna
         run: |
-          cp out/*.AppImage AnyPlay-probna-Linux.AppImage
+          mkdir -p dist
+          cp out/*/*.AppImage dist/AnyPlay-probna-Linux.AppImage || true
+          cp out/*macos_arm64*/*.dmg dist/AnyPlay-probna-Mac.dmg || true
+          ls -la dist
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
             --draft --latest=false --target "$GITHUB_SHA" --title "AnyPlay: пробна збірка для перевірки" --notes "Лише для перевірки, не для клієнтів."
-          gh release upload "$TAG" AnyPlay-probna-Linux.AppImage -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
 
   # Mac M з повтору: дописує файли в уже створений реліз anyplay-r<N> (ті самі назви файлів).
   # Якщо з першого разу не зібралось нічого, крім Mac M, релізу ще немає — тоді цей job його й створює.

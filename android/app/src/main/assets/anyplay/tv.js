@@ -29,6 +29,8 @@
     'html.anyplay-tv{--mute:#ffffffdb;--faint:#ffffffb8;--edge:#ffffff70;--hair:#ffffff38;--panel:#ffffff17}' +
     // вкладки вгорі щільніші (усі 7 вміщаються будь-якою мовою поруч з іменем) і яскравіші
     '.anyplay-tv .nav button{padding-left:7px!important;padding-right:7px!important;letter-spacing:.7px!important;opacity:.82}.anyplay-tv .nav button.on{opacity:1}' +
+    // 195: підпис під назвою вужчий (російською «Управление» обрізалось на літеру), а рядки вибору не торкаються рамки
+    '.anyplay-tv .brand span{letter-spacing:.4px}.anyplay-tv .opt{padding-left:12px;padding-right:12px}' +
     '.anyplay-tv :focus{outline:none}' +
     '.anyplay-tv .tile,.anyplay-tv .btn,.anyplay-tv .row.click,.anyplay-tv .card{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease}' +
     // рамка вибраного — тінню, а не outline: тінь іде по заокругленню кутів (outline на Apple TV давав квадратні кути, 23.12)

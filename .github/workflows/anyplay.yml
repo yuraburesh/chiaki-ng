@@ -286,7 +286,10 @@ jobs:
           [[ "$RUN" =~ ^[0-9]+$ && "$TAG" =~ ^anyplay-r[0-9]+$ ]] || { echo "Потрібні mac_run (число) і mac_tag (anyplay-rN)"; exit 1; }
           tree() { gh api "repos/$GITHUB_REPOSITORY/commits/$1" -q .commit.tree.sha; }
           a=$(tree "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha)")
-          b=$(tree "$TAG")
+          # тег anyplay-rN GitHub ставить на main, тому код релізу беремо із запуску з номером N
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/anyplay.yml/runs?per_page=100" -q ".workflow_runs[] | select(.run_number == ${TAG#anyplay-r}) | .head_sha")
+          [ -n "$sha" ] || { echo "Запуск для $TAG не знайдено"; exit 1; }
+          b=$(tree "$sha")
           echo "запуск: $a, реліз: $b"
           [ -n "$a" ] && [ "$a" = "$b" ] || { echo "Код у запуску й релізі різний"; exit 1; }
       - uses: actions/download-artifact@v4

@@ -442,35 +442,44 @@ FocusScope {
                         role: "hint"
                         text: qsTr("Зміни застосовуються одразу, без перепідключення гри. Нуль на повзунку — типове значення AnyPlay (трохи глибші середні тони й соковитіші кольори, як на телевізорі з приставкою напряму). Налаштування зберігаються на цьому комп'ютері.")
                     }
-                    Repeater {
-                        model: parent.items
-                        ColumnLayout {
-                            id: row
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.maximumWidth: 760
-                            Layout.bottomMargin: img.compact ? 16 : 22
-                            spacing: 6
-                            RowLayout {
+                    GridLayout {   // 195: повзунків п'ять: на широкому вікні у два стовпці, щоб усе вміщалось без прокрутки
+                        id: cGrid
+                        readonly property bool wide: !img.compact && img.w >= 900
+                        Layout.fillWidth: true
+                        columns: wide ? 2 : 1
+                        columnSpacing: 56; rowSpacing: 0
+                        Repeater {
+                            model: cGrid.parent.items
+                            ColumnLayout {
+                                id: row
+                                required property var modelData
                                 Layout.fillWidth: true
-                                spacing: 10
-                                ApText { role: "title"; text: row.modelData.name; Layout.fillWidth: true }
-                                ApChip { text: img.valueText(Math.round(sl.value)) }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                ApText { role: "small"; color: ap.mute; text: row.modelData.lo; Layout.preferredWidth: 92 }
-                                PicSlider {
-                                    id: sl
+                                Layout.preferredWidth: 1
+                                Layout.maximumWidth: 760
+                                Layout.alignment: Qt.AlignTop
+                                Layout.bottomMargin: img.compact ? 16 : 22
+                                spacing: 6
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    from: -100; to: 100; stepSize: 5
-                                    value: img.win[row.modelData.key]
-                                    onMoved: img.win[row.modelData.key] = Math.round(value)
+                                    spacing: 10
+                                    ApText { role: "title"; text: row.modelData.name; Layout.fillWidth: true }
+                                    ApChip { text: img.valueText(Math.round(sl.value)) }
                                 }
-                                ApText { role: "small"; color: ap.mute; text: row.modelData.hi; Layout.preferredWidth: 92; horizontalAlignment: Text.AlignRight }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 10
+                                    ApText { role: "small"; color: ap.mute; text: row.modelData.lo; Layout.preferredWidth: 92 }
+                                    PicSlider {
+                                        id: sl
+                                        Layout.fillWidth: true
+                                        from: -100; to: 100; stepSize: 5
+                                        value: img.win[row.modelData.key]
+                                        onMoved: img.win[row.modelData.key] = Math.round(value)
+                                    }
+                                    ApText { role: "small"; color: ap.mute; text: row.modelData.hi; Layout.preferredWidth: 92; horizontalAlignment: Text.AlignRight }
+                                }
+                                ApText { visible: row.modelData.hint !== "" && !img.compact; Layout.fillWidth: true; role: "hint"; text: row.modelData.hint }
                             }
-                            ApText { visible: row.modelData.hint !== "" && !img.compact; Layout.fillWidth: true; role: "hint"; text: row.modelData.hint }
                         }
                     }
                     ApButton {

@@ -33,7 +33,11 @@ enum
 	ANYPLAY_EVENT_QUIT = 2,          // a — причина (ChiakiQuitReason), text — опис
 	ANYPLAY_EVENT_RUMBLE = 3,        // a — лівий мотор 0..255, b — правий
 	ANYPLAY_EVENT_TRIGGERS = 4,      // a — тип L2, b — тип R2, data — 20 байтів (10 L2 + 10 R2)
-	ANYPLAY_EVENT_LOGIN_PIN = 5      // a — 1, якщо попередній PIN був неправильний
+	ANYPLAY_EVENT_LOGIN_PIN = 5,     // a — 1, якщо попередній PIN був неправильний
+	/** 195: тактильний звук DualSense, ~100 разів на секунду. a — кадрів у пакеті (3000 Гц), data — 10 байтів:
+	    середня сила L, R, пік L, R (0..32767) і перетини нуля обох каналів, кожне uint16 little-endian */
+	ANYPLAY_EVENT_HAPTICS = 6,
+	ANYPLAY_EVENT_LED = 7            // 195: колір підсвітки DualSense від гри, data — 3 байти R, G, B
 };
 
 typedef struct

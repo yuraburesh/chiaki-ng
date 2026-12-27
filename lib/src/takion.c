@@ -39,12 +39,15 @@
 // VERY similar to SCTP, see RFC 4960
 
 #define TAKION_A_RWND 0x19000
+// AnyPlay: the receive buffer of the socket itself. 100 KB is only ~80 ms of a 10 Mbit/s stream, so whenever the CPU was busy
+// for a moment (a live stream starting, a browser view being drawn) packets were dropped here, on our own side, and the
+// console lowered the quality for good. What is announced to the console (a_rwnd) stays the same.
+#define TAKION_SOCKET_RCVBUF (1024 * 1024)
 #define TAKION_OUTBOUND_STREAMS 0x64
 #define TAKION_INBOUND_STREAMS 0x64
 
 #define TAKION_REORDER_QUEUE_SIZE_EXP 4 // => 16 entries
-#define TAKION_AV_VIDEO_REORDER_QUEUE_SIZE_EXP 6 // => 64 entries
-#define TAKION_AV_REORDER_TIMEOUT_US 16000 // ~1 frame at 60fps
+#define TAKION_AV_VIDEO_REORDER_QUEUE_SIZE_EXP 7 // => 128 entries, enough for the longest wait (reorderwait.h) at 15 Mbit/s
 
 #define TAKION_POSTPONE_PACKETS_SIZE 32
 
@@ -262,7 +265,10 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect(ChiakiTakion *takion, Chiaki
 			goto error_sock;
 		}
 		const int rcvbuf_val = takion->a_rwnd;
-		int r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
+		const int rcvbuf_big = TAKION_SOCKET_RCVBUF;
+		int r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_big, sizeof(rcvbuf_big));
+		if(r < 0) // more than the system allows
+			r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
 		if(r < 0)
 		{
 			CHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
@@ -350,7 +356,10 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect(ChiakiTakion *takion, Chiaki
 			goto error_pipe;
 		}
 		const int rcvbuf_val = takion->a_rwnd;
-		int r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
+		const int rcvbuf_big = TAKION_SOCKET_RCVBUF;
+		int r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_big, sizeof(rcvbuf_big));
+		if(r < 0) // more than the system allows
+			r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
 		if(r < 0)
 		{
 			CHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
@@ -972,13 +981,14 @@ static void takion_av_drop(uint64_t seq_num, void *elem_user, void *cb_user)
 
 /**
  * Pull and dispatch all in-order entries from the given AV queue.
- * If the head packet is missing, wait up to TAKION_AV_REORDER_TIMEOUT_US before
+ * If the head packet is missing, wait (see reorderwait.h) before
  * skipping it, then retry. This handles WiFi jitter without stalling on lost packets.
  */
 static void takion_av_queue_flush_with_timeout(ChiakiTakion *takion, ChiakiReorderQueue *queue,
 		int64_t *head_wait_start_us, uint64_t *head_wait_seq_num)
 {
 	int64_t now = chiaki_time_now_monotonic_us();
+	const int64_t wait_us = chiaki_reorder_wait_get(&takion->video_reorder_wait, now);
 	bool made_progress = true;
 
 	while(made_progress)
@@ -1032,7 +1042,7 @@ static void takion_av_queue_flush_with_timeout(ChiakiTakion *takion, ChiakiReord
 			break;
 		}
 
-		if(now - *head_wait_start_us <= TAKION_AV_REORDER_TIMEOUT_US)
+		if(now - *head_wait_start_us <= wait_us)
 			break;
 
 		// Timeout exceeded: skip directly to the first buffered packet so startup
@@ -1054,6 +1064,7 @@ static void takion_av_queue_flush_with_timeout(ChiakiTakion *takion, ChiakiReord
 			(unsigned long long)queue->seq_num_add(queue->begin, skipped));
 		queue->begin = queue->seq_num_add(queue->begin, skipped);
 		queue->count -= skipped;
+		chiaki_reorder_wait_skipped(&takion->video_reorder_wait, now);
 		*head_wait_start_us = 0;
 		made_progress = true;
 	}
@@ -1082,7 +1093,7 @@ static uint64_t takion_av_queues_next_timeout_ms(ChiakiTakion *takion)
 		if(head_wait_start_us == 0)
 			continue;
 
-		int64_t remaining_us = TAKION_AV_REORDER_TIMEOUT_US - (now - head_wait_start_us);
+		int64_t remaining_us = chiaki_reorder_wait_get(&takion->video_reorder_wait, now) - (now - head_wait_start_us);
 		if(remaining_us <= 0)
 			return 0;
 
@@ -1102,6 +1113,7 @@ static void *takion_thread_func(void *user)
 	takion->video_queue_initialized = false;
 	takion->video_queue_head_wait_start_us = 0;
 	takion->video_queue_head_wait_seq_num = 0;
+	chiaki_reorder_wait_init(&takion->video_reorder_wait);
 
 	uint32_t seq_num_remote_initial;
 	if(takion_handshake(takion, &seq_num_remote_initial) != CHIAKI_ERR_SUCCESS)
@@ -1750,6 +1762,16 @@ static void takion_handle_packet_av(ChiakiTakion *takion, uint8_t base_type, uin
 	entry->buf = buf;
 	entry->buf_size = buf_size;
 	entry->packet = packet;
+
+	// AnyPlay: thrown away below as too late; wait a little longer for the next ones
+	if(chiaki_seq_num_16_lt(packet.packet_index, (ChiakiSeqNum16)queue->begin))
+	{
+		const int64_t wait_before_us = takion->video_reorder_wait.wait_us;
+		chiaki_reorder_wait_late(&takion->video_reorder_wait, chiaki_time_now_monotonic_us());
+		if(takion->video_reorder_wait.wait_us > wait_before_us && wait_before_us == CHIAKI_REORDER_WAIT_MIN_US)
+			CHIAKI_LOGI(takion->log, "[anyplay-net] video packets arrive late, waiting for them up to %d ms",
+				(int)(takion->video_reorder_wait.wait_us / 1000));
+	}
 
 	chiaki_reorder_queue_push(queue, packet.packet_index, entry);
 	takion_av_queue_flush_with_timeout(takion, queue, head_wait, head_wait_seq_num);

@@ -16,7 +16,7 @@ find_package(Qt6 COMPONENTS WebEngineQuick)
 find_package(Qt6 COMPONENTS DBus)
 
 if(WIN32)
-	add_definitions(-DWIN32_LEAN_AND_MEAN)
+	add_definitions(-DWIN32_LEAN_AND_MEAN -DNOMINMAX)   # без макросів min/max з windows.h: інакше std::min у заголовках не збирається
 endif()
 
 set(SOURCE_FILES
@@ -97,6 +97,7 @@ if(ANYPLAY_LIVE)
 		include/anyplaylivemedia.h
 		src/anyplaylivemedia.cpp
 		include/anyplayvoice.h
+		include/anyplaypacedupload.h
 		src/anyplayvoice.cpp
 		include/anyplayrecorder.h
 		src/anyplayrecorder.cpp

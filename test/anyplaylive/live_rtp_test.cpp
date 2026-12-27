@@ -431,6 +431,59 @@ static void sectionCodec(Codec codec)
 		CHECK(rms > 3000, "звук гри дійшов (RMS %.0f)", rms);
 		CHECK(fwd.audio_sent.load() == static_cast<int>(sent_audio.size()), "Forwarder переслав %d пакетів звуку", fwd.audio_sent.load());
 	}
+	// 195: відео мовчить (адмін дивиться інше): заповнювач тримає трек живим, далі гра йде без помилок
+	{
+		size_t before;
+		{
+			std::lock_guard<std::mutex> l(au_mutex);
+			before = received.size();
+		}
+		pub.keepVideoAlive(60000000);              // мовчить ще не довго: нічого не шлемо
+		std::this_thread::sleep_for(200ms);
+		pub.keepVideoAlive(100000);
+		pub.keepVideoAlive(100000);                // щойно слали: вдруге не треба
+		std::this_thread::sleep_for(200ms);
+		std::vector<std::vector<uint8_t>> tail;
+		{
+			std::lock_guard<std::mutex> l(au_mutex);
+			tail.assign(received.begin() + static_cast<ptrdiff_t>(before), received.end());
+		}
+		const auto fill = tail.empty() ? std::vector<std::vector<uint8_t>>() : annexNals(tail[0], codec);
+		CHECK(tail.size() == 1 && fill.size() == 1 && (hevc ? ((fill[0][0] >> 1) & 0x3f) == 38 : (fill[0][0] & 0x1f) == 12),
+			"мовчазний трек: дійшов рівно один заповнювач (отримано %zu)", tail.size());
+		for(int k = 0; k < 10; k++)
+		{
+			const std::vector<uint8_t> au = ps5.next(k == 0);
+			if(!au.empty())
+				fwd.pushVideo(au.data(), au.size(), nowUs());
+			std::this_thread::sleep_for(16ms);
+		}
+		std::this_thread::sleep_for(400ms);
+		{
+			std::lock_guard<std::mutex> l(au_mutex);
+			tail.assign(received.begin() + static_cast<ptrdiff_t>(before), received.end());
+		}
+		AVCodecContext *d = avcodec_alloc_context3(dec_codec);
+		avcodec_open2(d, dec_codec, nullptr);
+		AVPacket *p = av_packet_alloc();
+		AVFrame *f = av_frame_alloc();
+		int shown = 0;
+		for(auto &au : tail)
+		{
+			p->data = au.data();
+			p->size = static_cast<int>(au.size());
+			avcodec_send_packet(d, p);
+			while(avcodec_receive_frame(d, f) == 0)
+				shown += f->decode_error_flags == 0;
+		}
+		avcodec_send_packet(d, nullptr);
+		while(avcodec_receive_frame(d, f) == 0)
+			shown++;
+		av_frame_free(&f);
+		av_packet_free(&p);
+		avcodec_free_context(&d);
+		CHECK(tail.size() == 11 && shown == 10, "після заповнювача гра йде далі: отримано %zu, показано %d з 10", tail.size(), shown);
+	}
 	fwd.stop();
 	pub.close();
 	rx->close();
@@ -506,6 +559,24 @@ int main()
 			fwd.overflows.load(), fwd.frames_skipped.load(), uplink_req.load());
 		CHECK(kbps < 4000 * 1.35, "у мережу пішло %.0f кбіт/с при межі 4000 (гра давала ~19000): канал гравця не забито", kbps);
 		CHECK(fwd.running(), "пересилання й далі працює (ефір не на паузі)");
+		// 195: канал гравця забито — кілька сотень мс у мережу не йде нічого, далі лише з ключового кадру
+		fwd.setPaceKbps(60000);
+		std::this_thread::sleep_for(700ms);
+		fwd.pushVideo(key.data(), key.size(), nowUs());
+		std::this_thread::sleep_for(20ms);
+		const int before = fwd.frames_sent.load();
+		fwd.hold(300);
+		fwd.pushVideo(key.data(), key.size(), nowUs());
+		std::this_thread::sleep_for(20ms);
+		const int during = fwd.frames_sent.load();
+		std::this_thread::sleep_for(320ms);
+		fwd.pushVideo(p.data(), p.size(), nowUs());
+		std::this_thread::sleep_for(20ms);
+		const int after_p = fwd.frames_sent.load();
+		fwd.pushVideo(key.data(), key.size(), nowUs());
+		std::this_thread::sleep_for(20ms);
+		CHECK(during == before && after_p == before && fwd.frames_sent.load() == before + 1 && !fwd.holding(),
+			"пауза, коли канал гравця забито: під час неї %d кадрів, після неї з ключового %d", during - before, fwd.frames_sent.load() - before);
 		fwd.stop();
 	}
 

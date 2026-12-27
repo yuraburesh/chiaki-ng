@@ -266,6 +266,7 @@ input.field:focus{border-bottom-color:var(--ink)}
 /* ── баланс: передоплата за гру; без балансу на сервері (стара версія) або в адміна все це сховано ── */
 body:not(.wallet) .wonly{display:none!important}
 body:not(.friends) .fonly{display:none!important}
+#bkGift{margin-bottom:16px}
 /* друзі (етап 7) */
 .fr .row{cursor:pointer}
 .fr .row .t small{font:400 12px var(--body);color:var(--faint);margin-left:6px}
@@ -820,6 +821,7 @@ html{background:var(--bg3)}
       </div>
       <div id="pNew">
         <div id="gamesWrap" class="hidden"><p class="cap">Ігри на приставці</p><div class="glib" id="glib"></div></div>
+        <div class="row click fonly hidden" id="bkGift" data-act="giftgame"><span><span class="t">Подарувати гру другу</span><span class="s">обираєш час і платиш ти, а грає друг</span></span><span class="go">›</span></div>
         <div id="fullNote" class="hidden"><p class="lead" id="fullText"></p></div>
         <div id="picker" class="steps">
           <div><p class="cap">1. Скільки граємо</p><div class="pick" id="tariffs"></div></div>
@@ -887,8 +889,8 @@ html{background:var(--bg3)}
         <div class="fr"><p class="cap">Друзі</p><div id="frList"></div></div>
         <!-- 153: подарунки під списком друзів (ліва колонка), щоб горизонтально праворуч нічого не обрізалось, а ліворуч не було пустоти -->
         <div class="fgift"><p class="cap">Подарунки</p>
-          <div class="fgrow"><p class="small">Поповни другу баланс або забронюй йому години.</p>
-          <button type="button" class="btn ghost sm" id="frGifts">Подарувати</button></div></div>
+          <div class="fgrow"><p class="small">Забронюй другу гру або поповни йому баланс.</p>
+          <button type="button" class="btn ghost sm" id="frGifts">Подарувати гру</button></div></div>
       </div>
       <div class="wcol">
         <div id="frIn"></div>
@@ -1020,8 +1022,10 @@ html{background:var(--bg3)}
       [true, false].forEach(sm => {
         const set = vis.filter(b => b.classList.contains('sm') === sm);
         if(set.length < 2) return;
-        const w = Math.min(g.clientWidth, Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().width))));
-        const h = Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().height)));
+        // Apple TV збільшує сторінку сама (scale 2): розміри на екрані ділимо назад у пікселі сторінки
+        const z = window.__anyplayTvScale || 1;
+        const w = Math.min(g.clientWidth, Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().width)) / z));
+        const h = Math.ceil(Math.max(...set.map(b => b.getBoundingClientRect().height)) / z);
         set.forEach(b => { b.style.minWidth = w + 'px'; b.style.minHeight = h + 'px'; });   // і однакової висоти, якщо одна в два рядки
       });
     });
@@ -1171,7 +1175,7 @@ function homeChanged(){
   if(H.loggedIn && !PF && !pfLoading) loadProfile();
   // 118: нова версія — і в рядку внизу (горизонтально праворуч немає місця на окремий рядок «Оновлення»)
   const upd = H.update && H.update.build && H.state !== 'update' ? H.update : null;
-  $('ver').innerHTML = T('AnyPlay для {0}, збірка {1}', ({ios: 'iPhone', ipad: 'iPad', web: 'Web'}[H.platform] || 'Android'), esc(H.build || ''))
+  $('ver').innerHTML = T('AnyPlay для {0}, збірка {1}', ({ios: 'iPhone', ipad: 'iPad', tvos: 'Apple TV', web: 'Web'}[H.platform] || 'Android'), esc(H.build || ''))
     + (upd ? ' <button type="button" class="lnk upd" data-act="update">' + (upd.busy ? T('Оновлення {0} триває', esc(upd.build)) : T('Оновити до {0}', esc(upd.build))) + '</button>' : '');
   if(gated){ if(view !== 'gate') go('gate'); else renderGate(); return; }
   if(view === 'gate' || view == null){ go('home'); return; }
@@ -1194,7 +1198,7 @@ function renderGate(){
       + T('<div class="actions"><button type="button" class="btn" data-act="login">Увійти через Telegram</button>')
       + T('<button type="button" class="btn ghost" data-act="loginCode">Telegram на іншому пристрої</button></div>') + authBox()
       + (H.adding ? T('<div class="actions"><button type="button" class="btn ghost" data-act="cancelAdd">← Повернутись до свого акаунта</button></div>') : ''))
-    + T('<p class="small" style="margin-top:14px">AnyPlay для ') + ({ios: 'iPhone', ipad: 'iPad', web: 'Web'}[H.platform] || 'Android') + T(', збірка ') + esc(H.build || '') + '</p>';
+    + T('<p class="small" style="margin-top:14px">AnyPlay для ') + ({ios: 'iPhone', ipad: 'iPad', tvos: 'Apple TV', web: 'Web'}[H.platform] || 'Android') + T(', збірка ') + esc(H.build || '') + '</p>';
   authWire();
 }
 
@@ -1250,7 +1254,7 @@ function authSubmit(){
   else if(authMode === 'email'){ if(v('aEmail').indexOf('@') < 1) return authFail(T('Перевір адресу пошти')); authEmail = v('aEmail'); authCall('/api/auth/email/start', {email: authEmail}, true); }
   else if(authMode === 'code'){ if(v('aCode').length < 4) return authFail(T('Впиши код із листа')); authCall('/api/auth/email/verify', {email: authEmail, code: v('aCode')}); }
 }
-function authDevice(){ return {platform: H.platform || 'android', build: H.build || 0, device: H.platform === 'ios' ? 'iPhone' : H.platform === 'ipad' ? 'iPad' : H.platform === 'web' ? 'Web' : 'Android'}; }
+function authDevice(){ return {platform: H.platform || 'android', build: H.build || 0, device: H.platform === 'ios' ? 'iPhone' : H.platform === 'ipad' ? 'iPad' : H.platform === 'web' ? 'Web' : H.platform === 'tvos' ? 'Apple TV' : 'Android'}; }
 function authCall(path, body, mail){
   authBusy = true; authErr = ''; authRedraw();
   api('POST', path, Object.assign(body, authDevice())).then(r => {
@@ -1480,6 +1484,7 @@ const ICON = {
   pad: SVG('<path d="M7.2 7.5h9.6a4.6 4.6 0 0 1 4.4 3.3l1.1 4.2a2.6 2.6 0 0 1-4.4 2.5l-2-2.2H8.1l-2 2.2a2.6 2.6 0 0 1-4.4-2.5l1.1-4.2a4.6 4.6 0 0 1 4.4-3.3z"/><path d="M7.5 10.2v3.2M5.9 11.8h3.2"/><circle cx="16.4" cy="10.6" r=".6"/><circle cx="18" cy="12.4" r=".6"/>'),
   vib: SVG('<rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M4.5 8.5v7M2.5 10v4M19.5 8.5v7M21.5 10v4"/>'),
   psn: SVG('<circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20.2c1.1-3.6 3.9-5.4 7.2-5.4s6.1 1.8 7.2 5.4"/>'),
+  duo: SVG('<circle cx="9" cy="8.5" r="3.3"/><path d="M2.6 19.5c.9-3.4 3.4-5 6.4-5s5.5 1.6 6.4 5"/><path d="M15.6 5.5a3.3 3.3 0 0 1 0 6M17.6 14.9c2 .7 3.3 2.2 3.8 4.6"/>'),
   gift: SVG('<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19M12 9v11.5M12 9c-1.6-3.6-6-4.2-6-1.6C6 9 9.5 9 12 9zm0 0c1.6-3.6 6-4.2 6-1.6C18 9 14.5 9 12 9z"/>'),
   map: SVG('<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>'),
   help: SVG('<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7.5 10.5h9M7.5 13.5h6"/>'),
@@ -1534,12 +1539,18 @@ function renderSide(){
     ['data-tab="admshared"', 'psn', T('Спільний'), ['', a ? a.shared : '']]] : [];
   tiles.push(
     ['data-tab="quality"', 'pic', T('Картинка'), ['', String(q.name || T('Авто')).replace(/^Авто: /, '')]],
-    ['data-act="layout" data-arg="map"', 'pad', T('Джойстик'), ['', T('на екрані')]],
     ['data-tab="feel"', 'vib', T('Стіки'), ['', T('і вібрація')]]);
+  // Apple TV: стіки й вібрація телефона там ні до чого (23.12, Юрій)
+  if(H.platform === 'tvos') tiles.pop();
+  // кнопки на екрані є лише на телефоні й планшеті (на Apple TV грають геймпадом)
+  if(H.platform !== 'tvos') tiles.splice(tiles.length - 1, 0, ['data-act="layout" data-arg="map"', 'pad', T('Джойстик'), ['', T('на екрані')]]);
   if(!H.admin) tiles.push(['data-tab="psn"', 'psn', T('Мій PSN'), psn]);
   if(native) tiles.push(['data-act="gtamap"', 'map', T('Карта GTA VI'), ['', T('усі позначки')]]);   // 173: карта й поза грою (181: і власнику)
   if(!H.admin){
-    if(document.body.classList.contains('friends')) tiles.push(['data-tab="friends"', 'gift', T('Друзі'), ['', T('і подарунки')]]);
+    if(document.body.classList.contains('friends')) {
+      tiles.push(['data-tab="friends"', 'duo', T('Друзі'), ['', T('хто грає')]]);
+      if(fFeat('gifts') && native && native.page) tiles.push(['data-act="giftgame"', 'gift', T('Подарувати'), ['', T('гру другу')]]);   // 195: подарунок одразу з головної
+    }
     // 146: чат з підтримкою в самій програмі (webapp/support.html), без переходу в Telegram
     tiles.push(['data-act="support"', 'help', T('Підтримка'), H.support && H.support.unread ? ['wait', T('нових: ') + H.support.unread] : ['', T('чат у програмі')]]);
   }
@@ -1641,6 +1652,7 @@ function renderBook(){
   $('tabMine').textContent = T('Мої броні') + (B.mine.length ? ' (' + B.mine.length + ')' : '');
   $('pNew').classList.toggle('hidden', bookTab !== 'new'); $('pMine').classList.toggle('hidden', bookTab !== 'mine');
   const full = B.openCount >= B.limit, closed = B.closed;
+  $('bkGift').classList.toggle('hidden', !!closed || !fFeat('gifts') || !(native && native.page));
   $('fullNote').classList.toggle('hidden', !(full || closed)); $('picker').classList.toggle('hidden', full || closed);
   $('fullText').innerHTML = closed ? T('Зараз тривають технічні роботи, бронювання тимчасово закрите. Спробуй трохи пізніше.')
     : T('У тебе вже <b>{0} з {1}</b> броней — це максимум. Нову можна додати після гри або якщо скасуєш одну з наявних у вкладці «Мої броні».', B.openCount, B.limit);
@@ -2389,13 +2401,20 @@ function gtaGroup(k){
   return 4;
 }
 const GTA_GROUPS = [T('Курки й бампери'), T('Кнопки ✕ ○ □ △'), T('Стіки (натиснути)'), T('Стрілки'), T('Комбінації та інше')];
+// Apple TV: як грати пультом і геймпадом (TVGameViewController.watchRemotes)
+const TV_HELP = [T('Пульт Apple TV у грі'), [
+  [['◀ ▶ ▲ ▼'], T('Клік по краю сенсора або свайп — стрілки приставки')],
+  [[T('Центр')], T('Клік у центрі сенсора — ✕ (вибрати)')],
+  [['⏯\uFE0E'], T('Кнопка «Відтворити» — ○ (назад)')],
+  [[T('Назад')], T('Меню AnyPlay: кнопки PS, Options, △, □, якість і «Вийти з гри»')],
+  [[T('Геймпад')], T('Для самої гри підключи геймпад PlayStation чи Xbox у Налаштуваннях Apple TV → Пульти й пристрої. Меню AnyPlay на геймпаді: Create і Options разом')]]];
 function helpCard(title, rows){
   return '<div class="hcard"><p class="cap">' + esc(title) + '</p>' + rows.map(r => '<div class="hrow"><span class="hk">' + r[0].map(keyChip).join('') + '</span><span class="ht">' + esc(r[1]) + '</span></div>').join('') + '</div>';
 }
 function renderGta(){
   const el = $('helpBody'); if(!el) return;
   let h = '<div class="hseg">' + segHtml('gg', ['GTA VI', 'GTA V', T('Приставка')], ['gta6', 'gta5', 'ps'].indexOf(gtaGame)) + '</div>';
-  if(gtaGame === 'ps') h += '<div class="hgrid">' + HELP.concat(APPLE ? [KEYS_IOS] : []).map(c => helpCard(c[0], c[1])).join('') + '</div>';
+  if(gtaGame === 'ps') h += '<div class="hgrid">' + (H.platform === 'tvos' ? [TV_HELP, HELP[0], HELP[1]] : HELP.concat(APPLE ? [KEYS_IOS] : [])).map(c => helpCard(c[0], c[1])).join('') + '</div>';
   else {
     const modes = GTA[gtaGame]; if(gtaMode >= modes.length) gtaMode = 0;
     h += '<div class="hseg">' + segHtml('gm', modes.map(m => m[0]), gtaMode) + '</div>';
@@ -2486,6 +2505,8 @@ const QDEF = {auto: true, level: 1, name: T('Авто: Оптимальна'), l
   {title: T('Оптимальна'), hint: T('720p, 60 кадрів/с: підходить більшості')}, {title: T('Максимальна'), hint: T('1080p, 60 кадрів: потрібен швидкий Wi-Fi')}]};
 let Q = null;
 function qInfo(){ const x = nativeJson('quality'); return x && x.levels ? x : (Q || QDEF); }
+// від найнижчої: на телефонах «Мінімальна» (360p) має номер 3, бо 0…2 уже збережені у людей
+function qOrder(q){ return Array.isArray(q.order) ? q.order.filter(i => q.levels[i]) : q.levels.map((l, i) => i); }
 function loadQuality(){ renderQuality(); show('quality'); }
 // ── кольори картинки (на телефоні: обробка відеокартою, див. AnyPlayPicture.kt) ──
 const PIC = [['brightness', T('Яскравість'), T('темніше або світліше, коли гра надто темна')], ['contrast', T('Контраст'), T('різниця між світлим і темним')],
@@ -2554,7 +2575,7 @@ function renderQuality(){
   renderHud();
   Q = qInfo();
   const items = (Q.noAuto ? [] : [{c: -1, t: T('Авто (радимо)'), s: T('програма сама підбирає якість під твій інтернет') + (Q.auto ? T(', зараз: ') + Q.levels[Q.level].title : '')}])
-    .concat(Q.levels.map((l, i) => ({c: i, t: l.title, s: l.hint})));
+    .concat(qOrder(Q).map(i => ({c: i, t: Q.levels[i].title, s: Q.levels[i].hint})));
   const cur = Q.auto ? -1 : Q.level;
   $('qList').innerHTML = items.map(x => '<button type="button" class="opt' + (x.c === cur ? ' on' : '') + '" data-q="' + x.c + '"><span><span class="ot">' + esc(x.t)
     + '</span><span class="small">' + esc(x.s) + '</span></span><i></i></button>').join('');
@@ -2575,7 +2596,7 @@ function renderFit(){
   box.querySelectorAll('[data-fit]').forEach(b => b.onclick = () => { haptic(); nativeJson('setFit', b.dataset.fit); renderFit(); });
 }
 function setQuality(c, force){
-  const cur = Q.auto ? -1 : Q.level; if(c === cur && !force) return;
+  const cur = Q.auto ? -1 : Q.level; if(c === cur && !force && !Q.weak) return;
   haptic();
   const x = nativeJson('setQuality', c);
   Q = x && x.levels ? x : Object.assign({}, Q, {auto: c < 0, level: c < 0 ? Q.level : c, name: c < 0 ? T('Авто: ') + Q.levels[Q.level].title : Q.levels[c].title});
@@ -2619,8 +2640,9 @@ async function netTest(){
   if(net === me) net = null;
   $('netBtn').textContent = T('Перевірити інтернет');
   if(me.stop || !(res.down > 0)){ if(me.stop) netRows(res); return; }
-  netRec = res.down >= 30 ? 2 : res.down >= 15 ? 1 : 0;
-  const name = Q && Q.levels ? Q.levels[netRec].title : QDEF.levels[netRec].title;
+  const lvls = (Q && Q.levels ? Q : QDEF).levels;
+  netRec = res.down >= 30 ? 2 : res.down >= 15 ? 1 : res.down < 7 && lvls[3] ? 3 : 0;
+  const name = lvls[netRec].title;
   $('netRes').innerHTML = T('<p class="lead">Швидкість ') + num(res.down, res.down < 10 ? 1 : 0) + T(' Мбіт/с, затримка ') + (res.ping > 0 ? num(res.ping, 0) : '?') + T(' мс.</p>')
     + T('<div class="row"><span><span class="t">Підійде</span><span class="s">за швидкістю завантаження</span></span><span class="chip ok">') + esc(name) + '</span></div>';
   $('netApply').classList.remove('hidden');
@@ -2793,7 +2815,8 @@ $('frShare').onclick = () => { haptic(); fShare(); };
 $('frCopy').onclick = () => { if(F && F.me && F.me.code) copy(F.me.code); };
 $('frAddGo').onclick = fAdd;
 $('frAdd').addEventListener('keydown', e => { if(e.key === 'Enter') fAdd(); });
-$('frGifts').onclick = () => { haptic(); if(native && native.page) native.page('/app/book.html#gift'); };
+function giftGame(){ haptic(); if(native && native.page) native.page('/app/book.html#giftbook'); }   // 195: бронювання одразу в режимі «Подарувати другу»
+$('frGifts').onclick = giftGame;
 
 // ── 172: карта GTA VI: сайт gta6map.io без змін поверх меню; створюється раз, далі лише ховається.
 // Мова сайту як у програмі; української на сайті немає: відкриваємо російську, а програма (Android, iPhone) додає в рамку
@@ -2980,8 +3003,8 @@ function pmRender(){
         : T('Пересувай кнопки, змінюй їхній розмір, додавай «Постріл», «Машина» та інші. Якщо телефон лежить горизонтально й підключено геймпад через Bluetooth, кнопки ховаються самі; вертикально вони завжди на екрані.'))
     + '</p><div class="actions"><button type="button" class="btn" data-act="layout" data-arg="map">' + (APPLE ? T('Джойстик') : T('Джойстик: які кнопки')) + '</button>' + (APPLE ? '' : T('<button type="button" class="btn ghost" data-act="layout">Розташування</button>'))
     + '<button type="button" class="btn ghost" data-act="controls">' + (G.controls === false ? T('Показати кнопки') : T('Сховати кнопки')) + '</button></div>'
-    + (APPLE ? T('<div class="setrow"><div class="top2"><span class="t">Кнопка PS на геймпаді</span></div><span class="small">Меню приставки можна відкрити й без налаштувань: натисни Create + Options разом, далі «Кнопка PS». Щоб кнопка PS на геймпаді теж працювала на приставці, віддай її програмі в Налаштуваннях iPad (ігровий контролер, кнопка Home).</span>')
-      + T('<div class="actions"><button type="button" class="btn ghost sm" data-act="psSettings">Відкрити налаштування</button></div></div>') : '')
+    + (!APPLE ? '' : G.psPad === 'app' ? T('<div class="setrow"><div class="top2"><span class="t">Кнопка PS на геймпаді</span></div><span class="small">Передано AnyPlay: кнопка PS відкриває меню приставки.</span></div>') : T('<div class="setrow"><div class="top2"><span class="t">Кнопка PS на геймпаді</span></div><span class="small">Меню приставки завжди можна відкрити так: Create + Options разом, далі «Кнопка PS». Щоб працювала й кнопка PS на геймпаді, увімкни геймпад, натисни «Відкрити налаштування» і в розділі кнопки Home додай AnyPlay до списку програм.</span>')
+      + T('<div class="actions"><button type="button" class="btn ghost sm" data-act="psSettings">Відкрити налаштування</button></div></div>'))
     + (G.controls === false ? '' : ahBox())
     + T('<p class="cap" style="margin-top:16px">Стіки й вібрація</p>') + feelBox();
   else if(pmSel === 'exit') h = T('<p class="cap bad">Вийти з гри</p><p class="lead">Трансляція закриється, але час гри йтиме далі.')
@@ -3180,7 +3203,8 @@ function liveWire(){
 }
 function pmEnd(){ return Math.round((Date.now() / 1000 + G.left) / 60) * 60; }
 function pmTick(){
-  const g = nativeJson('info'); if(g) G = g;
+  const g = nativeJson('info'), ps = G.psPad; if(g) G = g;
+  if(pmSel === 'controls' && MODE === 'menu' && G.psPad !== ps) pmRender();   // 195: кнопку PS щойно передали програмі в налаштуваннях iPad
   $('pmLeft').textContent = G.left >= 0 ? T('Лишилось ') + dur(G.left) + T(', гра до ') + hm(pmEnd()) : '';
   const parts = [];
   if(typeof G.loss === 'number') parts.push(T('Втрати ') + num(G.loss * 100, 1) + '%');
@@ -3266,7 +3290,13 @@ document.addEventListener('click', e => {
 // ── запуск ──
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-tab]'); if(!t) return;
-  if(t.dataset.act === 'gtamap'){ haptic(); mapShow(); return; }
+  if(t.dataset.act === 'giftgame'){ giftGame(); return; }
+  if(t.dataset.act === 'gtamap'){
+    haptic();
+    // Apple TV: карта окремим екраном на повну роздільність, керування пультом (у рамці там скрипт керування не працює)
+    if(H.platform === 'tvos'){ const l = String(window.LANG || 'uk'), own = ['ru', 'pl', 'de', 'es', 'pt', 'fr', 'it', 'ja', 'ko']; act('gtamap', 'https://gta6map.io/' + (l === 'uk' ? 'ru' : own.includes(l) ? l : '')); return; }
+    mapShow(); return;
+  }
   if(t.dataset.act === 'support'){ haptic(); if(native && native.page) native.page('/app/support.html'); else act('bot'); return; }
   if(t.dataset.act){ haptic(); act(t.dataset.act, t.dataset.arg); }
   else if(t.dataset.tab){ haptic(); goTab(t.dataset.tab, t.dataset.sub); }

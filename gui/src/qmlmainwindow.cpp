@@ -82,6 +82,7 @@ extern "C" {
 #include <QProcessEnvironment>
 #include <QtGlobal>
 #include <algorithm>
+#include <utility>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -2315,7 +2316,7 @@ static void anyplay_display_referred(struct pl_frame *frame)
 //    перерахунку гами (anyplay_display_referred, 108), і на моніторі ноутбука з гамою 2,2 середні тони
 //    світліші, ніж на телевізорі з гамою 2,4, — звідси «блідо й тьмяно». Повний перерахунок (1,09) давав
 //    скарги «темно» у 107, тож беремо половину шляху;
-//  - насиченість ×1,06: телевізори у звичайному режимі трохи підсилюють колір, без кислотності;
+//  - насиченість ×1,12 (до 195 було 1,06): соковитіше, як телевізор у звичайному режимі, але ще без кислотності;
 //  - контраст і теплота без змін.
 // Яскравість міняє гаму (світлішають і темнішають середні тони, біле лишається білим і не пересвічується),
 // контраст тягне навколо середньо-сірого, теплота зсуває колірну температуру.
@@ -2328,7 +2329,7 @@ static struct pl_color_adjustment anyplayColorAdjustment(int brightness, int con
     const float sat = qBound(-100, saturation, 100) / 100.0f;
     const float w = qBound(-100, warmth, 100) / 100.0f;
     static const float kBaseGamma = 1.0f / 1.045f;
-    static const float kBaseSaturation = 1.06f;
+    static const float kBaseSaturation = 1.12f;
     adj.gamma *= kBaseGamma * std::pow(2.0f, b * 0.6f);
     const float gain = 1.0f + c * 0.35f;
     adj.brightness = adj.brightness * gain + 0.5f * (1.0f - gain);
@@ -2584,6 +2585,24 @@ static bool uses_fsrcnnx(PlaceboUpscaler upscaler)
 
 static constexpr float spatial_upscale_threshold = 1.2f;
 
+// AnyPlay 195: сила чіткості (параметр ap_sharp у FSR.glsl і Sharp.glsl) з повзунка «Чіткість» -100…100:
+// -100 — без підсилення, 0 — типова 0,7, 100 — найбільша, за якої ще немає ореолів навколо контурів
+static float anyplaySharpness(int v)
+{
+    static const float kBase = 0.7f;
+    const float t = qBound(-100, v, 100) / 100.0f;
+    return t < 0.0f ? kBase * (1.0f + t) : kBase + (1.0f - kBase) * t;
+}
+
+static void set_hook_sharpness(const struct pl_hook *hook, float value)
+{
+    if (!hook)
+        return;
+    for (int i = 0; i < hook->num_parameters; i++)
+        if (!qstrcmp(hook->parameters[i].name, "ap_sharp"))
+            hook->parameters[i].data->f = value;
+}
+
 static bool uses_custom_upscale_hook(PlaceboUpscaler upscaler)
 {
     return upscaler == PlaceboUpscaler::FSR || uses_fsrcnnx(upscaler);
@@ -2600,6 +2619,10 @@ static const struct pl_hook *select_spatial_hook(QmlMainWindow::VideoPreset pres
         return nullptr;
 
     switch (preset) {
+    // 195: чіткість FSR і без ШІ. Вона дешевша за важкий фільтр збільшення, тож її тягнуть і слабші ноутбуки
+    case QmlMainWindow::VideoPreset::Default:
+    case QmlMainWindow::VideoPreset::HighQuality:
+        return fsr_hook;
     case QmlMainWindow::VideoPreset::HighQualitySpatial:
         return upscale_factor >= spatial_upscale_threshold ? hook8 : fsr_hook;
     case QmlMainWindow::VideoPreset::HighQualityAdvancedSpatial:
@@ -2830,6 +2853,7 @@ QmlMainWindow::~QmlMainWindow()
     // User shader hooks hold a reference to the GPU (their descriptors destroy
     // buffers/textures via p->gpu), so they must be released before the GPU is.
     pl_mpv_user_shader_destroy(&fsr_hook);
+    pl_mpv_user_shader_destroy(&sharp_hook);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_8);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_16);
     if (render_backend == RenderBackend::Vulkan) {
@@ -3279,6 +3303,9 @@ void QmlMainWindow::logRenderStats()
         << " gpu_мс_сер/макс=" << gpu << " рендер_мс_сер/макс=" << cpu
         << " інтерфейс_перемальовано=" << t.quick_renders << " гра_ще_раз=" << t.repeat_renders
         << " інтерфейс_з_кадром=" << t.ui_coalesced
+        << " показ_мс_сер/макс=" << (t.delay_frames > 0 ? ms(t.delay_ms_sum / t.delay_frames) + QLatin1Char('/') + ms(t.delay_ms_max) : QStringLiteral("н/д"))
+        << " злив_черги=" << t.drained << " швидкий_відгук=" << (lowLatencyPresent() ? 1 : 0)
+        << " чіткість=" << picSharpness()
         << " вікно=" << width() << "x" << height() << " пікселів=" << px.width() << "x" << px.height()
         << " збільшення=" << QString::number(upscale, 'f', 2)
         << " екран_гц=" << qRound(displayRefreshRate())
@@ -5645,6 +5672,8 @@ renderer_backend_ready:
         pic_contrast.store(qBound(-100, anyplay_settings.value(QStringLiteral("anyplay/pic_contrast"), 0).toInt(), 100));
         pic_saturation.store(qBound(-100, anyplay_settings.value(QStringLiteral("anyplay/pic_saturation"), 0).toInt(), 100));
         pic_warmth.store(qBound(-100, anyplay_settings.value(QStringLiteral("anyplay/pic_warmth"), 0).toInt(), 100));
+        pic_sharpness.store(qBound(-100, anyplay_settings.value(QStringLiteral("anyplay/pic_sharpness"), 0).toInt(), 100));
+        quick_response.store(anyplay_settings.value(QStringLiteral("anyplay/quick_response"), true).toBool());
         // «Власна» обробка (вікна chiaki) більше не показується в AnyPlay: хто її обрав, переходить на «Висока
         // якість»; перед наступною грою рівень якості сам виставить свою обробку (AnyPlayCloud::applyRender)
         if (anyplay_settings.value(QStringLiteral("anyplay/custom_preset_migrated"), 0).toInt() < 110) {
@@ -5876,6 +5905,7 @@ renderer_backend_ready:
     pl_options_reset(this->renderparams_opts, &pl_render_high_quality_params);
     this->renderparams_changed = true;
     this->fsr_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSR.glsl"));
+    this->sharp_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/Sharp.glsl"));
     this->fsrcnnx_hook_8 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_8-0-4-1.glsl"));
     this->fsrcnnx_hook_16 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_16-0-4-1.glsl"));
 
@@ -7490,14 +7520,30 @@ void QmlMainWindow::render()
     if (bypass_frame_queue) {
         AVFrame *incoming = nullptr;
         bool reset_direct_frame = false;
+        qint64 incoming_arrival_us = 0;
         {
             QMutexLocker locker(&direct_frame_mutex);
             std::swap(incoming, direct_pending_frame);
+            incoming_arrival_us = direct_pending_arrival_us;
             reset_direct_frame = direct_frame_reset.fetchAndStoreRelaxed(0) != 0;
         }
         if (reset_direct_frame) {
             pl_unmap_avframe(placeboGpu(), &direct_frame);
             direct_frame = {};
+        }
+        direct_shown_arrival_us = 0;
+        // AnyPlay 195: у черзі показу назбирався зайвий кадр — цей не показуємо, і гра знову йде без зайвої затримки
+        if (incoming && !reset_direct_frame && direct_frame.num_planes > 0 && has_video && lowLatencyPresent()) {
+            const qint64 now_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+            if (queue_drain.shouldSkip(now_us, stream_interval_s * 1000000.0, refresh_interval_s * 1000000.0)) {
+                av_frame_free(&incoming);
+                withRenderStats([](RenderTick &t) { t.drained++; });
+                // щоб «рівний темп показу» не поставив на це місце повтор попереднього кадру
+                steady_last_kick_us.storeRelease(now_us + static_cast<qint64>(stream_interval_s * 500000.0));
+                finalize_render();
+                schedulePostSwapchainRecreateRefresh();
+                return;
+            }
         }
         if (!incoming && direct_frame.num_planes > 0 && stream_session_active.loadAcquire() != 0)
             withRenderStats([](RenderTick &t) { t.repeat_renders++; });   // AnyPlay 121: той самий кадр гри ще раз
@@ -7516,6 +7562,7 @@ void QmlMainWindow::render()
             } else {
                 anyplay_display_referred(&direct_frame);
                 noteShownFrame();   // новий кадр піде на екран у цьому проході
+                direct_shown_arrival_us = incoming_arrival_us;
             }
             av_frame_free(&incoming);
         }
@@ -7829,7 +7876,9 @@ void QmlMainWindow::render()
             deferred_swap_thread &&
             deferred_present_in_flight.loadAcquire() == 0;
         if (!use_deferred_swap) {
-            if (present) {
+            if (present && lowLatencyPresent()) {
+                throttleFramePresentation(0.0);   // 195: темп задає екран, не чекаємо
+            } else if (present) {
                 const double pace_multiplier = pending_overflow_waiting
                     ? 0.80
                     : (present_backpressure_active.loadAcquire() != 0 ? 0.90 : 1.0);
@@ -7979,6 +8028,16 @@ void QmlMainWindow::render()
             if (present && !async_present_completion) {
                 this->last_present_complete_us.storeRelease(present_complete_us);
                 notePresent(present_complete_us);
+                if (direct_shown_arrival_us > 0 && stream_session_active.loadAcquire() != 0) {
+                    const double delay_ms = qMax<qint64>(0, present_complete_us - direct_shown_arrival_us) / 1000.0;
+                    withRenderStats([delay_ms](RenderTick &t) {
+                        t.delay_frames++;
+                        t.delay_ms_sum += delay_ms;
+                        t.delay_ms_max = qMax(t.delay_ms_max, delay_ms);
+                    });
+                    queue_drain.notePresented(present_complete_us, present_complete_us - last_render_entry_us.loadAcquire(),
+                                              static_cast<double>(present_interval_us));
+                }
                 if (startup_video_visible_pending.loadAcquire() != 0) {
                     const quint64 startup_visibility_generation = startup_video_visible_generation.loadAcquire();
                     QMetaObject::invokeMethod(this, [this, startup_visibility_generation]() {
@@ -8319,7 +8378,19 @@ void QmlMainWindow::render()
                                                fsr_hook, fsrcnnx_hook_8, fsrcnnx_hook_16);
         }
     }
-    const struct pl_hook *active_hooks[] = {fsrcnnx_hook};
+    // 195: чіткість. FSR має її в собі; після ШІ-збільшення і без збільшення (екран 1080p) додаємо окремим проходом.
+    // «Проста» (дуже слабкий ноутбук) і «Своя» лишаються без неї
+    const float sharpness = anyplaySharpness(picSharpness());
+    const bool with_sharp = hint_frame && sharp_hook && sharpness > 0.0f && fsrcnnx_hook != fsr_hook
+        && video_preset != VideoPreset::Fast && video_preset != VideoPreset::Custom && stream_session_active.loadAcquire() != 0;
+    set_hook_sharpness(fsr_hook, sharpness);
+    set_hook_sharpness(sharp_hook, sharpness);
+    const struct pl_hook *active_hooks[2] = {};
+    int num_active_hooks = 0;
+    if (fsrcnnx_hook)
+        active_hooks[num_active_hooks++] = fsrcnnx_hook;
+    if (with_sharp)
+        active_hooks[num_active_hooks++] = sharp_hook;
     // AnyPlay 121: що саме малюємо — для рядка [anyplay-render] (потік рендеру пише, головний читає раз на 10 с)
     {
         QMutexLocker locker(&render_stats_mutex);
@@ -8331,9 +8402,11 @@ void QmlMainWindow::render()
                 render_log_upscale = qMin(fabsf(pl_rect_w(target_frame.crop)) / src_w, fabsf(pl_rect_h(target_frame.crop)) / src_h);
         }
     }
-    if (fsrcnnx_hook) {
+    if (num_active_hooks > 0) {
         params.hooks = active_hooks;
-        params.num_hooks = 1;
+        params.num_hooks = num_active_hooks;
+    }
+    if (fsrcnnx_hook) {
         switch (video_preset) {
         case VideoPreset::HighQualitySpatial:
             if (fsrcnnx_hook == fsr_hook)
@@ -8753,6 +8826,11 @@ QVariantMap QmlMainWindow::takePresentStats()
     out[QStringLiteral("presentGapMax")] = static_cast<int>(present_gap_max_us.fetchAndStoreRelaxed(0) / 1000);
     out[QStringLiteral("presentGaps")] = present_gaps.fetchAndStoreRelaxed(0);
     out[QStringLiteral("swapchainResets")] = swapchain_resets.fetchAndStoreRelaxed(0);
+    {
+        QMutexLocker locker(&render_stats_mutex);
+        const RenderTick t = std::exchange(render_tick_beat, RenderTick());
+        out[QStringLiteral("showMs")] = t.delay_frames > 0 ? t.delay_ms_sum / t.delay_frames : 0.0;   // 195
+    }
     out[QStringLiteral("steadyRepaints")] = steady_repaints.fetchAndStoreRelaxed(0);
     out[QStringLiteral("vrr")] = QVariant();   // з Vulkan на Windows і macOS надійно не дізнатись
     return out;
@@ -8765,6 +8843,7 @@ void QmlMainWindow::savePicture()
     s.setValue(QStringLiteral("anyplay/pic_contrast"), picContrast());
     s.setValue(QStringLiteral("anyplay/pic_saturation"), picSaturation());
     s.setValue(QStringLiteral("anyplay/pic_warmth"), picWarmth());
+    s.setValue(QStringLiteral("anyplay/pic_sharpness"), picSharpness());
     emit pictureChanged();
     scheduleUpdate(false, UpdateRequestReason::RenderRequested);
 }
@@ -8773,6 +8852,23 @@ void QmlMainWindow::setPicBrightness(int v) { v = qBound(-100, v, 100); if (pic_
 void QmlMainWindow::setPicContrast(int v) { v = qBound(-100, v, 100); if (pic_contrast.exchange(v) != v) savePicture(); }
 void QmlMainWindow::setPicSaturation(int v) { v = qBound(-100, v, 100); if (pic_saturation.exchange(v) != v) savePicture(); }
 void QmlMainWindow::setPicWarmth(int v) { v = qBound(-100, v, 100); if (pic_warmth.exchange(v) != v) savePicture(); }
+void QmlMainWindow::setPicSharpness(int v) { v = qBound(-100, v, 100); if (pic_sharpness.exchange(v) != v) savePicture(); }
+
+// AnyPlay 195: «Швидкий відгук» — кадр іде на екран одразу, як намальований. Без нього показ чекає рівного темпу
+// (throttleFramePresentation), хоча темп і так задає екран (вертикальна синхронізація): у моделі це зайві 8–15 мс
+void QmlMainWindow::setQuickResponse(bool on)
+{
+    if (quick_response.exchange(on) == on)
+        return;
+    QSettings().setValue(QStringLiteral("anyplay/quick_response"), on);
+    emit quickResponseChanged();
+}
+
+bool QmlMainWindow::lowLatencyPresent() const
+{
+    return quickResponse() && bypass_frame_queue && present_vsync_enabled && !vulkan_deferred_swap_enabled
+        && stream_session_active.loadAcquire() != 0;
+}
 
 void QmlMainWindow::resetPicture()
 {
@@ -8780,6 +8876,7 @@ void QmlMainWindow::resetPicture()
     pic_contrast.store(0);
     pic_saturation.store(0);
     pic_warmth.store(0);
+    pic_sharpness.store(0);
     savePicture();
 }
 
@@ -9223,9 +9320,11 @@ void QmlMainWindow::renderScreenCast(const struct pl_frame *source)
         if (rgba.size() == bytes && pl_buf_read(gpu, cast_buf, 0, rgba.data(), bytes))
             AnyPlayLive::tapScreenFrame(std::move(rgba), cast_w, cast_h, cast_us);
     }
+    const int64_t now = static_cast<int64_t>(chiaki_time_now_monotonic_us());
+    if (cast_failures >= 5 && now >= cast_retry_us)
+        cast_failures = 4;   // 195: одна невдала секунда не вимикає відео вікна до кінця гри
     if (!source || source->num_planes <= 0 || cast_failures >= 5)
         return;
-    const int64_t now = static_cast<int64_t>(chiaki_time_now_monotonic_us());
     int max_w = 0, max_h = 0;
     if (!AnyPlayLive::screenDue(now, &max_w, &max_h))
         return;
@@ -9236,8 +9335,10 @@ void QmlMainWindow::renderScreenCast(const struct pl_frame *source)
     const float scale = qMin(1.0f, qMin(max_w / out_w, max_h / out_h));
     const int w = qMax(64, static_cast<int>(out_w * scale)) & ~1, h = qMax(64, static_cast<int>(out_h * scale)) & ~1;
     auto failed = [this](const char *step) {
-        if (++cast_failures == 5)
-            qCWarning(chiakiGui).nospace() << "[anyplay-preview] live window video stopped at " << step << ", snapshots only";
+        if (++cast_failures == 5) {
+            cast_retry_us = static_cast<int64_t>(chiaki_time_now_monotonic_us()) + 10000000;
+            qCWarning(chiakiGui).nospace() << "[anyplay-preview] live window video stopped at " << step << ", snapshots only, next try in 10 s";
+        }
     };
     pl_fmt fmt = pl_find_named_fmt(gpu, "rgba8");
     if (!fmt || !(fmt->caps & PL_FMT_CAP_RENDERABLE) || !(fmt->caps & PL_FMT_CAP_HOST_READABLE)) {
@@ -9381,7 +9482,7 @@ void QmlMainWindow::setKeyHintsActive(bool on)
     key_hints_on = on;
     if (!key_hint_timer) {
         key_hint_timer = new QTimer(this);
-        key_hint_timer->setInterval(250);
+        key_hint_timer->setInterval(100);   // 24.12: ~10 разів на секунду (між повними переглядами — лише навколо підказок)
         connect(key_hint_timer, &QTimer::timeout, this, &QmlMainWindow::keyHintScanTick);
     }
     if (on) {
@@ -9407,6 +9508,20 @@ void QmlMainWindow::keyHintScanTick()
         return;   // попередній знімок ще розпізнається (або гра стоїть і нових кадрів нема)
     key_hint_inflight = true;
     key_hint_asked_ms = now;
+    // 24.12: увесь кадр — через раз (нові підказки, ~30 мс роботи), між ними — лише навколо показаних (~3 мс),
+    // щоб підказка біля предмета встигала за камерою
+    const bool full = key_hint_tracks.isEmpty() || (key_hint_tick++ % 2) == 0;
+    {
+        QMutexLocker lock(&key_hint_roi_mutex);
+        key_hint_roi_full = full;
+        key_hint_roi.clear();
+        if (!full) {
+            for (const KeyHintTrack &t : key_hint_tracks) {
+                const double mx = qMax(0.07, 4 * t.h), my = qMax(0.04, 2 * t.h);   // запас: камера могла зрушити підказку
+                key_hint_roi << QRectF(QPointF(t.gx0 - mx, t.y - t.h / 2 - my), QPointF(t.gx1 + mx, t.y + t.h / 2 + my));
+            }
+        }
+    }
     key_hint_request.storeRelease(1);
 }
 
@@ -9600,11 +9715,28 @@ void QmlMainWindow::pollKeyHintDownload()
         }, Qt::QueuedConnection);
     }
     const double vx0 = key_hint_video[0], vy0 = key_hint_video[1], vx1 = key_hint_video[2], vy1 = key_hint_video[3];
-    QThreadPool::globalInstance()->start([self, rgba, w, h, vx0, vy0, vx1, vy1]() {
+    bool full = true;
+    QVector<QRectF> roi_win;
+    {
+        QMutexLocker lock(&key_hint_roi_mutex);
+        full = key_hint_roi_full;
+        roi_win = key_hint_roi;
+    }
+    QThreadPool::globalInstance()->start([self, rgba, w, h, vx0, vy0, vx1, vy1, full, roi_win]() {
         std::vector<uint8_t> lum;
         AnyPlayKeyHintScanner::Luma(rgba->data(), w, h, w * 4, &lum);
+        // частки вікна → пікселі знімка
+        auto px = [&](double x) { return static_cast<float>((x - vx0) / qMax(1e-6, vx1 - vx0) * w); };
+        auto py = [&](double y) { return static_cast<float>((y - vy0) / qMax(1e-6, vy1 - vy0) * h); };
+        std::vector<APHintRect> roi;
+        for (const QRectF &r : roi_win) {
+            APHintRect a;
+            a.x0 = px(r.left()); a.x1 = px(r.right()); a.y0 = py(r.top()); a.y1 = py(r.bottom());
+            roi.push_back(a);
+        }
         std::vector<APHintUnknown> unknown;
-        const std::vector<APHintRow> found = AnyPlayKeyHintScanner::Scan(lum.data(), w, h, &unknown);
+        const std::vector<APHintRow> found = AnyPlayKeyHintScanner::Scan(lum.data(), w, h, full ? &unknown : nullptr,
+            full ? nullptr : &roi);
         // пікселі знімка → частки вікна
         auto wx = [&](double x) { return vx0 + (x / w) * (vx1 - vx0); };
         auto wy = [&](double y) { return vy0 + (y / h) * (vy1 - vy0); };
@@ -9622,14 +9754,18 @@ void QmlMainWindow::pollKeyHintDownload()
             row[QStringLiteral("y")] = wy(r.y);
             row[QStringLiteral("h")] = (2.0 * r.r / h) * (vy1 - vy0);
             row[QStringLiteral("weak")] = r.weak;
+            row[QStringLiteral("dim")] = r.dim;
+            row[QStringLiteral("plain")] = r.plain;
             row[QStringLiteral("score")] = min_score;
+            row[QStringLiteral("gx0")] = wx(r.glyphs.front().x - r.glyphs.front().r);
+            row[QStringLiteral("gx1")] = wx(r.glyphs.back().x + r.glyphs.back().r);
             rows << row;
         }
         QStringList unknown_text;
         for (const APHintUnknown &u : unknown)
             unknown_text << QStringLiteral("%1 %2 at %3,%4 grid=%5").arg(QString::fromStdString(u.nearest)).arg(u.score, 0, 'f', 2)
                                 .arg(qRound(u.x)).arg(qRound(u.y)).arg(QString::fromStdString(u.grid));
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, rows, unknown_text]() {
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, rows, unknown_text, full]() {
             if (!self)
                 return;
             self->key_hint_inflight = false;
@@ -9641,18 +9777,21 @@ void QmlMainWindow::pollKeyHintDownload()
                 }
             }
             if (self->key_hints_on)
-                self->applyKeyHintRows(rows);
+                self->applyKeyHintRows(rows, full);
         }, Qt::QueuedConnection);
     });
 }
 
-// Стійкість підказок (20.12: менше блимання й запізнення):
-// - дуже чіткий значок (збіг від 0,93) показується з першого знімка, звичайний — після двох;
-// - слабкий збіг (кадр стиснутий, значок в анімації) нову підказку не показує, лише втримує вже наявну;
-// - якщо в рядку знайшлась лише частина значків (R2 замість L2 R2), це та сама підказка, а не нова;
-// - підказка зникає після трьох промахів поспіль (~0,75 с), тож один невдалий знімок її не гасить.
+// Стійкість підказок. 24.12 (Юрій: «мерехтять, з'являються з затримкою, при крутінні камери пропадають»):
+// - кадр переглядається ~10 разів на секунду (через раз — увесь, між ними — лише навколо показаних підказок);
+// - чіткий значок показується з першого ж знімка; слабкий збіг (кадр стиснутий, значок в анімації чи розмитий,
+//   поки крутиш камеру) нову підказку не відкриває, лише втримує наявну;
+// - підказка живе 0,7 с після того, як її бачили востаннє, і весь цей час рухається з тією ж швидкістю,
+//   що й значок гри (камера крутиться — підказка їде слідом, а не зникає й не відстає);
+// - збіг з наявною підказкою — за тим самим набором кнопок поблизу з урахуванням швидкості;
+//   частина значків рядка (R2 замість L2 R2) — та сама підказка.
 // Клавіші беруться з розкладки щоразу (режим міг змінитись).
-void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
+void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
 {
     // 180: гра просить L2/R2 («ПОДНЯТЬ (L2)(R2)» біля штанги) — міні-гра, автоматика транспорту не має вмикати «Транспорт»
     if (session) {
@@ -9662,7 +9801,9 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
             if (row.value(QStringLiteral("weak")).toBool())
                 continue;
             const QStringList b = row.value(QStringLiteral("buttons")).toStringList();
-            triggers |= b.contains(QStringLiteral("L2")) || b.contains(QStringLiteral("R2"));
+            // 26.12: L2/R2 без кільця («ГАЗ (R2)» тощо) — звичайна підказка, автоматику транспорту вона не чіпає
+            triggers |= !row.value(QStringLiteral("plain")).toBool()
+                && (b.contains(QStringLiteral("L2")) || b.contains(QStringLiteral("R2")));
             // 20.12: риболовля — «СМАТЫВАТЬ (R по колу)», «ВЫВАЖИВАТЬ (‹L›)»
             activity |= b.contains(QStringLiteral("RSTICK_ROT")) || b.contains(QStringLiteral("LSTICK_ROT"))
                 || b.contains(QStringLiteral("LSTICK_LR"));
@@ -9678,31 +9819,54 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
                 return false;
         return true;
     };
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    constexpr qint64 KeepMs = 700;          // стільки підказка живе без нового підтвердження
+    constexpr qint64 PredictMaxMs = 300;    // ... і стільки з них рухається за значком (далі стоїть)
+    // де підказка зараз мала б бути, якщо рухається з тією ж швидкістю
+    auto predicted = [&](const KeyHintTrack &t, double *x, double *y) {
+        const double dt = qMin<qint64>(now - t.seen_ms, PredictMaxMs) / 1000.0;
+        *x = t.x + t.vx * dt;
+        *y = t.y + t.vy * dt;
+    };
     QList<bool> matched(key_hint_tracks.size(), false);
-    for (const QVariant &v : rows) {
+    // спершу чіткі рядки: вони важливіші за слабкі
+    QVariantList ordered;
+    for (const QVariant &v : rows)
+        if (!v.toMap().value(QStringLiteral("weak")).toBool())
+            ordered << v;
+    for (const QVariant &v : rows)
+        if (v.toMap().value(QStringLiteral("weak")).toBool())
+            ordered << v;
+    for (const QVariant &v : ordered) {
         const QVariantMap row = v.toMap();
         const QStringList buttons = row.value(QStringLiteral("buttons")).toStringList();
         const QString sig = buttons.join(QLatin1Char('+'));
         const double x = row.value(QStringLiteral("x")).toDouble();
         const double y = row.value(QStringLiteral("y")).toDouble();
         const double h = row.value(QStringLiteral("h")).toDouble();
+        const double gx0 = row.value(QStringLiteral("gx0")).toDouble();
+        const double gx1 = row.value(QStringLiteral("gx1")).toDouble();
         const bool weak = row.value(QStringLiteral("weak")).toBool();
-        const bool sure = !weak && row.value(QStringLiteral("score")).toDouble() >= 0.93;
-        auto close_to = [&](const KeyHintTrack &t) { return qAbs(t.y - y) < qMax(0.02, t.h) && qAbs(t.x - x) < 0.08; };
+        // найближча підказка з тими самими кнопками (або частиною їх), з урахуванням руху
         int found = -1;
-        for (int i = 0; i < key_hint_tracks.size() && found < 0; i++)
-            if (!matched[i] && key_hint_tracks[i].sig == sig && close_to(key_hint_tracks[i]))
-                found = i;
-        // частина значків того самого рядка або, навпаки, рядок доповнився
-        for (int i = 0; i < key_hint_tracks.size() && found < 0; i++) {
-            KeyHintTrack &t = key_hint_tracks[i];
-            if (matched[i] || !close_to(t))
+        double best = 1e9;
+        for (int i = 0; i < key_hint_tracks.size(); i++) {
+            const KeyHintTrack &t = key_hint_tracks[i];
+            if (matched[i])
                 continue;
-            if (subset(buttons, t.buttons)) {
-                found = i;
-            } else if (!weak && subset(t.buttons, buttons)) {
-                t.sig = sig;
-                t.buttons = buttons;
+            const bool same = t.sig == sig || subset(buttons, t.buttons) || (!weak && subset(t.buttons, buttons));
+            if (!same)
+                continue;
+            double ex, ey;
+            predicted(t, &ex, &ey);
+            const double dt = (now - t.seen_ms) / 1000.0;
+            const double tol_x = 0.06 + 0.8 * dt, tol_y = qMax(0.025, 1.2 * t.h) + 0.5 * dt;
+            const double dx = qAbs(ex - x), dy = qAbs(ey - y);
+            if (dx > tol_x || dy > tol_y)
+                continue;
+            const double d = dx / tol_x + dy / tol_y + (t.sig == sig ? 0 : 0.5);
+            if (d < best) {
+                best = d;
                 found = i;
             }
         }
@@ -9712,32 +9876,61 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
             KeyHintTrack t;
             t.sig = sig;
             t.buttons = buttons;
+            t.x = x; t.y = y; t.h = h; t.gx0 = gx0; t.gx1 = gx1;
+            t.dim = v.toMap().value(QStringLiteral("dim")).toBool();
+            t.seen_ms = now;
             key_hint_tracks << t;
             matched << true;
-            found = key_hint_tracks.size() - 1;
-        } else {
-            matched[found] = true;
+            continue;
         }
+        matched[found] = true;
         KeyHintTrack &t = key_hint_tracks[found];
-        // підказки біля предметів рухаються разом з камерою: беремо нове місце одразу
-        t.x = x; t.y = y; t.h = h;
-        t.hits++;
-        t.misses = 0;
-        t.sure = t.sure || sure;
+        // знайшлась лише частина значків рядка (R2 замість L2 R2): рядок той самий, зсуваємо його за правим краєм
+        const bool part = t.sig != sig && subset(buttons, t.buttons);
+        const double move_x = part ? gx1 - t.gx1 : x - t.x, move_y = y - t.y;
+        if (!weak && t.sig != sig && subset(t.buttons, buttons)) {   // рядок доповнився
+            t.sig = sig;
+            t.buttons = buttons;
+        }
+        const qint64 dt = now - t.seen_ms;
+        if (dt >= 40 && dt <= 600) {   // швидкість значка (згладжена): камера крутиться
+            t.vx = 0.5 * t.vx + 0.5 * move_x * 1000.0 / dt;
+            t.vy = 0.5 * t.vy + 0.5 * move_y * 1000.0 / dt;
+        } else if (dt > 600) {
+            t.vx = t.vy = 0;
+        }
+        if (part) {
+            t.x += move_x;
+            t.gx0 += move_x;
+            t.gx1 = gx1;
+        } else {
+            t.x = x;
+            t.gx0 = gx0;
+            t.gx1 = gx1;
+        }
+        t.y = y;
+        t.h = h;
+        if (!weak && !part)
+            t.dim = v.toMap().value(QStringLiteral("dim")).toBool();
+        t.seen_ms = now;
     }
     for (int i = key_hint_tracks.size() - 1; i >= 0; i--) {
         if (matched.value(i))
             continue;
-        if (++key_hint_tracks[i].misses >= 3)
+        // у перегляді лише навколо підказок значок міг не потрапити в рамку: вирішує час, а не один промах
+        if (now - key_hint_tracks[i].seen_ms > KeepMs)
             key_hint_tracks.removeAt(i);
     }
+    Q_UNUSED(full);
     QVariantList out;
     for (const KeyHintTrack &t : key_hint_tracks) {
-        if ((t.hits < 2 && !t.sure) || !session)
+        if (!session)
             continue;
         // 20.12: гра просить прокрутити правим стіком (телефон, риболовля) — коліщатко й тачпад ведуть стік
         if (t.buttons.contains(QStringLiteral("RSTICK")))
             session->NoteScrollPrompt();
+        if (t.buttons.contains(QStringLiteral("DPAD_UD")) && !t.dim)   // бінокль: коліщатко змінює масштаб
+            session->NoteDpadPrompt();
         // риболовля («СМАТЫВАТЬ (R по колу)» або поруч «ВЫВАЖИВАТЬ (‹L›)»): коліщатко крутить стік по колу
         if (t.buttons.contains(QStringLiteral("RSTICK_ROT")) || t.buttons.contains(QStringLiteral("LSTICK_LR")))
             session->NoteReelPrompt();
@@ -9753,11 +9946,19 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows)
         if (keys.isEmpty())
             continue;
         QVariantMap m;
-        m[QStringLiteral("x")] = t.x;
-        m[QStringLiteral("y")] = t.y;
+        double ex, ey;
+        predicted(t, &ex, &ey);   // поки значок не підтверджено (розмитий), підказка їде за ним
+        m[QStringLiteral("x")] = ex;
+        m[QStringLiteral("y")] = ey;
         m[QStringLiteral("h")] = t.h;
         m[QStringLiteral("keys")] = keys;
         m[QStringLiteral("buttons")] = t.buttons;
+        // клавіша стоїть праворуч від значка, коли ліворуч їй нема місця: бокове меню карти (хрестовина) і верхня
+        // смуга вкладок «… ПРОГРЕСС (R1)»
+        const bool tabs_end = ey < 0.09 && t.buttons.size() == 1
+            && (t.buttons.first() == QLatin1String("R1") || t.buttons.first() == QLatin1String("R2"));
+        m[QStringLiteral("right")] = ex < 0.08 || tabs_end ? ex + (t.gx1 - t.x) : -1.0;
+        m[QStringLiteral("dim")] = t.dim;   // дія в грі зараз недоступна (кнопка сіра)
         out << m;
     }
     if (out != key_hints) {

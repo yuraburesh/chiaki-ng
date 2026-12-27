@@ -44,6 +44,29 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
 	static let mapLoader = "(function(){try{if(location.hostname!=='gta6map.io'||window.__anyplayLoad)return;var n=String(window.name||'').split('|');if(n[0]!=='anyplay'||!/^https:\\/\\/[^\\/]+$/.test(n[2]||''))return;window.__anyplayLoad=1;var lang=(n[1]||'uk').replace(/[^a-zA-Z-]/g,''),go=function(){var s=document.createElement('script');s.src=n[2]+'/app/gta6map/control.js?lang='+lang+'&host=mobile&api='+encodeURIComponent(n[2])+'&v='+Math.floor(Date.now()/36e5);(document.head||document.documentElement).appendChild(s)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()}catch(e){}})();"
 
+	/** 195: правила WebKit, що не пускають рекламні мережі (той самий список, що в anyplaycloud.cpp і AnyPlayWeb.kt).
+	 *  WebKit не вміє «або» в url-filter, тож правило на кожну адресу. Збираються раз, далі з кешу WebKit. */
+	static let adHosts = ["googlesyndication.com", "doubleclick.net", "googleadservices.com", "googletagservices.com",
+		"adtrafficquality.google", "fundingchoicesmessages.google.com", "adservice.google.com",
+		"amazon-adsystem.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com",
+		"pubmatic.com", "rubiconproject.com", "openx.net", "casalemedia.com", "moatads.com", "media.net",
+		"ezoic.net", "ezojs.com", "gumgum.com", "33across.com", "sharethrough.com", "teads.tv", "yieldmo.com",
+		"adsrvr.org", "smartadserver.com", "id5-sync.com", "quantserve.com", "scorecardresearch.com"]
+	static var adRules: WKContentRuleList?
+	static func withAdBlock(_ use: @escaping (WKContentRuleList) -> Void)
+	{
+		if let l = adRules { use(l); return }
+		let rules = adHosts.map { h -> [String: Any] in
+			let esc = h.replacingOccurrences(of: ".", with: "\\.")
+			return ["trigger": ["url-filter": "^https?://[^/]*" + esc + "[:/]"], "action": ["type": "block"]]
+		}
+		guard let data = try? JSONSerialization.data(withJSONObject: rules), let json = String(data: data, encoding: .utf8) else { return }
+		WKContentRuleListStore.default()?.compileContentRuleList(forIdentifier: "anyplay-map-ads-1", encodedContentRuleList: json) { list, err in
+			guard let list = list else { NSLog("[anyplay] ad rules: %@", String(describing: err)); return }
+			DispatchQueue.main.async { adRules = list; use(list) }
+		}
+	}
+
 	init(page: String, transparent: Bool, host: WebHost?)
 	{
 		self.host = host
@@ -57,6 +80,8 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 		uc.addUserScript(WKUserScript(source: WebPage.shim(initial: WebPage.state(host)), injectionTime: .atDocumentStart, forMainFrameOnly: true))
 		// 172: у рамку з сайтом карти gta6map.io (рамка з ім'ям anyplay|мова|сервер) додаємо скрипт керування з сервера AnyPlay
 		uc.addUserScript(WKUserScript(source: WebPage.mapLoader, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+		// 195: реклама сайту карти (Google AdSense: на весь екран, смуга внизу) не завантажується зовсім
+		WebPage.withAdBlock { list in uc.add(list) }
 		// 133: на iPad сторінка в 1,5 раза більша через meta viewport (сторінка вважає екран вужчим, а iPad
 		// збільшує її на весь екран). pageZoom тут не годиться: розмітка лишалась на повну ширину і вилазила за край
 		if UIDevice.current.userInterfaceIdiom == .pad

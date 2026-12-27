@@ -49,7 +49,14 @@ Item {
         if (webUrl !== "") api.setWatching(code);   // поки дивимось, програма питає, чи не передають нам гру
     }
     function gift(f) { openWeb(api.webUrl("book.html") + (f ? "#gift=" + f.id : "#gift"), f ? qsTr("Подарунок: %1").arg(f.name) : qsTr("Подарунки"), false); }
-    onVisibleChanged: { if (visible) { api.loadFriends(); api.loadConfig(); } else webUrl = ""; }
+    // 195: бронювання одразу в режимі «Подарувати другу»; «Назад» повертає туди, звідки прийшли
+    signal giftClosed()
+    property bool giftPage: false
+    function giftGame() {
+        openWeb(api.webUrl("book.html") + "#giftbook", qsTr("Подарувати гру другу"), false);
+        giftPage = webUrl !== "";
+    }
+    onVisibleChanged: { if (visible) { api.loadFriends(); api.loadConfig(); } else { webUrl = ""; giftPage = false; } }
     onWebUrlChanged: if (webUrl === "") api.setWatching("")
     Timer { interval: 30000; repeat: true; running: fr.visible && fr.webUrl === ""; onTriggered: fr.api.loadFriends() }
 
@@ -102,9 +109,10 @@ Item {
         sourceComponent: AnyPlayWebPage {
             url: fr.webUrl
             title: fr.webTitle
+            backText: fr.giftPage ? qsTr("← Назад") : qsTr("← Друзі")
             allowMic: fr.webMic
             contentWidth: fr.cw
-            onBack: fr.webUrl = ""
+            onBack: { fr.webUrl = ""; if (fr.giftPage) { fr.giftPage = false; fr.giftClosed(); } }
             onMoved: (u) => fr.api.setWatching(fr.codeOf(u))
         }
     }

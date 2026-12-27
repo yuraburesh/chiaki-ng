@@ -326,6 +326,16 @@ void Forwarder::setPaceKbps(int kbps)
 	pace_kbps_.store((std::max)(2000, kbps));
 }
 
+void Forwarder::hold(int ms)
+{
+	hold_until_us_.store(nowUs() + static_cast<int64_t>(ms) * 1000);
+}
+
+bool Forwarder::holding() const
+{
+	return nowUs() < hold_until_us_.load(std::memory_order_relaxed);
+}
+
 void Forwarder::setVideoOn(bool on)
 {
 	video_on_.store(on);
@@ -450,6 +460,12 @@ void Forwarder::handleVideo(Item &it)
 	if(!has_slice)
 		return;
 	const int64_t now = nowUs();
+	if(holding())
+	{
+		frames_skipped.fetch_add(1, std::memory_order_relaxed);
+		waiting_key.store(true);
+		return;
+	}
 	// віртуальна черга пейсера: скільки ще не вийшло в мережу при нашій межі швидкості
 	const double bytes_per_us = pace_kbps_.load(std::memory_order_relaxed) * 1000.0 / 8.0 / 1e6;
 	if(vq_us_)
@@ -916,6 +932,7 @@ void Peer::addVideo(const std::string &mid, Codec codec, const std::string &fmtp
 	Out o;
 	o.track = track;
 	o.cfg = cfg;
+	o.codec = codec;
 	out_[mid] = o;
 }
 
@@ -1105,6 +1122,8 @@ void Peer::sendVideo(const std::vector<uint8_t> &au, int64_t captureUs, const ch
 	if(!start || captureUs < start)
 		start = captureUs;
 	const double sec = static_cast<double>(captureUs - start) / 1e6;
+	it->second.cap_us = captureUs;
+	it->second.last_us = nowUs();
 	try
 	{
 		it->second.track->sendFrame(reinterpret_cast<const rtc::byte *>(au.data()), au.size(),
@@ -1151,6 +1170,23 @@ void Peer::keepAudioAlive(int64_t idleUs)
 		if(!o.audio || !o.track || !o.track->isOpen() || now - o.last_us < idleUs)
 			continue;
 		sendAudio(kv.first, kSilence, sizeof(kSilence), 960);
+	}
+}
+
+void Peer::keepVideoAlive(int64_t idleUs)
+{
+	// NAL-заповнювач (filler data): тип 12 у H.264, тип 38 у H.265; спереду його довжина, як у звичайних кадрах
+	static const std::vector<uint8_t> kFill264 = { 0, 0, 0, 3, 0x0C, 0xFF, 0x80 };
+	static const std::vector<uint8_t> kFill265 = { 0, 0, 0, 4, 0x4C, 0x01, 0xFF, 0x80 };
+	const int64_t now = nowUs();
+	for(auto &kv : out_)
+	{
+		Out &o = kv.second;
+		if(o.audio || !o.track || !o.track->isOpen() || now - o.last_us < idleUs)
+			continue;
+		// час трохи більший за останній кадр, але менший за наступний справжній: ні стрибка, ні кадру «з минулого»
+		const int64_t cap = o.cap_us ? o.cap_us + 1000 : now - 1000000;
+		sendVideo(o.codec == Codec::H265 ? kFill265 : kFill264, cap, kv.first.c_str());
 	}
 }
 

@@ -162,6 +162,7 @@ class StreamSession : public QObject
 	Q_OBJECT
 	Q_PROPERTY(QString host READ GetHost CONSTANT)
 	Q_PROPERTY(bool connected READ GetConnected NOTIFY ConnectedChanged)
+	Q_PROPERTY(int networkRttMs READ GetNetworkRttMs NOTIFY ConnectedChanged)	// 195: дорога до приставки й назад, мс
 	Q_PROPERTY(double measuredBitrate READ GetMeasuredBitrate NOTIFY MeasuredBitrateChanged)
 	// AnyPlay: false, поки чесного виміру ще немає (перші секунди гри): індикатор замість числа пише «вимірюю»
 	Q_PROPERTY(bool measuredBitrateReady READ GetMeasuredBitrateReady NOTIFY MeasuredBitrateReadyChanged)
@@ -439,6 +440,7 @@ class StreamSession : public QObject
 		int GetFramesLost()		{ return frames_lost; }
 		// AnyPlay К14: скільки разів просили ключовий кадр і скільки помилок декодера (від початку гри)
 		quint32 GetIdrRequestsTotal();
+		int GetNetworkRttMs() const;	// 195: дорога до приставки й назад, мс (виміряно на старті гри); -1 — невідомо
 		quint32 GetDecodeErrorsTotal();
 		// AnyPlay: декодер зламав картинку — просимо ключовий кадр (з будь-якого потоку)
 		void ReportVideoCorrupt(const char *reason, bool decoder_error);
@@ -474,6 +476,7 @@ class StreamSession : public QObject
 		// 180: на екрані підказка гри з L2/R2 (міні-гра) — автоматика транспорту не вмикає «Транспорт»
 		void NoteTriggerPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteTriggerPrompt(); }
 		void NoteScrollPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteScrollPrompt(); }
+		void NoteDpadPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteDpadPrompt(); }
 		void NoteReelPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteReelPrompt(); }
 		void NoteActivityPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteActivityPrompt(); }
 		// «Підказки клавіш»: назви всіх клавіш для кнопки геймпада в поточному режимі («Ctrl», «Backspace»), порожньо — нема

@@ -147,13 +147,34 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           mkdir -p "$GITHUB_WORKSPACE/shots"
           N=1
-          for STATE in login nobooking wait play other menu; do
+          # «стан мова [додаткові аргументи]»: сторінка програми — web, web:<вкладка>, web:ok (натискання OK);
+          # рідні екрани — login, nobooking, wait, play, other, menu; -tvfit — спосіб масштабу сторінки
+          while read -r STATE L EXTRA; do
+            [ -n "$STATE" ] || continue
             xcrun simctl terminate "$UDID" com.any.play.tv 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.any.play.tv -demo "$STATE" -AppleLanguages "(uk)" -AppleLocale uk_UA
-            sleep 8
-            xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$N-$STATE.png"
+            xcrun simctl launch "$UDID" com.any.play.tv -demo "$STATE" -AppleLanguages "($L)" -AppleLocale "$L" $EXTRA
+            sleep 10
+            TAGX="$(echo "$EXTRA" | tr -cd 'a-z')"
+            xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$(printf %02d $N)-${STATE//:/-}-$L${TAGX:+-$TAGX}.png"
             N=$((N+1))
-          done
+          done <<'SHOTS'
+          web uk
+          web uk -tvfit x2
+          web uk -tvfit transform
+          web:k-right-right uk
+          web:k-up-right-down uk
+          web:k-nextTab-nextTab uk
+          web:ok uk
+          web ru
+          web en
+          web pl
+          web:book uk
+          web:wallet uk
+          web:profile uk
+          login uk
+          nobooking ru
+          menu ru
+          SHOTS
           ls -la "$GITHUB_WORKSPACE/shots"
       - name: Реліз
         if: always()

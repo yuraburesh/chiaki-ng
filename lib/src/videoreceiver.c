@@ -331,6 +331,8 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 		const bool was_wanted = video_receiver->idr.wanted;
 		const bool was_seen_key = video_receiver->idr.seen_key;
 		const uint64_t now_ms = chiaki_time_now_monotonic_ms();
+		if(!was_wanted) // measured before the stream starts; below 2 ms it is only the fallback value
+			chiaki_idr_policy_set_rtt(&video_receiver->idr, video_receiver->session->rtt_us >= 2000 ? video_receiver->session->rtt_us / 1000 : 0);
 		const bool pass = chiaki_idr_policy_frame(&video_receiver->idr, now_ms, frame_type, &send_idr);
 		const uint64_t waited_ms = video_receiver->idr_wait_since_ms ? now_ms - video_receiver->idr_wait_since_ms : 0;
 		const uint32_t held_frames = video_receiver->idr.held_frames;

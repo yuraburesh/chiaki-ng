@@ -92,6 +92,15 @@ Rectangle {
         home.view = "friends";
         if (friendsLoader.item) { friendsLoader.item.watch(f); home.wantWatch = false; }
     }
+    // 195: «Подарувати гру другу» з головної й бронювання: сторінка сервера у вкладці «Друзі», «Назад» повертає сюди
+    readonly property bool canGift: home.friendsOn && homeLive.featGifts && !home.overGame && cloud.webEngine === true
+    property bool wantGift: false
+    property string giftFrom: ""
+    function giftGame() {
+        home.giftFrom = home.view; home.wantGift = true;
+        home.view = "friends";
+        if (friendsLoader.item) { friendsLoader.item.giftGame(); home.wantGift = false; }
+    }
     // 186: ефіри «для всіх у AnyPlay» (без тих друзів, що вже показані вище) — тиха плашка на головній
     readonly property var publicLive: homeLive.publicRooms.filter(r => !home.liveFriends.some(f => f.live && f.live.code === r.code))
     function watchPublic(r) {
@@ -330,36 +339,9 @@ Rectangle {
     // 167: одна сторінка «Відео наживо» на всю панель. Картки приставок перестворюються з кожним оновленням,
     // а сторінка лише переїжджає в нове місце (без перезавантаження й нового підключення) — екран не мерехтить.
     Item { id: liveParking; visible: false; width: 1; height: 1 }
-    // 14.12: «На весь екран» у відео — сторінка переїжджає на все вікно програми (вікно теж на весь екран), Esc чи «✕» — назад
-    Rectangle {
-        id: liveFull
-        anchors.fill: parent
-        z: 1000
-        visible: liveHost.full
-        color: "#000000"
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: (w) => w.accepted = true }   // не пускаємо кліки під себе
-        Item { id: liveFullSlot; anchors.fill: parent }
-        ApButton {
-            anchors { top: parent.top; right: parent.right; topMargin: 12; rightMargin: 12 }
-            z: 2
-            small: true; ghost: true; solo: true
-            text: qsTr("✕ Вийти з повного екрана")
-            onClicked: liveHost.leaveFull()
-        }
-        Shortcut { sequence: "Esc"; enabled: liveHost.full; onActivated: liveHost.leaveFull() }
-    }
     Loader {
         id: liveHost
-        readonly property bool full: !!item && item.fullScreen === true
-        property int prevVisibility: -1
-        function leaveFull() { if (item) item.exitFullScreen(); }
-        onFullChanged: {
-            const w = Chiaki.window;
-            if (!w) return;
-            if (full) { prevVisibility = w.visibility; w.showFullScreen(); }
-            else if (prevVisibility >= 0) { if (prevVisibility === Window.FullScreen) w.showFullScreen(); else if (prevVisibility === Window.Maximized) w.showMaximized(); else w.showNormal(); prevVisibility = -1; }
-        }
-        parent: full ? liveFullSlot : (previewStore.slot || liveParking)
+        parent: previewStore.slot || liveParking   // повний екран (кнопка ⛶) розгортає сама AnyPlayWebPage
         anchors.fill: parent
         active: previewStore.liveCode !== "" && previewStore.booking !== 0 && Chiaki.cloud.webEngine === true
         sourceComponent: AnyPlayWebPage {
@@ -410,7 +392,7 @@ Rectangle {
         if (quality) out.push({ text: quality + (l.height > 0 ? " " + l.height + "p" : "") });
         // К18 (115): яку обробку картинки вмикає комп'ютер клієнта і чи встигає (сервер дає готовий рядок renderText;
         // старий сервер — лише render / renderName)
-        const slow = l.pcSlow === true || l.renderCapped === true;
+        const slow = l.pcSlow !== undefined ? l.pcSlow === true : l.renderCapped === true;   // 195: спрощена обробка сама собою не проблема
         const render = l.renderText || (l.render ? qsTr("обробка: %1").arg(l.renderName || home.renderNames[l.render] || l.render) : "");
         if (render) out.push({ text: render, kind: slow ? "wait" : "" });
         if (l.fpsShown !== undefined) {
@@ -1185,6 +1167,13 @@ Rectangle {
                                 text: qsTr("Забронювати свій час")
                                 onClicked: home.view = "book"
                             }
+                            ApButton {   // 195: подарунок другу поруч із «Забронювати»
+                                visible: home.canGift && home.st !== "play"
+                                ghost: true
+                                height: primaryBtn.height
+                                text: qsTr("Подарувати гру другу")
+                                onClicked: home.giftGame()
+                            }
                         }
                     }
                     // праворуч: мої броні й налаштування гри
@@ -1522,6 +1511,7 @@ Rectangle {
                 active: wanted && home.friendsOn
                 visible: home.friendsOn && !home.gated && home.view === "friends"
                 onLoaded: if (home.wantWatch && home.watchFriend) { item.watch(home.watchFriend); home.wantWatch = false; }
+                          else if (home.wantGift) { item.giftGame(); home.wantGift = false; }
                 sourceComponent: AnyPlayFriends {
                     visible: friendsLoader.visible
                     api: homeLive
@@ -1533,6 +1523,7 @@ Rectangle {
                     leftW: home.leftW
                     rightW: home.rightW
                     onToast: (t) => toast.show(t)
+                    onGiftClosed: if (home.giftFrom !== "") { home.view = home.giftFrom; home.giftFrom = ""; }
                 }
             }
 
@@ -1567,6 +1558,8 @@ Rectangle {
                     width: home.cw
                     visible: home.view === "book" && !home.gated && !home.isAdmin
                     onWalletRequested: home.view = "wallet"
+                    canGift: home.canGift
+                    onGiftRequested: home.giftGame()
                 }
             }
 

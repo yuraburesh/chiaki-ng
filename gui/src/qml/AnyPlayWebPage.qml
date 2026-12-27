@@ -23,12 +23,13 @@ Item {
     property real contentWidth: width
     property var web: null
     property string failure: ""
-    property bool fullScreen: false           // 14.12: сторінка попросила повний екран (кнопка ⛶ у watch.html)
-    function exitFullScreen() { if (web && fullScreen) web.exitFs(); fullScreen = false; }
+    readonly property bool fullScreen: fullLayer.on   // 14.12: сторінка попросила повний екран (кнопка ⛶ у watch.html); 195: розгортає сама
+    function exitFullScreen() { fullLayer.leave(); }
     readonly property bool available: !!cloud && cloud.webEngine === true && web !== null
     signal back()
     signal moved(string address)              // сторінка перейшла на іншу адресу (book.html → watch.html?r=КОД і назад)
     AnyPlayStyle { id: ap }
+    AnyPlayFullLayer { id: fullLayer; web: wp.web; home: holder }
 
     function reload() { failure = ""; if (web) web.reload(); }
 
@@ -179,7 +180,7 @@ Item {
                 wp.web.anchors.fill = holder;
                 wp.web.failed.connect((t) => wp.failure = t);
                 wp.web.moved.connect((u) => wp.moved(u));
-                wp.web.fullScreen.connect((on) => wp.fullScreen = on);
+                wp.web.fullScreen.connect((on) => fullLayer.on = on);
                 wp.web.visible = Qt.binding(() => wp.failure === "");
                 const code = wp.cloud.webAppScript();
                 if (!code) {

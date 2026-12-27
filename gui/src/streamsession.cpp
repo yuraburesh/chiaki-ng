@@ -806,6 +806,9 @@ StreamSession::~StreamSession()
 {
 	mic_active.storeRelaxed(false);
 	StopAudioOutDrainThread();
+#ifdef ANYPLAY_HAVE_LIVE
+	anyplayvoice::processor().setGameClock(nullptr);   // пристрій закривається: про чергу вже не питати
+#endif
 	if(audio_out)
 		SDL_CloseAudioDevice(audio_out);
 	{
@@ -1049,6 +1052,9 @@ bool StreamSession::HandleMouseWheelEvent(QWheelEvent *event)
 		// 20.12: гра просить прокрутити правим стіком (телефон) — коліщатко й тачпад ведуть стік
 		if(anyplay->ScrollPromptActive())
 			return anyplay->ScrollStick(delta > 0 ? 1 : -1);
+		// 26.12: бінокль («ИЗМЕНИТЬ МАСШТАБ», хрестовина вгору-вниз) — коліщатко змінює масштаб, а не зброю
+		if(anyplay->DpadPromptActive())
+			return anyplay->DpadStep(delta > 0 ? 1 : -1);
 		return anyplay->Tap(delta > 0 ? QStringLiteral("WheelUp") : QStringLiteral("WheelDown"));
 	}
 	if(!IsMouseInputMapped(mouse_key))
@@ -1961,6 +1967,9 @@ void StreamSession::InitAudio(unsigned int channels, unsigned int rate)
 		ToggleMute();
 	if(audio_out)
 	{
+#ifdef ANYPLAY_HAVE_LIVE
+		anyplayvoice::processor().setGameClock(nullptr);
+#endif
 		SDL_CloseAudioDevice(audio_out);
 		audio_out = 0;
 	}
@@ -2012,6 +2021,14 @@ void StreamSession::InitAudio(unsigned int channels, unsigned int rate)
 		audio_out_overflow_logged = false;
 	}
 
+#ifdef ANYPLAY_HAVE_LIVE
+	// 195: мікрофон трансляції вирізає гру з колонок точно за тим, скільки звуку пристрій уже зіграв
+	{
+		const SDL_AudioDeviceID device = audio_out;
+		const size_t sample_size = audio_out_sample_size;
+		anyplayvoice::processor().setGameClock([device, sample_size]() { return static_cast<size_t>(SDL_GetQueuedAudioSize(device)) / sample_size; });
+	}
+#endif
 	SDL_PauseAudioDevice(audio_out, 0);
 	StartAudioOutDrainThread();
 
@@ -2591,11 +2608,6 @@ void StreamSession::PushAudioFrame(int16_t *og_buf, size_t samples_count)
 		SDL_MixAudioFormat((uint8_t *)buf.data(), (uint8_t *)og_buf, AUDIO_S16SYS, buf.size(), audio_volume);
 	else
 		memcpy(buf.data(), og_buf, (size_t)buf.size());
-#ifdef ANYPLAY_HAVE_LIVE
-	// 192: мікрофон трансляції вирізає з себе те, що зараз грають колонки
-	anyplayvoice::processor().playedGame(reinterpret_cast<const int16_t *>(buf.constData()), samples_count,
-		static_cast<int>(audio_out_sample_size / sizeof(int16_t)));
-#endif
 #if CHIAKI_GUI_ENABLE_SPEEX
 	// change samples to mono for processing with SPEEX
 	if(echo_resampler_buf && speech_processing_enabled && !muted)
@@ -2715,6 +2727,10 @@ void StreamSession::DrainAudioOutRingBuffer()
 			SDL_ClearQueuedAudio(audio_out);
 			break;
 		}
+#ifdef ANYPLAY_HAVE_LIVE
+		anyplayvoice::processor().queuedGame(reinterpret_cast<const int16_t *>(audio_chunk.constData()),
+			static_cast<size_t>(audio_chunk.size()) / audio_out_sample_size, static_cast<int>(audio_out_sample_size / sizeof(int16_t)));
+#endif
 	}
 }
 
@@ -3641,6 +3657,13 @@ void StreamSession::TickScreenRumble()
 		macTrackpadHapticTick(rumble_level >= 0.6 ? 1 : 0);
 	}
 #endif
+}
+
+int StreamSession::GetNetworkRttMs() const
+{
+	// 1000 мкс рівно — запасне значення, коли перевірка мережі перед грою не вдалась (lib/src/session.c)
+	const uint64_t us = connected ? session.rtt_us : 0;
+	return us == 0 || us == 1000 ? -1 : qMax(1, static_cast<int>((us + 500) / 1000));
 }
 
 quint32 StreamSession::GetIdrRequestsTotal()

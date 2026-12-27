@@ -222,7 +222,7 @@ final class HomeViewController: UIViewController, WebHost
 			let kind = name == "adminPsnLogin" ? "login" : name
 			let uid = ((try? JSONSerialization.jsonObject(with: Data(arg.utf8))) as? [String: Any])?["userId"] ?? 0
 			page.eval("window.__anyplayAdmin && window.__anyplayAdmin(\(jsQuote(jsonText(["kind": kind, "ok": false, "userId": uid, "text": "Прив'язка приставки на iPhone ще не працює: зроби це з телефона на Android або з комп'ютера."]))))")
-		case "psSettings": GamepadInput.openHomeButtonSettings()
+		case "psSettings": openHomeSettings()
 		case "layout": present(PadSettingsViewController(), animated: true)   // 137: «Джойстик»
 		case "logout":
 			let a = UIAlertController(title: nil, message: tr("Вийти з цього акаунта на цьому пристрої?"), preferredStyle: .alert)

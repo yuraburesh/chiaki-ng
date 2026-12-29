@@ -3389,7 +3389,10 @@ void AnyPlayCloud::applyExtras(const QJsonObject &o)
 			const double interval = pv.value("interval").toDouble(1.5);
 			// ноутбук не встигає малювати (обробку спрощено): кадри вдвічі рідше
 			const bool weak = renderCapped();   // 118: лише чинне обмеження, не прострочене
-			preview_timer.setInterval(qBound(500, int(interval * 1000.0 * (weak ? 2 : 1)), 10000));
+			// setInterval навіть з тим самим числом починає відлік заново, а сигнал іде раз на 5 с: рідші за це знімки не йшли б ніколи
+			const int every = qBound(500, int(interval * 1000.0 * (weak ? 2 : 1)), 10000);
+			if(preview_timer.interval() != every)
+				preview_timer.setInterval(every);
 			const int width = qBound(160, pv.value("width").toInt(480), 960);
 			// 13.12: адмін перемкнув на «Екран програми» — знімаємо все вікно (з меню), а не лише гру
 			const bool screen = pv.value("screen").toBool();

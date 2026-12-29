@@ -82,9 +82,10 @@ ColumnLayout {
     }
     // «🇵🇱 BLIK / переказ (злоті)» → «🇵🇱 BLIK»: на кнопку лягає коротка назва, валюту видно в ціні
     function methodName(label) { return String(label).replace(/\s*[\/(].*$/, ""); }
-    // 196: пакети «День» і «Ніч» починаються о сталій годині за Києвом: години пишемо за годинником клієнта
+    // 196: пакети «День» і «Ніч» починаються о сталій годині за Києвом: години пишемо за годинником клієнта;
+    // \u2060 біля риски: «09:00–21:00» не рветься між рядками
     function tariffTitle(t) {
-        return t.first ? t.name + ", " + hhmm(t.first) + "–" + hhmm(t.first + t.hours * 3600) : String(t.title);
+        return t.first ? t.name + ", " + hhmm(t.first) + "\u2060–\u2060" + hhmm(t.first + t.hours * 3600) : String(t.title);
     }
     // «Сьогодні, 19:00–22:00» / «Сб, 21.11, 18:00–20:00»; кінець наступного дня — з назвою дня
     function rangeText(a, b) {

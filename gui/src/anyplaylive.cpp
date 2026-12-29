@@ -1420,6 +1420,10 @@ void AnyPlayLive::requestKeyframe(const char *why)
 	const qint64 now = nowMs();
 	if(last_key_ms_ && now - last_key_ms_ < kKeyMinGapMs)
 	{
+		// 196: увімкнули відео гри для адміна (admin-game), і пересилання одразу просить те саме (resume). Ключовий кадр уже
+		// замовлено: другий за 3 с лише давав зайвий сплеск у грі клієнта й ривок в адміна (журнал 29.12)
+		if(key_admin_ && now - last_key_ms_ < 500 && qstrcmp(why, "resume") == 0)
+			return;
 		if(!key_pending_)
 		{
 			key_pending_ = true;
@@ -1434,6 +1438,7 @@ void AnyPlayLive::requestKeyframe(const char *why)
 		return;
 	}
 	last_key_ms_ = now;
+	key_admin_ = qstrcmp(why, "admin-game") == 0;
 	key_requests_++;
 	beat_.keys++;
 	qInfo().noquote() << "[anyplay-live] key frame request:" << why;

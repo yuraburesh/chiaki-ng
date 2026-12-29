@@ -20,6 +20,7 @@ FocusScope {
     id: img
     property bool inGame: false              // у меню паузи: щільніше, «Екран і звук», рядок «Зараз у грі»
     property bool compact: inGame            // менші плитки й відступи
+    property bool low: false                 // 196: низьке головне вікно (1280x720): щільніше, щоб без прокрутки
     property Item navLeft: null              // пункт меню ліворуч (←)
     property string section: "quality"       // quality | render | colors | screen
     property real maxW: 1180
@@ -248,10 +249,10 @@ FocusScope {
                 // вкладки розділів
                 ApTabs {
                     id: tabs
-                    Layout.bottomMargin: 18
+                    Layout.bottomMargin: img.low ? 8 : 18
                     model: img.sections
                     current: img.section
-                    compact: img.compact
+                    compact: img.compact || img.low
                     onActivated: (id) => { img.section = id; img.focusTab(); }
                     onClickedTab: img.kbd = false
                 }
@@ -273,7 +274,7 @@ FocusScope {
                         spacing: 0
                         ApText {
                             Layout.fillWidth: true; Layout.maximumWidth: 760
-                            Layout.bottomMargin: img.compact ? 8 : 12
+                            Layout.bottomMargin: img.compact || img.low ? 8 : 12
                             role: "hint"
                             text: img.inGame
                                 ? qsTr("Зміна рівня перепідключить гру на кілька секунд, прогрес не зникне.")
@@ -281,6 +282,7 @@ FocusScope {
                         }
                         ApOpt {   // «Авто»
                             id: autoOpt
+                            dense: img.low
                             Layout.fillWidth: true
                             text: qsTr("Авто (радимо)")
                             sub: qsTr("Сама знижує якість, коли зв'язок слабшає, і повертає, коли все добре. Зараз: %1.").arg(img.levelName())
@@ -311,7 +313,8 @@ FocusScope {
                             id: howRow
                             property bool open: false
                             Layout.fillWidth: true
-                            Layout.topMargin: 10
+                            dense: img.low
+                            Layout.topMargin: img.low ? 6 : 10
                             clickable: true
                             hairline: false
                             title: qsTr("Як це працює: якість, обробка, ШІ-чіткість")
@@ -523,6 +526,7 @@ FocusScope {
                         model: img.renders
                         ApOpt {
                             id: ro
+                            dense: img.low
                             required property var modelData
                             readonly property var mark: img.renderMark(modelData)
                             Layout.fillWidth: true
@@ -726,11 +730,11 @@ FocusScope {
             ColumnLayout {
                 id: lcCol
                 anchors { fill: parent; margins: 10 }   // 175: на всю висоту плитки, швидкість унизу на одному рівні
-                spacing: 6
+                spacing: img.low ? 4 : 6
                 Item {   // приклад
                     id: tile
                     Layout.fillWidth: true
-                    implicitHeight: width * 9 / 16
+                    implicitHeight: Math.round(width * (img.low ? 0.42 : 9 / 16))
                     Scene { anchors.fill: parent; detail: lc.data_.level }
                     Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: "#33ffffff" }
                     MouseArea {

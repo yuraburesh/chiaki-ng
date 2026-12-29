@@ -1655,6 +1655,8 @@ async function loadStarts(){
   renderStarts(); renderBar();
 }
 function tariff(){ return B.tariffs.find(t => t.code === code); }
+// 196: пакети «День» і «Ніч» починаються о сталій годині за Києвом: години пишемо за годинником телефона
+function tariffTitle(t){ return t.first ? t.name + ', ' + hm(t.first) + '–' + hm(t.first + t.hours * 3600) : t.title; }
 function renderBook(){
   $('tabNew').classList.toggle('on', bookTab === 'new'); $('tabMine').classList.toggle('on', bookTab === 'mine');
   $('tabMine').textContent = T('Мої броні') + (B.mine.length ? ' (' + B.mine.length + ')' : '');
@@ -1666,7 +1668,7 @@ function renderBook(){
     : T('У тебе вже <b>{0} з {1}</b> броней — це максимум. Нову можна додати після гри або якщо скасуєш одну з наявних у вкладці «Мої броні».', B.openCount, B.limit);
   const tEl = $('tariffs'); tEl.innerHTML = '';
   B.tariffs.forEach(t => { const c = document.createElement('button'); c.type = 'button'; c.className = 'opt' + (t.code === code ? ' on' : '');
-    c.innerHTML = '<span>' + (t.fixed || !/^h\d+$/.test(t.code) ? esc(t.title) : t.hours + T(' год')) + '</span><span class="chip">' + esc(priceStr(t.prices[method])) + '</span>';
+    c.innerHTML = '<span>' + (t.fixed || !/^h\d+$/.test(t.code) ? esc(tariffTitle(t)) : t.hours + T(' год')) + '</span><span class="chip">' + esc(priceStr(t.prices[method])) + '</span>';
     c.onclick = () => { code = t.code; haptic(); renderBook(); loadStarts(); }; tEl.appendChild(c); });
   const dEl = $('days'); dEl.innerHTML = '';
   B.days.forEach((d, i) => { const dt = new Date(d.date + 'T12:00:00'); const c = document.createElement('button'); c.type = 'button'; c.className = 'day' + (i === dayIdx ? ' on' : '');

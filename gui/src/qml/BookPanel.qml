@@ -41,6 +41,7 @@ ColumnLayout {
     // «Баланс + картка»: скільки з балансу вже відкладено на цю бронь (переказати треба лише решту)
     readonly property var payWalletPart: payItem ? (payItem.pending.walletPart || payItem.walletPart || null) : null
     signal walletRequested()               // «поповни баланс»: відкрити вкладку «Баланс»
+    property bool low: false               // 196: низьке вікно (1280x720): щільніше, щоб вибір часу й оплата вміщались без прокрутки
     property bool canGift: false           // 195: показувати «Подарувати гру другу»
     signal giftRequested()                 // бронювання для друга: сторінка book.html#giftbook
     AnyPlayWallet { id: wallet }
@@ -55,7 +56,7 @@ ColumnLayout {
     readonly property int cols: width >= 960 ? 4 : (width >= 540 ? 2 : 1)
     readonly property real colGap: width >= 1100 ? 36 : 24
     readonly property real colW: Math.floor((width - (cols - 1) * colGap) / cols)
-    spacing: 20
+    spacing: low ? 10 : 20
     AnyPlayStyle { id: ap }
     property ApPrivateScreen apPrivate: ApPrivateScreen { active: panel.visible }   // 13.12: екран оплати адміну не показуємо
 
@@ -78,6 +79,12 @@ ColumnLayout {
     function hhmm(ts) {
         const d = new Date(ts * 1000);
         return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    }
+    // «🇵🇱 BLIK / переказ (злоті)» → «🇵🇱 BLIK»: на кнопку лягає коротка назва, валюту видно в ціні
+    function methodName(label) { return String(label).replace(/\s*[\/(].*$/, ""); }
+    // 196: пакети «День» і «Ніч» починаються о сталій годині за Києвом: години пишемо за годинником клієнта
+    function tariffTitle(t) {
+        return t.first ? t.name + ", " + hhmm(t.first) + "–" + hhmm(t.first + t.hours * 3600) : String(t.title);
     }
     // «Сьогодні, 19:00–22:00» / «Сб, 21.11, 18:00–20:00»; кінець наступного дня — з назвою дня
     function rangeText(a, b) {
@@ -126,7 +133,7 @@ ColumnLayout {
     // ── заголовок ──
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 6
+        spacing: panel.low ? 2 : 6
         RowLayout {
             Layout.fillWidth: true
             spacing: 16
@@ -141,7 +148,7 @@ ColumnLayout {
         }
         ApText {
             Layout.fillWidth: true
-            Layout.maximumWidth: 640
+            Layout.maximumWidth: panel.low ? 900 : 640
             role: "hint"
             text: panel.showPay ? qsTr("Час закріплено за тобою. Лишилось оплатити.")
                                 : qsTr("Обери день, скільки грати і початок. Час закріплюється за тобою одразу, оплата тут же.")
@@ -180,7 +187,7 @@ ColumnLayout {
         ApText { role: "cap"; text: qsTr("Ігри на приставці") }
         ListView {
             Layout.fillWidth: true
-            Layout.preferredHeight: 96
+            Layout.preferredHeight: panel.low ? 60 : 96
             orientation: ListView.Horizontal
             spacing: 10
             clip: true
@@ -188,11 +195,11 @@ ColumnLayout {
             model: panel.games
             delegate: Item {
                 width: 132
-                height: 96
+                height: panel.low ? 60 : 96
                 Rectangle {
                     id: cov
-                    width: 54; height: 72; radius: 6
-                    color: "#ffffff12"
+                    width: panel.low ? 42 : 54; height: panel.low ? 56 : 72; radius: 6
+                    color: "#12ffffff"
                     clip: true
                     Image {
                         anchors.fill: parent
@@ -207,7 +214,7 @@ ColumnLayout {
                     anchors.top: parent.top
                     role: "small"
                     wrapMode: Text.Wrap
-                    maximumLineCount: 4
+                    maximumLineCount: panel.low ? 3 : 4
                     elide: Text.ElideRight
                     text: modelData.title + (modelData.info ? "\n" + modelData.info : "")
                 }
@@ -339,6 +346,7 @@ ColumnLayout {
                 model: panel.days.length
                 ApOpt {
                     required property int index
+                    dense: panel.low
                     text: panel.dayLabel(index)
                     checked: panel.dayIndex === index
                     onClicked: panel.dayIndex = index
@@ -358,8 +366,9 @@ ColumnLayout {
                 ApOpt {
                     id: tOpt
                     required property var modelData
-                    text: modelData.title
+                    text: panel.tariffTitle(modelData)
                     radio: false
+                    dense: panel.low
                     checked: panel.code === modelData.code
                     onClicked: panel.code = modelData.code
                     ApChip {
@@ -394,7 +403,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 6
                 accent: true
-                verticalPadding: 11
+                verticalPadding: panel.low ? 7 : 11
                 text: panel.tariff ? qsTr("Грати зараз: %1–%2").arg(panel.hhmm(first)).arg(panel.hhmm(first + panel.tariff.hours * 3600))
                                    : qsTr("Грати зараз: %1").arg(panel.hhmm(first))
                 checked: panel.start === first
@@ -404,7 +413,8 @@ ColumnLayout {
                 id: times
                 Layout.fillWidth: true
                 visible: !panel.cloud.bookStartsLoading && panel.cloud.bookStarts.length > 0
-                columns: panel.tariff && panel.tariff.fixed ? 1 : (panel.colW >= 240 ? 4 : 3)
+                columns: panel.tariff && panel.tariff.fixed ? 1 : (panel.colW >= 240 ? (dense ? 5 : 4) : 3)
+                readonly property bool dense: panel.low && panel.cloud.bookStarts.length > 28   // майже весь день вільний: щільніше
                 columnSpacing: 5
                 rowSpacing: 5
                 Repeater {
@@ -413,6 +423,8 @@ ColumnLayout {
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
+                        verticalPadding: panel.low ? 5 : 8
+                        size: times.dense ? 14 : 16
                         text: panel.tariff && panel.tariff.fixed ? qsTr("%1, фіксований початок").arg(panel.hhmm(modelData)) : panel.hhmm(modelData)
                         checked: panel.start === modelData
                         onClicked: { panel.start = modelData; panel.wantTime = panel.hhmm(modelData); }
@@ -433,43 +445,52 @@ ColumnLayout {
             Layout.preferredWidth: panel.colW
             Layout.maximumWidth: panel.colW
             Layout.alignment: Qt.AlignTop
-            spacing: 12
+            spacing: panel.low ? 8 : 12
             ApText { role: "cap"; text: qsTr("4. Оплата") }
-            ColumnLayout {
-                spacing: 2
+            GridLayout {   // 196: у низькому вікні ціна й години в один рядок
+                id: payHead
+                columns: panel.low ? 2 : 1
+                columnSpacing: 16
+                rowSpacing: 2
                 Text {
                     text: panel.tariff ? wallet.price(panel.tariff.prices[panel.curMethod] || "") : ""
-                    font.family: ap.display; font.weight: Font.Medium; font.pixelSize: 44; font.letterSpacing: 1
+                    font.family: ap.display; font.weight: Font.Medium; font.pixelSize: panel.low ? 30 : 44; font.letterSpacing: 1
                     color: ap.ink
                 }
                 // коли гратимеш: великими цифрами, щоб одразу було видно, з якої по яку
                 Text {
                     visible: panel.start > 0 && !!panel.tariff
-                    Layout.topMargin: 6
+                    Layout.topMargin: panel.low ? 0 : 6
                     text: visible ? panel.hhmm(panel.start) + "–" + panel.hhmm(panel.start + panel.tariff.hours * 3600) : ""
-                    font.family: ap.display; font.weight: Font.Medium; font.pixelSize: 30; font.letterSpacing: 1
+                    font.family: ap.display; font.weight: Font.Medium; font.pixelSize: panel.low ? 24 : 30; font.letterSpacing: 1
                     color: ap.gold
                 }
                 ApText {
+                    Layout.columnSpan: payHead.columns
                     Layout.preferredWidth: panel.colW
+                    size: panel.low ? 13 : 0
                     role: panel.start > 0 && panel.tariff ? "lead" : "small"
                     color: panel.start > 0 && panel.tariff ? ap.ink : ap.faint
                     text: panel.start > 0 && panel.tariff
-                        ? qsTr("Гратимеш: %1").arg(panel.rangeText(panel.start, panel.start + panel.tariff.hours * 3600) + ", " + String(panel.tariff.title).split(",")[0].toLowerCase())
+                        ? qsTr("Гратимеш: %1").arg(panel.rangeText(panel.start, panel.start + panel.tariff.hours * 3600) + ", " + String(panel.tariff.name || panel.tariff.title).split(",")[0])
                         : qsTr("Обери час початку")
                 }
             }
-            Flow {   // спосіб оплати, якщо їх кілька
+            GridLayout {   // спосіб оплати, якщо їх кілька; 196: кнопки однакової ширини
                 visible: panel.methods.length > 1
                 Layout.fillWidth: true
-                spacing: 5
+                columns: panel.methods.length
+                columnSpacing: 6
+                rowSpacing: 6
                 Repeater {
                     model: panel.methods
                     TimeButton {
                         required property var modelData
-                        text: modelData.label
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        text: panel.methodName(modelData.label)
+                        size: 14
                         checked: panel.curMethod === modelData.code
-                        horizontalPadding: 14
                         verticalPadding: 10
                         onClicked: panel.method = modelData.code
                     }
@@ -517,11 +538,12 @@ ColumnLayout {
             }
             ApButton {
                 Layout.fillWidth: true
+                topPadding: panel.low ? 12 : 14; bottomPadding: topPadding
                 leftPadding: 14; rightPadding: 14   // 175: шрифт як у всіх великих кнопок
                 enabled: panel.start > 0 && !!panel.tariff && !panel.cloud.busy
                 text: !(panel.start > 0 && panel.tariff) ? qsTr("Обери час початку")
-                    : panel.payMode === "wallet" ? qsTr("Оплатити з балансу %1").arg(panel.money(panel.quote.price))
-                    : panel.payMode === "mix" ? qsTr("Доплатити %1 %2").arg(panel.money(panel.quote.rest)).arg(wallet.viaText(panel.curMethod))
+                    : panel.payMode === "wallet" ? (panel.colW >= 330 ? qsTr("Оплатити з балансу %1") : qsTr("Оплатити %1")).arg(panel.money(panel.quote.price))
+                    : panel.payMode === "mix" ? qsTr("Доплатити %1 %2").arg(panel.money(panel.quote.rest)).arg(panel.colW >= 330 ? wallet.viaText(panel.curMethod) : "").trim()
                     : qsTr("Забронювати %1–%2").arg(panel.hhmm(panel.start)).arg(panel.hhmm(panel.start + panel.tariff.hours * 3600))
                 onClicked: panel.cloud.book(panel.start, panel.code, panel.curMethod, panel.payMode)
             }
@@ -632,6 +654,7 @@ ColumnLayout {
     component TimeButton: AbstractButton {
         id: tb
         checkable: false        // обраний стан задає панель через checked
+        property int size: 16
         property bool accent: false   // «Грати зараз»: золота рамка й напис
         hoverEnabled: true
         focusPolicy: Qt.TabFocus
@@ -645,7 +668,7 @@ ColumnLayout {
             text: tb.text
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            font.family: ap.body; font.pixelSize: 16
+            font.family: ap.body; font.pixelSize: tb.size
             color: tb.checked ? ap.inkAccent : (tb.accent ? ap.gold : ap.ink)
             font.weight: tb.checked ? Font.Bold : Font.Medium
         }

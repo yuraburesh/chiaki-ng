@@ -464,7 +464,7 @@ Pane {
             GradientStop { position: 0.0; color: "#3b1a8f" }
             GradientStop { position: 1.0; color: "#b0247a" }
         }
-        border.color: "#ffffff30"
+        border.color: "#30ffffff"
 
         Timer { interval: 1000; running: true; repeat: true; onTriggered: anyplayPanel.tick++ }
 

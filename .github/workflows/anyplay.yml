@@ -23,6 +23,14 @@ on:
         description: "Створити реліз anyplay-rN (сервер запропонує його власнику). З робочої гілки вмикати лише для справжнього випуску"
         type: boolean
         default: false
+      mac_run:
+        description: "Дописати готовий Mac M у реліз без нової збірки: номер запуску (run id), де він зібрався з того самого коду"
+        type: string
+        default: ""
+      mac_tag:
+        description: "Реліз anyplay-rN, куди дописати Mac M (разом із mac_run)"
+        type: string
+        default: ""
 
 # новіший push у гілку зупиняє ще не завершену збірку старішого (вона вже нікому не потрібна і займає машини);
 # запуски вручну не зупиняються
@@ -50,10 +58,13 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           PLATFORMS: ${{ inputs.platforms }}
+          MAC_RUN: ${{ inputs.mac_run }}
           MSG: ${{ github.event.head_commit.message }}
         run: |
           win=false; arm=false; intel=false; linux=false
-          if [ "$EVENT" = "workflow_dispatch" ]; then
+          if [ -n "$MAC_RUN" ]; then
+            echo "Лише дописуємо готовий Mac M із запуску $MAC_RUN, нічого не збираємо"
+          elif [ "$EVENT" = "workflow_dispatch" ]; then
             case "${PLATFORMS:-all}" in
               all) win=true; arm=true; intel=true; linux=true ;;
               mac) arm=true; intel=true ;;
@@ -255,3 +266,45 @@ jobs:
           name: AnyPlay ${{ steps.build.outputs.build }} (збірка ${{ github.run_number }})
           make_latest: false
           files: dist/*
+
+  # GitHub інколи годинами не дає машину Mac M. Якщо той самий код уже зібрався в іншому запуску (напр. пробному),
+  # беремо файли звідти. Коміти порівнюються за вмістом: інший код у реліз не потрапить.
+  mac_from_run:
+    if: ${{ inputs.mac_run != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Перевірити, що код той самий
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.mac_run }}
+          TAG: ${{ inputs.mac_tag }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ && "$TAG" =~ ^anyplay-r[0-9]+$ ]] || { echo "Потрібні mac_run (число) і mac_tag (anyplay-rN)"; exit 1; }
+          tree() { gh api "repos/$GITHUB_REPOSITORY/commits/$1" -q .commit.tree.sha; }
+          a=$(tree "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha)")
+          # тег anyplay-rN GitHub ставить на main, тому код релізу беремо із запуску з номером N
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/anyplay.yml/runs?per_page=100" -q ".workflow_runs[] | select(.run_number == ${TAG#anyplay-r}) | .head_sha")
+          [ -n "$sha" ] || { echo "Запуск для $TAG не знайдено"; exit 1; }
+          b=$(tree "$sha")
+          echo "запуск: $a, реліз: $b"
+          [ -n "$a" ] && [ "$a" = "$b" ] || { echo "Код у запуску й релізі різний"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          name: chiaki-ng-macos_arm64-Release
+          path: out/mac
+          run-id: ${{ inputs.mac_run }}
+          github-token: ${{ github.token }}
+      - name: Дописати в реліз
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.mac_tag }}
+        run: |
+          mkdir -p dist
+          cp out/mac/*.dmg dist/AnyPlay-chiaki-ng-Mac.dmg
+          cp out/mac/AnyPlay-Mac-[0-9]*.zip dist/
+          ls -la dist
+          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY"

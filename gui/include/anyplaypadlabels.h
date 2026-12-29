@@ -26,8 +26,8 @@ inline const char *APPadLabel(APPadStyle style, const char *button)
 		{"R1",      "RB", "R",  "R",  ""},
 		{"L2",      "LT", "ZL", "ZL", ""},
 		{"R2",      "RT", "ZR", "ZR", ""},
-		{"L3",      "LS", "LS", "LS", ""},
-		{"R3",      "RS", "RS", "RS", ""},
+		{"L3",      "LS", "",   "",   ""},
+		{"R3",      "RS", "",   "",   ""},
 	};
 	for(const Row &r : rows)
 		if(!std::strcmp(r.button, button))

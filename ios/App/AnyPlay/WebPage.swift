@@ -193,6 +193,8 @@ final class WebPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
 	func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage)
 	{
+		// 196: команди лише від нашої сторінки, а не з рамки чужого сайту (карта gta6map.io)
+		guard message.frameInfo.isMainFrame else { return }
 		guard let m = message.body as? [String: Any], let t = m["t"] as? String else { return }
 		switch t
 		{

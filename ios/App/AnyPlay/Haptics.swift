@@ -90,6 +90,7 @@ final class Haptics
 	/** left — важкий мотор, right — легкий (0..255) */
 	func rumble(left: Int, right: Int)
 	{
+		if quiet { return }
 		let g = rumbleGain[rumbleLevel]
 		let s = Float(max(left, Int(Float(right) * 0.8))) / 255 * g
 		let level = (s * 16).rounded() / 16
@@ -145,11 +146,38 @@ final class Haptics
 
 	func stopRumble()
 	{
+		stopMotors()
+		PadHaptics.shared.stop()
+		resetTriggers()
+	}
+
+	/** Лише «мотори»: їхню вібрацію PS5 вмикає й вимикає окремими командами, тож без зв'язку «вимкни» не прийде */
+	func stopMotors()
+	{
 		rumbleNow = 0
 		try? rumblePlayer?.stop(atTime: 0); rumblePlayer = nil
 		try? padPlayer?.stop(atTime: 0); padPlayer = nil
-		PadHaptics.shared.stop()
-		resetTriggers()
+	}
+
+	/** 196: гра триває, але людина не в ній (вийшла на головну чи згорнула програму): нічого не вібрує, курки вільні.
+	 *  Повернулась — курки знову такі, як їх востаннє задала гра */
+	var quiet = false
+	{
+		didSet
+		{
+			guard quiet != oldValue else { return }
+			PadHaptics.shared.quiet = quiet
+			if quiet { stopRumble() }
+			else if let t = lastTriggers { triggerEffects(typeL: t.0, typeR: t.1, data: t.2, screen: t.3) }
+		}
+	}
+	private var lastTriggers: (Int, Int, [UInt8], Bool)?
+
+	/** Сеанс із приставкою закрито (вихід, обрив, нова якість): вібрація стихає одразу, стан курків забуваємо */
+	func sessionClosed()
+	{
+		lastTriggers = nil
+		stopRumble()
 	}
 
 	// ── курки DualSense ──
@@ -162,6 +190,8 @@ final class Haptics
 	    завжди, як на приставці (195: раніше на iPad курки джойстика мовчали, доки не ввімкнеш налаштування). */
 	func triggerEffects(typeL: Int, typeR: Int, data: [UInt8], screen: Bool = true)
 	{
+		lastTriggers = (typeL, typeR, data, screen)
+		if quiet { return }
 		let l = Array(data.prefix(10)), r = Array(data.dropFirst(10).prefix(10))
 		let pl = parse(typeL, l), pr = parse(typeR, r)
 		effL = screen ? pl.0 : .none

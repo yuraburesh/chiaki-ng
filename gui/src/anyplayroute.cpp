@@ -96,11 +96,16 @@ void AnyPlayRoute::Start(double x, double y, const QString &name, const QString 
 	map_seen = view_toggled = zoomed_more = fine = false;
 	opens = lost = 0;
 	fine_from = 0;
+	late_map = false;
+	if(pad.buttons || pad.l2_state || pad.r2_state)
+		Release();        // минулий маршрут ще тримає кнопку (закриває карту)
+	else
+		pad_gen++;        // відкладені натискання минулого маршруту більше не спрацюють
 	since.start();
 	run_dir = Dir() + QStringLiteral("/") + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
 	qCInfo(apRoute).noquote() << "[anyplay-route] start" << name << x << y;
-	emit Status(name.isEmpty() ? tr("Прокладаю маршрут. Кілька секунд не чіпайте джойстик.")
-	                           : tr("Прокладаю маршрут: %1. Кілька секунд не чіпайте джойстик.").arg(name), false);
+	emit Status(name.isEmpty() ? tr("Прокладаю маршрут. Кілька секунд не чіпай джойстик.")
+	                           : tr("Прокладаю маршрут: %1. Кілька секунд не чіпай джойстик.").arg(name), false);
 	step = Step::Prepare;
 	params_ok = false;
 	LoadParams(server);   // далі LoadReference (плитки з route.json), потім Ready
@@ -211,7 +216,7 @@ void AnyPlayRoute::LoadReference()
 				{
 					qCWarning(apRoute).noquote() << "[anyplay-route] плиток не завантажилось:" << *failed;
 					if(step == Step::Prepare)
-						Fail(tr("Не вдалося завантажити карту місцевості. Перевірте інтернет і спробуйте ще раз."));
+						Fail(tr("Не вдалося завантажити карту місцевості. Перевір інтернет і спробуй ще раз."));
 					return;
 				}
 				const QImage crop = canvas->copy(static_cast<int>((ext[0] - ox) / units) - tx0 * 256, static_cast<int>((oy - ext[3]) / units) - ty0 * 256,
@@ -270,7 +275,14 @@ void AnyPlayRoute::Press(uint32_t buttons, int ms)
 {
 	pad.buttons = buttons;
 	emit Pad(pad);
-	QTimer::singleShot(ms, this, [this]() { pad.buttons = 0; emit Pad(pad); });
+	// 196: маршрут могли зупинити раніше, ніж кнопку відпущено (Release уже все відпустив). Тоді тут нічого не шлемо:
+	// інакше програма знову забирала керування, і джойстик гравця зависав
+	QTimer::singleShot(ms, this, [this, gen = pad_gen]() {
+		if(gen != pad_gen)
+			return;
+		pad.buttons = 0;
+		emit Pad(pad);
+	});
 }
 
 void AnyPlayRoute::Stick(double x, double y)
@@ -282,6 +294,7 @@ void AnyPlayRoute::Stick(double x, double y)
 
 void AnyPlayRoute::Release()
 {
+	pad_gen++;
 	chiaki_controller_state_set_idle(&pad);
 	emit Pad(pad);
 }
@@ -309,17 +322,40 @@ void AnyPlayRoute::Fail(const QString &text)
 	// карта гри відкрита (бачили її на кадрі) — закрити, щоб клієнт не лишився в меню гри; якщо карти не бачили,
 	// нічого не тиснемо: ○ у самій грі щось робить
 	const bool close = map_seen;
+	// 196: тачпад уже натиснуто, а карта ще відкривається: керування віддаємо одразу, а карту, щойно з'явиться, закриємо
+	const bool late = !map_seen && opens > 0 && open_since.isValid() && open_since.elapsed() < LateMs();
 	timer->stop();
 	Release();
 	step = Step::Idle;
 	frame_wanted = false;
 	if(close)
-		QTimer::singleShot(200, this, [this]() {
-			if(!Busy())
+		QTimer::singleShot(200, this, [this, gen = pad_gen]() {
+			if(gen == pad_gen && !Busy())
 				Press(Button(cfg["close"].toString()), 120);
 		});
 	Finish(close ? 600 : 0);
 	emit Status(text, true);
+	late_map = late;
+	if(late)
+		WatchLateMap();
+}
+
+int AnyPlayRoute::LateMs() const
+{
+	return cfg["open_wait_ms"].toInt(2200) + 800;
+}
+
+void AnyPlayRoute::WatchLateMap()
+{
+	if(!late_map || Busy())
+		return;
+	if(open_since.elapsed() > LateMs())
+	{
+		late_map = false;
+		return;
+	}
+	emit WantFrame();
+	QTimer::singleShot(300, this, &AnyPlayRoute::WatchLateMap);
 }
 
 void AnyPlayRoute::SaveFrame(const QImage &img, const QString &tag)
@@ -343,7 +379,12 @@ void AnyPlayRoute::Hold(bool left, int ms)
 {
 	(left ? pad.l2_state : pad.r2_state) = 255;
 	emit Pad(pad);
-	QTimer::singleShot(ms, this, [this, left]() { (left ? pad.l2_state : pad.r2_state) = 0; emit Pad(pad); });
+	QTimer::singleShot(ms, this, [this, left, gen = pad_gen]() {
+		if(gen != pad_gen)
+			return;   // маршрут зупинили посеред наближення (див. Press)
+		(left ? pad.l2_state : pad.r2_state) = 0;
+		emit Pad(pad);
+	});
 }
 
 void AnyPlayRoute::Ask(Step s, const QString &tag)
@@ -374,7 +415,7 @@ void AnyPlayRoute::Tick()
 		case Step::Idle:
 			return;
 		case Step::Prepare:
-			Fail(tr("Не вдалося підготувати маршрут: немає зв'язку з картою. Спробуйте ще раз."));
+			Fail(tr("Не вдалося підготувати маршрут: немає зв'язку з картою. Спробуй ще раз."));
 			return;
 		case Step::WaitIdle:
 			if(user_busy && user_busy())
@@ -417,7 +458,10 @@ void AnyPlayRoute::Tick()
 		{
 			const int presses = qMax(0, cfg["close_presses"].toInt(1));
 			for(int i = 0; i < presses; i++)
-				QTimer::singleShot(i * 450, this, [this]() { Press(Button(cfg["close"].toString()), 120); });
+				QTimer::singleShot(i * 450, this, [this, gen = pad_gen]() {
+					if(gen == pad_gen)
+						Press(Button(cfg["close"].toString()), 120);
+				});
 			step = Step::Idle;
 			Finish(presses * 450 + 300);
 			qCInfo(apRoute).noquote() << "[anyplay-route] готово за" << since.elapsed() << "мс, кроків" << moves << "швидкість" << rate;
@@ -437,6 +481,18 @@ void AnyPlayRoute::Tick()
 
 void AnyPlayRoute::OnFrame(const QImage &frame)
 {
+	if(late_map && !Busy())
+	{
+		const QImage late = frame.convertToFormat(QImage::Format_RGBA8888);
+		double score[3] = {0, 0, 0};
+		if(!AnyPlayMapLocator::IsMapScreen(late.constBits(), late.width(), late.height(), late.bytesPerLine(), score))
+			return;
+		late_map = false;
+		qCInfo(apRoute).noquote() << "[anyplay-route] карта відкрилась уже після зупинки, закриваю";
+		Press(Button(cfg["close"].toString()), 120);
+		Finish(300);
+		return;
+	}
 	if(!frame_wanted || (step != Step::CheckOpen && step != Step::Locating))
 		return;
 	frame_wanted = false;
@@ -444,7 +500,7 @@ void AnyPlayRoute::OnFrame(const QImage &frame)
 	attempts = 0;
 	if(user_busy && user_busy())
 	{
-		Fail(tr("Маршрут скасовано: ви натиснули джойстик."));
+		Fail(tr("Маршрут скасовано: натиснуто джойстик."));
 		return;
 	}
 	const QImage img = frame.convertToFormat(QImage::Format_RGBA8888);
@@ -465,7 +521,7 @@ void AnyPlayRoute::OnFrame(const QImage &frame)
 		{
 			if(map_seen || opens >= cfg["open_tries"].toInt(2))
 			{
-				Fail(tr("Карта гри не відкрилась. Відкрийте її самі (тачпад або Options → Карта) і натисніть «Маршрут у грі» ще раз."));
+				Fail(tr("Карта гри не відкрилась. Відкрий її вручну (тачпад або Options → Карта) і натисни «Маршрут у грі» ще раз."));
 				return;
 			}
 			opens++;
@@ -547,7 +603,7 @@ void AnyPlayRoute::OnFit(const APMapFit &f, int w, int h)
 			Zoom(true, cfg["zoom_more_ms"].toInt(1200), QStringLiteral("ще далі"));
 			return;
 		}
-		Fail(tr("Не вдалося впізнати карту гри. Поставте мітку вручну: наведіть курсор, ✕."));
+		Fail(tr("Не вдалося впізнати карту гри. Постав мітку вручну: наведи курсор і натисни ✕."));
 		return;
 	}
 	// після наближення центр мав лишитись тим самим: далеко — значить, впізнали не те; курсор уже був на місці
@@ -591,7 +647,7 @@ void AnyPlayRoute::OnFit(const APMapFit &f, int w, int h)
 		stuck = 0;
 	if(stuck >= 4 || ++moves > cfg["max_moves"].toInt(40))
 	{
-		Fail(tr("Не вдалося довести курсор гри до місця. Поставте мітку вручну: наведіть курсор, ✕."));
+		Fail(tr("Не вдалося довести курсор гри до місця. Постав мітку вручну: наведи курсор і натисни ✕."));
 		return;
 	}
 	// скільки курсор пройшов за минулий крок: звідси швидкість курсора гри (вона в кожній грі й масштабі своя)

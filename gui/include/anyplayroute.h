@@ -58,6 +58,8 @@ class AnyPlayRoute : public QObject
 		void Release();
 		void Finish(int ms);
 		void Fail(const QString &text);
+		int LateMs() const;              // скільки після натиску тачпада карта гри ще може відкритись
+		void WatchLateMap();             // 196: зупинили, поки карта відкривалась: дочекатись її й закрити
 		void SaveFrame(const QImage &img, const QString &tag);
 		QString Dir() const;
 		uint32_t Button(const QString &name) const;
@@ -93,5 +95,7 @@ class AnyPlayRoute : public QObject
 		int opens = 0, lost = 0;
 		QElapsedTimer since, open_since;
 		qint64 locate_ms = 0;
+		bool late_map = false;
+		quint32 pad_gen = 0;             // зростає з кожним Release: відкладене «відпустити кнопку» зі старим числом мовчить
 		ChiakiControllerState pad;
 };

@@ -1332,7 +1332,7 @@ void AnyPlayLive::goLive()
 	paused_ = false;
 	m->fwd.setVideoOn(videoWanted());
 	requestKeyframe(again ? "republished" : "start");
-	if(mic_on_ && !m->mic_dev)
+	if(micAllowed() && !m->mic_dev)
 		openMic();
 	poll_timer_.start();
 	stats_timer_.start();
@@ -1342,7 +1342,7 @@ void AnyPlayLive::goLive()
 	m->cast.requestKey();
 	QJsonObject st;
 	st["paused"] = false;
-	st["muted"] = !mic_on_;
+	st["muted"] = !micAllowed();
 	pushState(st);
 	poll();
 	// голоси: після нового з'єднання підписки на голоси глядачів треба зробити знову
@@ -2672,7 +2672,7 @@ void AnyPlayLive::setPaused(bool on)
 	paused_ = on;
 	QJsonObject st;
 	st["paused"] = on;
-	st["muted"] = on || !mic_on_;
+	st["muted"] = !micAllowed();
 	pushState(st);
 #ifdef ANYPLAY_HAVE_LIVE
 	if(media_)
@@ -2890,7 +2890,7 @@ void AnyPlayLive::setMicOn(bool on)
 		else
 			closeMic();
 		QJsonObject st;
-		st["muted"] = !mic_on_;
+		st["muted"] = !micAllowed();
 		pushState(st);
 	}
 	emit changed();
@@ -2978,7 +2978,9 @@ void AnyPlayLive::checkCamera()
 void AnyPlayLive::openMic()
 {
 #ifdef ANYPLAY_HAVE_LIVE
-	if(!media_ || media_->mic_dev)
+	// 196: під час прихованого перегляду (адмін дивиться гру) і на паузі мікрофон гравця не вмикається ніколи,
+	// навіть якщо він лишився ввімкненим з минулого ефіру. Перевірка саме тут: сюди ведуть усі шляхи
+	if(!media_ || media_->mic_dev || !micAllowed())
 		return;
 #ifdef Q_OS_MACOS
 	static bool asked = false;

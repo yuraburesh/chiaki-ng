@@ -778,6 +778,14 @@ html{background:var(--bg3)}
   body{min-height:100vh}
 }
 </style>
+<script>
+// 196: на Android міст програми видно і в рамці з чужим сайтом карти, тож кожна команда потребує ключа з адреси цієї сторінки
+(function(){
+  const raw = window.AnyPlay, key = new URLSearchParams(location.search).get('k');
+  if(!raw || !key) return;
+  window.AnyPlay = new Proxy({}, {get: (t, name) => typeof raw[name] === 'function' ? (...a) => raw[name](key, ...a) : undefined});
+})();
+</script>
 <script src="i18n.js"></script>
 <script src="tv.js"></script>
 </head>

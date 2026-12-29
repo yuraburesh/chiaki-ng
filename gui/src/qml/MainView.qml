@@ -29,8 +29,11 @@ Pane {
             }
         }
     }
+    // 196: поки видно головний екран AnyPlay, клавіші й кнопки геймпада не доходять до старого екрана Chiaki під ним:
+    // Options відкривала його налаштування, L3 і R3 його вікна, хрестовина гортала схований список приставок
+    readonly property bool oldScreen: !anyplayHome.visible
     Keys.onUpPressed: {
-        if(hostsView.currentItem && hostsView.currentItem.visible)
+        if(oldScreen && hostsView.currentItem && hostsView.currentItem.visible)
         {
             hostsView.decrementCurrentIndex()
             while(!hostsView.currentItem.visible)
@@ -38,20 +41,20 @@ Pane {
         }
     }
     Keys.onDownPressed: {
-        if(hostsView.currentItem && hostsView.currentItem.visible)
+        if(oldScreen && hostsView.currentItem && hostsView.currentItem.visible)
         {
             hostsView.incrementCurrentIndex()
             while(!hostsView.currentItem.visible)
                  hostsView.incrementCurrentIndex()
         }
     }
-    Keys.onMenuPressed: settingsButton.clicked()
-    Keys.onReturnPressed: if (hostsView.currentItem && !anyplayHome.visible) hostsView.currentItem.connectToHost()
-    Keys.onYesPressed: if (hostsView.currentItem && !anyplayHome.visible) hostsView.currentItem.wakeUpHost()
-    Keys.onNoPressed: if (hostsView.currentItem && !anyplayHome.visible) hostsView.currentItem.deleteHost()
+    Keys.onMenuPressed: if (oldScreen) settingsButton.clicked()
+    Keys.onReturnPressed: if (hostsView.currentItem && oldScreen) hostsView.currentItem.connectToHost()
+    Keys.onYesPressed: if (hostsView.currentItem && oldScreen) hostsView.currentItem.wakeUpHost()
+    Keys.onNoPressed: if (hostsView.currentItem && oldScreen) hostsView.currentItem.deleteHost()
     Keys.onEscapePressed: root.showConfirmDialog(qsTr("Вийти"), qsTr("Точно вийти?"), () => Qt.quit())
     Keys.onPressed: (event) => {
-        if (event.modifiers)
+        if (event.modifiers || !oldScreen)
             return;
         switch (event.key) {
         case Qt.Key_PageUp:

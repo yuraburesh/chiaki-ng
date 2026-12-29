@@ -532,6 +532,12 @@ Rectangle {
     readonly property bool popupOpen: extendPopup.opened || confirmPopup.opened || giftPopup.opened || updateDialog.visible || gamePicker.visible
     Keys.onReturnPressed: if (!popupOpen) primaryAction()
     Keys.onEnterPressed: if (!popupOpen) primaryAction()
+    // 196: Options на геймпаді (клавіша Menu): налаштування AnyPlay і назад. Поверх гри цю кнопку обробляє меню гри
+    Keys.onMenuPressed: (event) => {
+        if (home.overGame) { event.accepted = false; return; }
+        if (!popupOpen && !home.gated)
+            home.view = home.view === "extras" ? "home" : "extras";
+    }
     Keys.onEscapePressed: {
         if (updateDialog.visible)
             updateDialog.closeByEscape();

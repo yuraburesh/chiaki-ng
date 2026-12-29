@@ -2,6 +2,8 @@
 // ліворуч від підказки, з'являється клавіша з поточної розкладки AnyPlay («ПКМ», «ЛКМ», «E»).
 // Значки розпізнає програма в кадрі гри (Chiaki.window.keyHints, див. anyplaykeyhints.h); тут лише малювання.
 // Працює в GTA VI, коли граєш на клавіатурі й миші, перемикач «Підказки клавіш у грі» увімкнено і меню закрите.
+// 196: з геймпадом Xbox чи Nintendo на тому самому місці — напис його кнопки (Y біля △), перемикач «Кнопки свого геймпада».
+// Той самий перегляд кадру дає «Режим кіно» (Chiaki.window.gtaCinema): з watchCinema він іде й тоді, коли підказки не потрібні.
 import QtQuick
 
 import org.streetpea.chiaking
@@ -11,6 +13,8 @@ Item {
     anchors.fill: parent
     // вимкнено ззовні (меню відкрите, завантаження тощо)
     property bool hidden: false
+    // 196: на екрані є що сховати в кіносцені (показники в куті)
+    property bool watchCinema: false
 
     AnyPlayStyle { id: ap }
 
@@ -23,13 +27,19 @@ Item {
     // значки знає лише для GTA VI: в інших іграх кадр не переглядаємо. 189: за тим, що справді запущено на приставці
     // (Chiaki.cloud.gta6; поки невідомо — за обраною грою)
     readonly property bool gta6: Chiaki.cloud.gta6 === true
-    readonly property bool scan: gta6 && (enabledByUser || root.opts["auto_vehicle"] !== false)
-        && !hidden && !!Chiaki.session && !Chiaki.session.gamepadMode && Chiaki.window.hasVideo
-    onScanChanged: Chiaki.window.setKeyHintsActive(scan)
-    Component.onCompleted: { Chiaki.window.setKeyHintsActive(scan); sync(); }
+    readonly property bool pad: !!Chiaki.session && Chiaki.session.gamepadMode === true
+    // геймпад, на якому кнопки підписані інакше, ніж у грі (Xbox, Nintendo); на DualSense підписи не потрібні
+    readonly property bool padLabels: pad && Chiaki.session.padLabels === true && root.opts["pad_hints"] !== false
+    readonly property bool fast: pad ? padLabels : enabledByUser || root.opts["auto_vehicle"] !== false
+    readonly property bool cinema: watchCinema && root.opts["cinema"] !== false
+    readonly property bool scan: gta6 && (fast || cinema) && !hidden && !!Chiaki.session && Chiaki.window.hasVideo
+    function apply() { Chiaki.window.setKeyHintsActive(scan, scan && !fast); }
+    onScanChanged: apply()
+    onFastChanged: apply()
+    Component.onCompleted: { apply(); sync(); }
     Component.onDestruction: Chiaki.window.setKeyHintsActive(false)
 
-    visible: scan && enabledByUser && Chiaki.window.keyHints.length > 0
+    visible: scan && (pad ? padLabels : enabledByUser) && Chiaki.window.keyHints.length > 0
 
     // 20.12: рядки оновлюються на місці, а не створюються наново при кожному знімку — без блимання,
     // підказка біля предмета плавно їде за камерою
@@ -41,7 +51,7 @@ Item {
         for (let i = 0; i < list.length; i++) {
             const base = list[i].buttons.join("+");
             seen[base] = (seen[base] || 0) + 1;
-            rows.push({ uid: base + "#" + seen[base], hx: list[i].x, hy: list[i].y, hh: list[i].h, hr: list[i].right >= 0 ? list[i].right : -1, off: list[i].dim === true, keysText: list[i].keys.map(g => [].concat(g).join("\t")).join("\n") });
+            rows.push({ uid: base + "#" + seen[base], hx: list[i].x, hy: list[i].y, hh: list[i].h, hr: list[i].right >= 0 ? list[i].right : -1, off: list[i].dim === true, isPad: list[i].pad === true, keysText: list[i].keys.map(g => [].concat(g).join("\t")).join("\n") });
         }
         for (let i = hintModel.count - 1; i >= 0; i--)
             if (!rows.some(r => r.uid === hintModel.get(i).uid))
@@ -69,6 +79,7 @@ Item {
             required property real hh
             required property real hr    // ≥ 0: край значка, праворуч від якого стати (ліворуч нема місця)
             required property bool off   // гра показує кнопку сірою: дія зараз недоступна, тож і клавіша бліда
+            required property bool isPad  // напис кнопки геймпада: літера в колі, як на самому геймпаді
             required property string keysText
             // висота клавіші — як значок гри, щоб читалось однаково
             readonly property real capH: Math.max(20, Math.round(hh * root.height))
@@ -125,8 +136,8 @@ Item {
                             // висота точно як у значка кнопки PS поруч, однакова ширина в рядку
                             Rectangle {
                                 height: hintRow.capH
-                                width: Math.max(hintRow.capW, hintRow.needW(alt.modelData))
-                                radius: Math.round(height * 0.3)
+                                width: hintRow.isPad && alt.modelData.length === 1 ? height : Math.max(hintRow.capW, hintRow.needW(alt.modelData))
+                                radius: hintRow.isPad ? height / 2 : Math.round(height * 0.3)
                                 color: "#f4f4f4"
                                 border.width: Math.max(2, Math.round(height * 0.1))
                                 border.color: "#0b0b0b"

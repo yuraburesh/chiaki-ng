@@ -1,5 +1,6 @@
 #pragma once
 
+#include "anyplaycinema.h"
 #include "anyplayqueuedrain.h"
 #include "streamsession.h"
 #include "settings.h"
@@ -93,6 +94,8 @@ class QmlMainWindow : public QWindow
     // AnyPlay «Підказки клавіш»: рядки підказок гри, біля яких показати клавішу (setKeyHintsActive)
     Q_PROPERTY(double rightInset READ rightInset WRITE setRightInset NOTIFY rightInsetChanged)   // 192: частка ширини праворуч під чат трансляції
     Q_PROPERTY(QVariantList keyHints READ keyHints NOTIFY keyHintsChanged)
+    // 196 «Режим кіно»: у GTA VI зараз кіносцена (anyplaycinema.h); оновлюється, поки увімкнено setKeyHintsActive
+    Q_PROPERTY(bool gtaCinema READ gtaCinema NOTIFY gtaCinemaChanged)
 
 public:
     enum class UpdateRequestReason {
@@ -248,7 +251,10 @@ public:
     // ~3 рази на секунду знімається зменшений кадр гри і в окремому потоці шукаються значки кнопок PS
     // (anyplaykeyhints.h). keyHints — список {x, y, h, keys: [назви клавіш]}: x — де закінчується місце для клавіш
     // (ліворуч від тексту підказки), y — середина рядка, h — висота значка; усе в частках вікна (0..1).
-    Q_INVOKABLE void setKeyHintsActive(bool on);
+    // 196: з геймпадом замість клавіш — підписи його кнопок (pad: true). slow: підказок не треба, лише стежимо за
+    // кіносценами, досить одного знімка на секунду.
+    Q_INVOKABLE void setKeyHintsActive(bool on, bool slow = false);
+    bool gtaCinema() const { return cinema_now; }
     QVariantList keyHints() const { return key_hints; }
     // 191 «Маршрут у грі»: місце з нашої карти GTA VI (x, y у координатах сайту) — програма сама ставить мітку
     // на карті гри (AnyPlayRoute). Хід і результат — сигнал routeStatus.
@@ -292,6 +298,7 @@ signals:
     void previewFrameReady(const QByteArray &jpeg);
     void previewFrameFailed(const QString &reason);   // К12: кадр не вдалося зняти (причина для журналу)
     void keyHintsChanged();
+    void gtaCinemaChanged();
     void rightInsetChanged();
     void liveChatRequested(bool write);   // 192: клавіші 9 (показати чи сховати чат) і 0 (написати)
 
@@ -568,6 +575,10 @@ private:
     pl_tex key_hint_tex = {};
     pl_buf key_hint_buf = {};
     bool key_hints_on = false;                                // лише головний потік
+    bool key_hints_slow = false;                              // лише головний потік
+    AnyPlayCinema cinema;                                     // лише головний потік: «Режим кіно»
+    bool cinema_now = false;
+    void setCinema(bool on);
     bool key_hint_inflight = false;                           // лише головний потік
     qint64 key_hint_asked_ms = 0;                             // лише головний потік
     QTimer *key_hint_timer = nullptr;

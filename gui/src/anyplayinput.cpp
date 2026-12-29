@@ -118,6 +118,9 @@ const QList<QPair<QString, QVariant>> &OptionDefaults()
 		// 180: розділ «Налаштування» (AnyPlayExtras.qml)
 		{QStringLiteral("hud_tips"), true},        // спливні написи під час гри: режим, геймпад/клавіатура, порада про меню
 		{QStringLiteral("key_hints"), true},       // підказки клавіш клавіатури біля значків кнопок PS у грі
+		{QStringLiteral("pad_hints"), true},       // 196: те саме для геймпада Xbox чи Nintendo (Y біля △)
+		{QStringLiteral("gta_settings_told"), false},   // 196: «Є найкращі налаштування гри» вже показували
+		{QStringLiteral("cinema"), true},          // 196: у кіносцені GTA VI написи AnyPlay ховаються
 	};
 	return defaults;
 }

@@ -326,6 +326,7 @@ StreamSessionConnectInfo::StreamSessionConnectInfo(
 	this->enable_idr_on_fec_failure = settings->GetIDROnFECFailureEnabled();
 	this->rumble_haptics_intensity = settings->GetRumbleHapticsIntensity();
 	this->buttons_by_pos = settings->GetButtonsByPosition();
+	this->remapped_pads = settings->GetControllerMappings().keys();
 	this->start_mic_unmuted = settings->GetStartMicUnmuted();
 	this->port_guessing_enabled = settings->GetPortGuessingEnabled();
 	this->port_guess_count = settings->GetPortGuessCount();
@@ -690,6 +691,8 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		}
 	});
 	connect(this, &StreamSession::DualSenseIntensityChanged, ControllerManager::GetInstance(), &ControllerManager::SetDualSenseIntensity);
+	pad_by_position = connect_info.buttons_by_pos;
+	pad_remapped = connect_info.remapped_pads;
 	if(connect_info.buttons_by_pos)
 		ControllerManager::GetInstance()->SetButtonsByPos();
 #endif
@@ -1589,6 +1592,9 @@ void StreamSession::ControllerStateChanged()
 		for(auto controller : controllers)
 			buttons |= controller->GetState().buttons;
 		UpdateMenuButton(buttons);
+		auto used = qobject_cast<Controller *>(sender());
+		if(used && used != pad_style_of && (used->GetState().buttons || !pad_style_of))
+			UpdatePadStyle(used);
 	}
 	if(!gamepad_mode)
 	{
@@ -1608,6 +1614,20 @@ void StreamSession::ControllerStateChanged()
 	}
 #endif
 	SendFeedbackState();
+}
+
+// AnyPlay 196 «Кнопки свого геймпада»: якими написами підписувати кнопки гри. Геймпадів може бути кілька, рахується той,
+// на якому натиснули востаннє. Якщо гравець сам переставив кнопки, підписи могли б збрехати, тож їх нема
+void StreamSession::UpdatePadStyle(Controller *used)
+{
+	pad_style_of = used;
+	const APPadStyle style = !used || pad_remapped.contains(used->GetVIDPIDString()) ? APPadStyle::Same : used->PadStyle(pad_by_position);
+	if(style == pad_style)
+		return;
+	const bool had = HasPadLabels();
+	pad_style = style;
+	if(had != HasPadLabels())
+		emit PadLabelsChanged();
 }
 
 // AnyPlay 113: Create (Share) тримають 1 с → меню AnyPlay (коротке натискання йде на приставку з запізненням як тап);

@@ -5718,6 +5718,8 @@ renderer_backend_ready:
             key_hints.clear();
             emit keyHintsChanged();
         }
+        cinema.Reset();
+        setCinema(false);
         grab_input = 0;
         if (session)
             session->BlockInput(0);
@@ -9475,21 +9477,25 @@ void QmlMainWindow::renderPreviewIfRequested(const struct pl_frame *source)
 // показах забирає її. Розпізнавання (~20–40 мс) іде у фоновому потоці; поки воно не закінчилось, новий знімок
 // не просимо. Так кадр гри не затримується, а процесор зайнятий лише кілька відсотків одного ядра.
 
-void QmlMainWindow::setKeyHintsActive(bool on)
+void QmlMainWindow::setKeyHintsActive(bool on, bool slow)
 {
-    if (on == key_hints_on)
+    if (on == key_hints_on && slow == key_hints_slow)
         return;
+    const bool was_on = key_hints_on;
     key_hints_on = on;
+    key_hints_slow = slow;
     if (!key_hint_timer) {
         key_hint_timer = new QTimer(this);
-        key_hint_timer->setInterval(100);   // 24.12: ~10 разів на секунду (між повними переглядами — лише навколо підказок)
         connect(key_hint_timer, &QTimer::timeout, this, &QmlMainWindow::keyHintScanTick);
     }
     if (on) {
-        qCInfo(chiakiGui) << "[anyplay-hints] on";
-        key_hint_timer->start();
+        // 24.12: ~10 разів на секунду (між повними переглядами — лише навколо підказок)
+        if (!was_on)
+            qCInfo(chiakiGui) << "[anyplay-hints] on" << (slow ? "(slow)" : "");
+        key_hint_timer->start(slow ? 1000 : 100);
     } else {
         key_hint_timer->stop();
+        setCinema(false);   // стан cinema лишаємо: меню закриють — і в тій самій кіносцені написи знову сховаються
         key_hint_request.storeRelease(0);
         key_hint_tracks.clear();
         if (!key_hints.isEmpty()) {
@@ -9497,6 +9503,16 @@ void QmlMainWindow::setKeyHintsActive(bool on)
             emit keyHintsChanged();
         }
     }
+}
+
+// 196 «Режим кіно»: кіносцена почалась чи закінчилась
+void QmlMainWindow::setCinema(bool on)
+{
+    if (on == cinema_now)
+        return;
+    cinema_now = on;
+    qCInfo(chiakiGui) << "[anyplay-cinema]" << (on ? "on" : "off");
+    emit gtaCinemaChanged();
 }
 
 void QmlMainWindow::keyHintScanTick()
@@ -9510,7 +9526,7 @@ void QmlMainWindow::keyHintScanTick()
     key_hint_asked_ms = now;
     // 24.12: увесь кадр — через раз (нові підказки, ~30 мс роботи), між ними — лише навколо показаних (~3 мс),
     // щоб підказка біля предмета встигала за камерою
-    const bool full = key_hint_tracks.isEmpty() || (key_hint_tick++ % 2) == 0;
+    const bool full = key_hints_slow || key_hint_tracks.isEmpty() || (key_hint_tick++ % 2) == 0;
     {
         QMutexLocker lock(&key_hint_roi_mutex);
         key_hint_roi_full = full;
@@ -9737,6 +9753,7 @@ void QmlMainWindow::pollKeyHintDownload()
         std::vector<APHintUnknown> unknown;
         const std::vector<APHintRow> found = AnyPlayKeyHintScanner::Scan(lum.data(), w, h, full ? &unknown : nullptr,
             full ? nullptr : &roi);
+        const AnyPlayCinema::Minimap minimap = full ? AnyPlayCinema::FindMinimap(lum.data(), w, h) : AnyPlayCinema::Minimap::None;
         // пікселі знімка → частки вікна
         auto wx = [&](double x) { return vx0 + (x / w) * (vx1 - vx0); };
         auto wy = [&](double y) { return vy0 + (y / h) * (vy1 - vy0); };
@@ -9765,7 +9782,7 @@ void QmlMainWindow::pollKeyHintDownload()
         for (const APHintUnknown &u : unknown)
             unknown_text << QStringLiteral("%1 %2 at %3,%4 grid=%5").arg(QString::fromStdString(u.nearest)).arg(u.score, 0, 'f', 2)
                                 .arg(qRound(u.x)).arg(qRound(u.y)).arg(QString::fromStdString(u.grid));
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, rows, unknown_text, full]() {
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, rows, unknown_text, full, minimap]() {
             if (!self)
                 return;
             self->key_hint_inflight = false;
@@ -9776,8 +9793,15 @@ void QmlMainWindow::pollKeyHintDownload()
                     qCInfo(chiakiGui).noquote() << "[anyplay-hints] невідомий значок:" << u;
                 }
             }
-            if (self->key_hints_on)
-                self->applyKeyHintRows(rows, full);
+            if (!self->key_hints_on)
+                return;
+            self->applyKeyHintRows(rows, full);
+            if (full) {   // 196: чи це кіносцена (підказка з кнопкою, навіть нечітка вже показана, — ні)
+                bool prompt = !self->key_hint_tracks.isEmpty();
+                for (const QVariant &r : rows)
+                    prompt |= !r.toMap().value(QStringLiteral("weak")).toBool();
+                self->setCinema(self->cinema.Update(QDateTime::currentMSecsSinceEpoch(), minimap, prompt));
+            }
         }, Qt::QueuedConnection);
     });
 }
@@ -9935,10 +9959,13 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
         if (t.buttons.contains(QStringLiteral("RSTICK_ROT")) || t.buttons.contains(QStringLiteral("LSTICK_LR")))
             session->NoteReelPrompt();
         // для кожної кнопки підказки — група клавіш, будь-якою з яких її можна натиснути
+        // 196: граєш на геймпаді — підписи його кнопок (Xbox: Y біля △), якщо вони інші, ніж у грі
+        const bool pad = session->GetGamepadMode();
         QVariantList keys;
         QStringList last;
         for (const QString &b : t.buttons) {
-            const QStringList k = session->KeyHintsFor(b);
+            const QString label = pad ? session->PadLabelFor(b) : QString();
+            const QStringList k = pad ? (label.isEmpty() ? QStringList() : QStringList{label}) : session->KeyHintsFor(b);
             if (!k.isEmpty() && k != last)
                 keys << QVariant(k);
             last = k;
@@ -9953,6 +9980,7 @@ void QmlMainWindow::applyKeyHintRows(const QVariantList &rows, bool full)
         m[QStringLiteral("h")] = t.h;
         m[QStringLiteral("keys")] = keys;
         m[QStringLiteral("buttons")] = t.buttons;
+        m[QStringLiteral("pad")] = pad;
         // клавіша стоїть праворуч від значка, коли ліворуч їй нема місця: бокове меню карти (хрестовина) і верхня
         // смуга вкладок «… ПРОГРЕСС (R1)»
         const bool tabs_end = ey < 0.09 && t.buttons.size() == 1

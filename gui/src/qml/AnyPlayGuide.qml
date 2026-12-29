@@ -6,6 +6,8 @@
 // (назви пунктів у лапках такі, як їх показує приставка: меню GTA VI на ній російською).
 // input4: «Завести без ключа» (V: стіки назустріч, миша шукає точку дотику) і «Комбінації з гри» (△ двічі тощо);
 // «Закрити гру» і «Пауза» в одній плитці, щоб усе далі вміщалось без прокрутки (12 плиток).
+// 196: у GTA VI плитки поділено на вкладки (topic), щоб кожна вміщалась без прокрутки й на 1280x720. "settings" — картка «Найкращі налаштування GTA VI»: що змінити в налаштуваннях самої гри (6 плиток із
+// готовими значеннями). Поради звірені з кількома довідниками; пункти, назв яких російською ще не бачили, — англійською.
 import QtQuick
 import QtQuick.Layouts
 
@@ -15,6 +17,11 @@ GridLayout {
     id: guide
     property bool compact: false      // у меню гри: щільніше
     property string menuKey: qsTr("клавіша ` (під Esc)")
+    property string topic: "console"  // "console" — приставка, "game" — фішки керування в GTA VI (клавіатура), "settings" — налаштування GTA VI
+    // вкладки над плитками (ставить сторінка) і пояснення до налаштувань
+    readonly property var topicModel: [{ id: "console", text: qsTr("Приставка") }].concat(pad ? [] : [{ id: "game", text: qsTr("Керування в GTA VI") }]).concat([{ id: "settings", text: qsTr("Налаштування GTA VI") }])
+    onPadChanged: if (pad && topic === "game") topic = "console"
+    readonly property string settingsHint: qsTr("Відкрий у грі паузу (%1) і зайди в налаштування. Це дві хвилини, гра все запам'ятає. У дужках назви пунктів англійською: у твоїй грі вони можуть бути іншою мовою.").arg(pad ? "OPTIONS" : opt)
     columns: 1
     columnSpacing: compact ? 10 : 12
     rowSpacing: compact ? 8 : 10
@@ -121,7 +128,7 @@ GridLayout {
         text: qsTr("%1: правий стік утримує напрям, заданий мишею, і не повертається в центр. Повторне %1 відпускає.").arg(holdKey),
         keys: [holdKey]
     }] : [])
-    // 118: GTA VI — хрестовина на літерах (коротко / тримай) і налаштування самої гри, що полегшують клавіатуру
+    // 118: GTA VI — хрестовина на літерах (коротко / тримай)
     readonly property bool gta6: Chiaki.cloud.gta6 === true   // 189: за грою на приставці (невідомо — за обраною)
     readonly property var gtaRows: {
         if (!gta6)
@@ -144,16 +151,6 @@ GridLayout {
                     + qsTr(" Пішки %1 + %2: огляд від першої особи.").arg(footKey("aim") || qsTr("ПКМ")).arg(footKey("look_back") || "C"),
                 keys: [b2, f2]
             });
-        out.push({
-            title: qsTr("Гра: легше з клавіатури"),
-            text: qsTr("У налаштуваннях гри (розділ «Игровой процесс») увімкни «Упрощенные мини-игры» (легші заведення й відмичка) і «Помощь с нажатиями» (утримання замість частого □)."),
-            keys: [opt]
-        });
-        out.push({
-            title: qsTr("Гра: приціл і курки"),
-            text: qsTr("Там само для «Прицеливание» і «Взаимодействие» вибери «Удерживать», а в розділі «Бои» — «Автонаведение». Адаптивні курки не вимикай: за ними програма визначає, що ти в машині."),
-            keys: [footKey("aim") || qsTr("ПКМ")]
-        });
         return out;
     }
     // геймпад: під час гри — якщо зараз керують ним; поза грою — якщо він підключений
@@ -180,7 +177,25 @@ GridLayout {
         { title: qsTr("Пауза й закриття гри"), text: qsTr("Під час гри %1 працює як OPTIONS: пауза, карта, налаштування. Щоб закрити гру, на головному екрані наведи на неї, натисни %1 і вибери «Закрити гру».").arg(opt), keys: [opt] },
         { title: qsTr("Меню AnyPlay і вихід"), text: qsTr("Як відкрити: %1. Тут бронь, картинка, клавіші й «Вийти з гри». Приставку не вимикай: вона все завершить сама.").arg(menuKey), keys: ["`"] }
     ]
-    readonly property var rows: pad ? padRows : keyRows.concat(lockRow).concat(gtaRows)
+    readonly property string on: qsTr("увімкнути")
+    readonly property var settingRows: [
+        { title: qsTr("Чітка картинка в русі"), value: "0",
+          text: qsTr("Розмиття в русі (Motion Blur) постав на 0. Через інтернет воно робить картинку мильною, коли їдеш чи крутиш камеру.") },
+        { title: qsTr("Спокійна камера"), value: qsTr("вимкнути"),
+          text: qsTr("Вимкни тряску камери (Camera Shake), а хитання під час ходьби (Camera Bob) постав від 0 до 5. Легше цілитись, і очі менше втомлюються.") },
+        { title: qsTr("Зручні субтитри"), value: on,
+          text: qsTr("Субтитри (Subtitles) для всіх розмов, з іменами тих, хто говорить (Speaker Names). Розмір середній або більший, з темним тлом.") },
+        { title: qsTr("Голоси чути краще"), value: "10 / 7",
+          text: qsTr("Гучність голосів (Dialogue) постав на 10, а музику й звуки (Music, SFX) на 7 або 8. Музика більше не глушить розмови.") },
+        { title: qsTr("Легші міні-ігри"), value: on,
+          text: qsTr("У налаштуваннях гри (розділ «Игровой процесс») увімкни «Упрощенные мини-игры» (легші заведення й відмичка) і «Помощь с нажатиями» (утримання замість частого □).") },
+        pad ? { title: qsTr("Допомога з прицілом"), value: "4",
+                text: qsTr("Допомогу з прицілом (Aim Assist) постав на 4: приціл м'яко тягнеться до ворога, а камерою керуєш ти.") }
+            : { title: qsTr("Приціл і курки"), value: on,
+                text: qsTr("Там само для «Прицеливание» і «Взаимодействие» вибери «Удерживать», а в розділі «Бои» — «Автонаведение». Адаптивні курки не вимикай: за ними програма визначає, що ти в машині.") }
+    ]
+    readonly property var rows: topic === "settings" ? settingRows : pad ? padRows
+        : topic === "game" ? lockRow.concat(gtaRows) : gta6 ? keyRows : keyRows.concat(lockRow)
 
     Repeater {
         model: guide.rows
@@ -227,9 +242,10 @@ GridLayout {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         spacing: 5
                         Repeater {
-                            model: tile.modelData.keys
+                            model: tile.modelData.keys || []
                             ApKey { required property string modelData; text: modelData; size: guide.compact ? 22 : 25; interactive: false }
                         }
+                        ApChip { visible: text !== ""; text: tile.modelData.value || ""; kind: "ok" }
                     }
                 }
                 Text {

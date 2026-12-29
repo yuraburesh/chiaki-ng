@@ -34,7 +34,10 @@ Item {
     // 171: грають у GTA VI — є пункт «Карта GTA VI». 189: за тим, що справді запущено на приставці (Chiaki.cloud.gta6);
     // поки гра невідома — за обраною грою (розкладка «GTA VI»)
     readonly property bool gta6: demo || Chiaki.cloud.gta6 === true
-    onGta6Changed: if (!gta6 && page === "map") { overlay = ""; goMain(); }   // клієнт перейшов в іншу гру, а меню на карті
+    onGta6Changed: if (!gta6) {
+        consoleGuide.topic = "console";
+        if (page === "map") { overlay = ""; goMain(); }
+    }   // клієнт перейшов в іншу гру, а меню на карті
     property bool demo: false        // перегляд у панелі адміна, без гри
     property bool demoAdmin: false   // у перегляді: меню адміна замість меню клієнта
     readonly property bool admin: demo ? demoAdmin : Chiaki.cloud.admin === true
@@ -671,8 +674,25 @@ Item {
                         ColumnLayout {
                             width: content.width
                             spacing: 6
-                            ApText { role: "cap"; text: qsTr("Керування приставкою") }
+                            ApText { visible: !panel.gta6; role: "cap"; text: qsTr("Керування приставкою") }
+                            ApTabs {   // 196: у GTA VI тут ще й найкращі налаштування самої гри
+                                id: guideTabs
+                                visible: panel.gta6
+                                compact: true
+                                model: consoleGuide.topicModel
+                                current: consoleGuide.topic
+                                onActivated: (id) => consoleGuide.topic = id
+                                Keys.onLeftPressed: consoleBtn.forceActiveFocus(Qt.TabFocusReason)
+                            }
+                            ApText {
+                                visible: consoleGuide.topic === "settings"
+                                Layout.fillWidth: true
+                                Layout.bottomMargin: 6
+                                role: "hint"
+                                text: consoleGuide.settingsHint
+                            }
                             AnyPlayGuide {
+                                id: consoleGuide
                                 Layout.fillWidth: true
                                 columns: content.width >= 820 ? 3 : content.width >= 560 ? 2 : 1   // 117: 1280×720 — три колонки плиток, без прокрутки
                                 compact: true

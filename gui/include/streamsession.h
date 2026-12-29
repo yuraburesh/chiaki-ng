@@ -34,6 +34,7 @@
 #include "settings.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QImage>
 #include <QMouseEvent>
 #include <QMutex>
@@ -109,6 +110,7 @@ class AnyPlayBtHaptics;
 		ChiakiDisableAudioVideo audio_video_disabled;
 		RumbleHapticsIntensity rumble_haptics_intensity;
 		bool buttons_by_pos;
+		QStringList remapped_pads;   // AnyPlay: VID:PID геймпадів, де гравець сам переставив кнопки
 		bool enable_idr_on_fec_failure;
 		bool start_mic_unmuted;
 		bool port_guessing_enabled;
@@ -177,6 +179,8 @@ class StreamSession : public QObject
 	Q_PROPERTY(int framesLost READ GetFramesLost NOTIFY FramesLostChanged)
 	Q_PROPERTY(QString controlProfile READ GetControlProfile NOTIFY ControlProfileChanged)
 	Q_PROPERTY(bool gamepadMode READ GetGamepadMode NOTIFY GamepadModeChanged)
+	// AnyPlay 196: геймпад, яким зараз грають, підписаний інакше, ніж кнопки в грі (Xbox: Y замість △)
+	Q_PROPERTY(bool padLabels READ HasPadLabels NOTIFY PadLabelsChanged)
 	// AnyPlay input4: злам машини з клавіатури (V) — {active, angle, offset, rumble, tip} для підказки на екрані
 	Q_PROPERTY(QVariantMap anyplayMinigame READ GetAnyplayMinigame NOTIFY AnyplayMinigameChanged)
 
@@ -270,6 +274,11 @@ class StreamSession : public QObject
 		AnyPlayInput *anyplay = nullptr; // AnyPlay: game-style keyboard/mouse profiles (replaces key_map)
 		// AnyPlay: чим клієнт керує просто зараз — геймпадом чи клавіатурою з мишкою (перемикається само, за останнім натисканням)
 		bool gamepad_mode = false;
+		APPadStyle pad_style = APPadStyle::Same;    // геймпад, на якому натискали востаннє
+		QPointer<Controller> pad_style_of;
+		bool pad_by_position = false;
+		QStringList pad_remapped;
+		void UpdatePadStyle(Controller *used);
 		void SetGamepadMode(bool gamepad);
 		// AnyPlay: кнопка геймпада для меню AnyPlay. Create (Share) тримають 1 с → AnyPlayMenuRequested; поки вирішуємо,
 		// Create на приставку не йде (інакше вона робила б знімок), коротке натискання віддаємо їй потім як тап.
@@ -473,6 +482,9 @@ class StreamSession : public QObject
 		// AnyPlay: розкладку змінили під час гри — перечитати її без перепідключення
 		Q_INVOKABLE void reloadControls() { if(anyplay) { anyplay->Load(); SendFeedbackState(); emit ControlProfileChanged(); } }
 		bool GetGamepadMode() const { return gamepad_mode; }
+		bool HasPadLabels() const { return pad_style != APPadStyle::Same; }
+		// як кнопка гри підписана на геймпаді гравця (порожньо: так само)
+		QString PadLabelFor(const QString &button) const { return QString::fromLatin1(APPadLabel(pad_style, button.toLatin1().constData())); }
 		// 180: на екрані підказка гри з L2/R2 (міні-гра) — автоматика транспорту не вмикає «Транспорт»
 		void NoteTriggerPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteTriggerPrompt(); }
 		void NoteScrollPrompt() { if(anyplay && !gamepad_mode) anyplay->NoteScrollPrompt(); }
@@ -547,6 +559,7 @@ class StreamSession : public QObject
 		void FecFailure();
 		void ControlProfileChanged();
 		void GamepadModeChanged();
+		void PadLabelsChanged();
 		void AnyplayMinigameChanged();
 		// AnyPlay: гравець утримав Create (Share) на геймпаді: відкрити або закрити меню AnyPlay
 		void AnyPlayMenuRequested();

@@ -1834,21 +1834,33 @@ Rectangle {
                 ColumnLayout {
                     width: home.cw
                     spacing: 16
-                    RowLayout {   // 117: заголовок і підказка в один рядок, щоб усі плитки влізли без прокрутки
+                    RowLayout {   // 196: заголовок і вкладки, пояснення під ними на всю ширину
                         Layout.fillWidth: true
                         spacing: 28
-                        ApText { role: "h2"; text: qsTr("Як керувати приставкою") }
-                        ApText {
-                            Layout.fillWidth: true
-                            role: "hint"
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                            text: Chiaki.controllers.length ? qsTr("Підключено геймпад, тому тут показано його кнопки. Клавіатура й миша теж працюють. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
-                                                            : qsTr("Праворуч на плитці — клавіша на клавіатурі. Працює в будь-якій грі й у меню PS5. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
+                        ApText { role: "h2"; text: homeGuide.topic === "settings" ? qsTr("Найкращі налаштування GTA VI") : qsTr("Як керувати приставкою") }
+                        Item { Layout.fillWidth: true }
+                        ApTabs {   // 196: ще й найкращі налаштування самої GTA VI
+                            visible: homeGuide.gta6
+                            compact: true
+                            model: homeGuide.topicModel
+                            current: homeGuide.topic
+                            onActivated: (id) => homeGuide.topic = id
                         }
                     }
-                    AnyPlayGuide {
+                    ApText {
                         Layout.fillWidth: true
+                        role: "hint"
+                        Layout.topMargin: -6
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        text: homeGuide.topic === "settings" ? homeGuide.settingsHint
+                            : Chiaki.controllers.length ? qsTr("Підключено геймпад, тому тут показано його кнопки. Клавіатура й миша теж працюють. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
+                                                        : qsTr("Праворуч на плитці — клавіша на клавіатурі. Працює в будь-якій грі й у меню PS5. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
+                    }
+                    AnyPlayGuide {
+                        id: homeGuide
+                        Layout.fillWidth: true
+                        onGta6Changed: if (!gta6) topic = "console"
                         columns: home.cw >= 1100 ? 3 : home.twoCol ? 2 : 1
                         menuKey: home.menuKeyText
                     }

@@ -149,6 +149,7 @@ h2{font:600 22px/1.15 var(--display);letter-spacing:2px;text-transform:uppercase
 .hseg{margin-bottom:10px}
 .hseg .seg{display:flex;width:100%}
 .hseg .seg button{flex:1;padding:8px 6px}
+.hseg .seg button:first-child:nth-last-child(4),.hseg .seg button:first-child:nth-last-child(4)~button{flex:auto;padding-left:3px;padding-right:3px;font-size:13px;letter-spacing:.4px;white-space:nowrap}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-items:start}
 .hcard{border:1px solid var(--hair);border-radius:6px;background:#ffffff0a;padding:9px 12px 4px}
 .hcard .cap{margin-bottom:4px}
@@ -156,6 +157,9 @@ h2{font:600 22px/1.15 var(--display);letter-spacing:2px;text-transform:uppercase
 .hrow:first-of-type{border-top:0}
 .hk{display:flex;flex-wrap:wrap;gap:4px}
 .ht{font-size:13px;line-height:1.4;color:var(--ink)}
+.hset .cap{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hset .cap b{flex:none;font:600 12px/1 inherit;letter-spacing:0;text-transform:none;color:#9ef0bf;border:1px solid #9ef0bf66;background:#9ef0bf1f;border-radius:6px;padding:4px 8px}
+.hset .ht{margin:0 0 7px}
 .key.k-x{color:#9bbcff;border-color:#7aaaff80}
 .key.k-o{color:#ff8f9b;border-color:#ff5c6c80}
 .key.k-s{color:#f8a8e2;border-color:#f68cdc80}
@@ -2418,6 +2422,18 @@ const TV_HELP = [T('Пульт Apple TV у грі'), [
   [['⏯\uFE0E'], T('Кнопка «Відтворити» — ○ (назад)')],
   [[T('Назад')], T('Меню AnyPlay: кнопки PS, Options, △, □, якість і «Вийти з гри»')],
   [[T('Геймпад')], T('Для самої гри підключи геймпад PlayStation чи Xbox у Налаштуваннях Apple TV → Пульти й пристрої. Меню AnyPlay на геймпаді: Create і Options разом')]]];
+// 196: найкращі налаштування самої GTA VI (ті самі поради, що в програмі для комп'ютера, AnyPlayGuide.qml)
+const GTA_SET = [
+  [T('Чітка картинка в русі'), '0', T('Розмиття в русі (Motion Blur) постав на 0. Через інтернет воно робить картинку мильною, коли їдеш чи крутиш камеру.')],
+  [T('Спокійна камера'), T('вимкнути'), T('Вимкни тряску камери (Camera Shake), а хитання під час ходьби (Camera Bob) постав від 0 до 5. Легше цілитись, і очі менше втомлюються.')],
+  [T('Зручні субтитри'), T('увімкнути'), T('Субтитри (Subtitles) для всіх розмов, з іменами тих, хто говорить (Speaker Names). Розмір середній або більший, з темним тлом.')],
+  [T('Голоси чути краще'), '10 / 7', T('Гучність голосів (Dialogue) постав на 10, а музику й звуки (Music, SFX) на 7 або 8. Музика більше не глушить розмови.')],
+  [T('Легші міні-ігри'), T('увімкнути'), T('У налаштуваннях гри (розділ «Игровой процесс») увімкни «Упрощенные мини-игры» (легші заведення й відмичка) і «Помощь с нажатиями» (утримання замість частого □).')],
+  [T('Допомога з прицілом'), '4', T("Допомогу з прицілом (Aim Assist) постав на 4: приціл м'яко тягнеться до ворога, а камерою керуєш ти.")]];
+function setCards(){
+  return '<p class="small">' + esc(T("Відкрий у грі паузу (%1) і зайди в налаштування. Це дві хвилини, гра все запам'ятає. У дужках назви пунктів англійською: у твоїй грі вони можуть бути іншою мовою.").replace('%1', 'Options')) + '</p>'
+    + '<div class="hgrid">' + GTA_SET.map(c => '<div class="hcard hset"><p class="cap"><span>' + esc(c[0]) + '</span><b>' + esc(c[1]) + '</b></p><p class="ht">' + esc(c[2]) + '</p></div>').join('') + '</div>';
+}
 function helpCard(title, rows){
   return '<div class="hcard"><p class="cap">' + esc(title) + '</p>' + rows.map(r => '<div class="hrow"><span class="hk">' + r[0].map(keyChip).join('') + '</span><span class="ht">' + esc(r[1]) + '</span></div>').join('') + '</div>';
 }
@@ -2426,8 +2442,10 @@ function renderGta(){
   let h = '<div class="hseg">' + segHtml('gg', ['GTA VI', 'GTA V', T('Приставка')], ['gta6', 'gta5', 'ps'].indexOf(gtaGame)) + '</div>';
   if(gtaGame === 'ps') h += '<div class="hgrid">' + (H.platform === 'tvos' ? [TV_HELP, HELP[0], HELP[1]] : HELP.concat(APPLE ? [KEYS_IOS] : [])).map(c => helpCard(c[0], c[1])).join('') + '</div>';
   else {
-    const modes = GTA[gtaGame]; if(gtaMode >= modes.length) gtaMode = 0;
-    h += '<div class="hseg">' + segHtml('gm', modes.map(m => m[0]), gtaMode) + '</div>';
+    const modes = GTA[gtaGame], own = gtaGame === 'gta6' ? 1 : 0; if(gtaMode >= modes.length + own) gtaMode = 0;
+    h += '<div class="hseg">' + segHtml('gm', modes.map(m => m[0]).concat(own ? [T('Налаштування')] : []), gtaMode) + '</div>';
+    if(gtaMode === modes.length) h += setCards();
+    else {
     // однакові кнопки в одному рядку; групи — окремими картками
     const groups = GTA_GROUPS.map(() => []), seen = {};
     modes[gtaMode][1].forEach(r => {
@@ -2437,6 +2455,7 @@ function renderGta(){
     });
     h += '<div class="hgrid">' + groups.map((g, i) => g.length ? helpCard(GTA_GROUPS[i], g) : '').join('') + '</div>';
     if(modes[gtaMode][1].some(r => /L3|R3/.test(r[0]))) h += T('<p class="small mt">L3 і R3: двічі швидко торкнись стіка й тримай палець. Або додай окремі кнопки: «Джойстик» → «L3 окремо», «R3 окремо».</p>');
+    }
   }
   el.innerHTML = h;
   el.querySelectorAll('[data-gg]').forEach(b => b.onclick = () => { haptic(); gtaGame = ['gta6', 'gta5', 'ps'][+b.dataset.gg]; gtaMode = 0; try { localStorage.setItem('gtaGame', gtaGame); } catch(e) {} renderGta(); });

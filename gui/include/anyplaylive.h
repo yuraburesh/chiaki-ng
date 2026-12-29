@@ -388,6 +388,7 @@ private:
 	QList<qint64> overflow_times_;
 	qint64 last_key_ms_ = 0;
 	bool key_pending_ = false;
+	bool key_admin_ = false;     // останній запит був «admin-game»
 	int key_requests_ = 0;
 
 	QString token_;            // токен учасника-гравця (з /api/live/start)

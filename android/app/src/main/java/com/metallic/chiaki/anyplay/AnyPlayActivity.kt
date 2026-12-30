@@ -74,10 +74,11 @@ class AnyPlayActivity: AppCompatActivity(), AnyPlayHost
 		window.statusBarColor = Color.TRANSPARENT
 		window.navigationBarColor = Color.TRANSPARENT
 		web = anyplayWebView(this, false)
-		web.addJavascriptInterface(AnyPlayBridge(this, web, { !isFinishing && !isDestroyed }, this) {}, "AnyPlay")
+		val bridge = AnyPlayBridge(this, web, { !isFinishing && !isDestroyed }, this) {}
+		web.addJavascriptInterface(bridge, "AnyPlay")
 		setContentView(anyplayFrame(this, web, AnyPlayStyle.background()))
 		render()
-		web.loadUrl("$ANYPLAY_PAGE#home")
+		web.loadUrl(bridge.pageUrl("home"))
 		applyOrientation(resources.configuration)
 		// «Назад»: спершу сторінка (закрити оплату, повернутись на вкладку «Гра»), потім як завжди
 		onBackPressedDispatcher.addCallback(this, object: OnBackPressedCallback(true)

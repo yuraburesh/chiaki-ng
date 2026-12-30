@@ -313,6 +313,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 			remoteHinted = true
 			showHint(tr("Пульт: клік по краю — стрілки, у центрі — ✕, ⏯ — ○, «Назад» — меню AnyPlay").textGlyphs, long: true)
 		}
+		Haptics.shared.quiet = backgrounded
 		Haptics.shared.resetTriggers()
 		heartbeat()
 	}
@@ -449,6 +450,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 			else
 			{
 				let quiet = now.timeIntervalSince(watchAt)
+				if quiet > 1.5 { Haptics.shared.stopMotors() }   // 196: зв'язок завмер посеред вібрації
 				if quiet > 5 && !watchShown && menu == nil { watchShown = true; setLoading(tr("Немає картинки від приставки. Чекаємо…")) }
 				if quiet > 25
 				{
@@ -676,7 +678,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		videoView.paused = true
 		GamepadInput.shared.reset()
 		sendController()
-		Haptics.shared.stopRumble()
+		Haptics.shared.quiet = true
 		Log.add(2, tr("Програму згорнуто: з'єднання з приставкою тримаємо до 10 хв"))
 		bgTimer?.invalidate()
 		bgTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: false) { [weak self] _ in
@@ -690,6 +692,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 	{
 		guard !ended, backgrounded else { return }
 		backgrounded = false
+		Haptics.shared.quiet = false
 		bgTimer?.invalidate(); bgTimer = nil
 		GamepadInput.shared.reset()
 		if let s = session, connected
@@ -743,6 +746,7 @@ final class TVGameViewController: GCEventViewController, SessionDelegate
 		session?.close()
 		session = nil
 		Haptics.shared.stopRumble()
+		Haptics.shared.quiet = false
 		GamepadInput.shared.onChange = nil
 		GamepadInput.shared.onMenuKey = nil
 		KeyLayout.shared.stopGame()

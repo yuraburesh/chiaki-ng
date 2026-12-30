@@ -160,6 +160,7 @@ final class Session
 		guard let c = core else { return }
 		core = nil
 		delegate = nil   // 134: події старої сесії (кінець трансляції) не мають закривати нову
+		Haptics.shared.sessionClosed()   // 196: «вимкни вібрацію» від приставки вже не прийде
 		anyplay_core_psn_cancel(c)
 		// self тримаємо, доки потік сесії не зупиниться: він ще може покликати наші обробники
 		DispatchQueue.global().async { anyplay_core_free(c); DispatchQueue.main.async { self.releaseKept() } }
@@ -175,6 +176,7 @@ final class Session
 		guard let c = core else { return }
 		core = nil
 		delegate = nil
+		Haptics.shared.sessionClosed()
 		audio.stop()
 		let done = DispatchSemaphore(value: 0)
 		DispatchQueue.global().async { anyplay_core_psn_cancel(c); anyplay_core_free(c); done.signal() }

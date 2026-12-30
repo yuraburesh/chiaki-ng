@@ -48,6 +48,7 @@ import com.metallic.chiaki.R
 import com.metallic.chiaki.touchcontrols.ButtonHaptics
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.SecureRandom
 import java.util.concurrent.Executors
 
 private val anyplayIo = Executors.newCachedThreadPool()
@@ -206,12 +207,32 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 	private val haptics = ButtonHaptics(activity)
 
 	/**
+	 * 196: Android додає міст у КОЖНУ рамку сторінки, тож його бачить і чужий сайт карти (gta6map.io). Тому перший
+	 * аргумент кожної команди — ключ, який знає лише наша сторінка (адреса pageUrl; рамка з іншого сайту прочитати її
+	 * не може). Без ключа команда нічого не робить. Сторінка app.html додає ключ сама.
+	 */
+	private val key = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+	fun pageUrl(page: String) = "$ANYPLAY_PAGE?k=$key#$page"
+
+	private fun ok(k: String?) = k == key
+
+	/** Команда в головному потоці, якщо ключ правильний */
+	private fun ui(k: String?, block: () -> Unit)
+	{
+		if(ok(k))
+			activity.runOnUiThread { block() }
+	}
+
+	/**
 	 * Запити сторінки до сервера з токеном пристрою. Дозволені лише API програми, друзі й подарунки (етап 7)
 	 * і «Передати повністю» — нічого іншого сторінка від імені пристрою не просить.
 	 */
 	@JavascriptInterface
-	fun req(id: Int, method: String, path: String, body: String)
+	fun req(k: String?, id: Int, method: String, path: String, body: String)
 	{
+		if(!ok(k))
+			return
 		if(!ANYPLAY_REQ_PATHS.any { path.startsWith(it) } || path.contains(".."))
 			return
 		anyplayIo.execute {
@@ -227,8 +248,10 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 
 	/** 149: «Надіслати журнал» вручну (меню гри, допомога): без обмеження частоти, з результатом на екрані */
 	@JavascriptInterface
-	fun sendLog()
+	fun sendLog(k: String?)
 	{
+		if(!ok(k))
+			return
 		AnyPlayCloud.uploadLog(activity, "complaint", "Клієнт сам надіслав журнал", force = true) { code ->
 			activity.runOnUiThread {
 				Toast.makeText(activity, if(code == 200) tr("Журнал надіслано, дякуємо") else tr("Журнал не надіслано (код {0}). Спробуй ще раз.", code), Toast.LENGTH_LONG).show()
@@ -237,15 +260,19 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 	}
 
 	@JavascriptInterface
-	fun copy(text: String)
+	fun copy(k: String?, text: String)
 	{
+		if(!ok(k))
+			return
 		val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 		cm.setPrimaryClip(ClipData.newPlainText("AnyPlay", text))
 	}
 
 	@JavascriptInterface
-	fun open(url: String)
+	fun open(k: String?, url: String)
 	{
+		if(!ok(k))
+			return
 		if(url.startsWith("https://"))
 			activity.runOnUiThread { openExternal(activity, url) }
 	}
@@ -256,8 +283,10 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 	 * Лише cookie входу (назва з auth/session) і лише для gta6map.io.
 	 */
 	@JavascriptInterface
-	fun mapCookies(id: Int): String
+	fun mapCookies(k: String?, id: Int): String
 	{
+		if(!ok(k))
+			return ""
 		val arr = JSONArray()
 		val raw = try { CookieManager.getInstance().getCookie(MAP_ORIGIN) } catch(e: Exception) { null } ?: ""
 		for(part in raw.split(";"))
@@ -274,8 +303,10 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 	}
 
 	@JavascriptInterface
-	fun setMapCookies(id: Int, json: String): String
+	fun setMapCookies(k: String?, id: Int, json: String): String
 	{
+		if(!ok(k))
+			return ""
 		val cm = CookieManager.getInstance()
 		val now = System.currentTimeMillis() / 1000
 		val arr = try { JSONArray(json) } catch(e: Exception) { JSONArray() }
@@ -296,27 +327,27 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 	}
 
 	@JavascriptInterface
-	fun close() = activity.runOnUiThread { if(alive()) onClose() }
+	fun close(k: String?) = ui(k) { if(alive()) onClose() }
 
 	/** Поділитися текстом (запрошення в друзі): системне вікно «Надіслати» — Telegram, Viber тощо */
 	@JavascriptInterface
-	fun share(text: String) = activity.runOnUiThread {
+	fun share(k: String?, text: String) = ui(k) {
 		if(!alive())
-			return@runOnUiThread
+			return@ui
 		try
 		{
 			activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), tr("Надіслати запрошення")))
 		}
 		catch(e: ActivityNotFoundException)
 		{
-			copy(text)
+			copy(k, text)
 			Toast.makeText(activity, tr("Посилання скопійовано"), Toast.LENGTH_LONG).show()
 		}
 	}
 
 	/** «Дивитись»: трансляція друга (код кімнати) на сторінці сервера watch.html — відео, голос, чат, керування помічника */
 	@JavascriptInterface
-	fun watch(code: String) = activity.runOnUiThread {
+	fun watch(k: String?, code: String) = ui(k) {
 		if(alive() && Regex("[A-Za-z0-9]{1,12}").matches(code))
 			// без геймпада помічнику потрібні екранні кнопки (на планшеті сторінка сама їх не показує)
 			AnyPlayPageActivity.open(activity, "/app/watch.html?r=" + code.uppercase() + if(hasGamepad()) "" else "&pad=1",
@@ -325,16 +356,16 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 
 	/** Сторінка сервера в програмі: друзі й подарунки (book.html, лише вона) */
 	@JavascriptInterface
-	fun page(path: String) = activity.runOnUiThread {
+	fun page(k: String?, path: String) = ui(k) {
 		if(alive() && path.startsWith("/app/book.html") && !path.contains(".."))
 			AnyPlayPageActivity.open(activity, path)
 	}
 
 	@JavascriptInterface
-	fun haptic() = activity.runOnUiThread { haptics.trigger() }
+	fun haptic(k: String?) = ui(k) { haptics.trigger() }
 
 	@JavascriptInterface
-	fun psnLogin(create: Boolean) = activity.runOnUiThread {
+	fun psnLogin(k: String?, create: Boolean) = ui(k) {
 		PsnLoginDialog(activity, create) { error ->
 			if(error != null)
 				Toast.makeText(activity, error, Toast.LENGTH_LONG).show()
@@ -347,20 +378,20 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 
 	/** Стан для сторінки від головного екрана чи гри */
 	@JavascriptInterface
-	fun info(): String = host?.info() ?: "{}"
+	fun info(k: String?): String = if(!ok(k)) "" else host?.info() ?: "{}"
 
 	@JavascriptInterface
-	fun action(name: String, arg: String) = activity.runOnUiThread { if(alive()) host?.action(name, arg) }
+	fun action(k: String?, name: String, arg: String) = ui(k) { if(alive()) host?.action(name, arg) }
 
 	/** 124: трансляція з телефона — стан для меню гри (AnyPlayLive.info) */
 	@JavascriptInterface
-	fun live(): String = AnyPlayLive.info().toString()
+	fun live(k: String?): String = if(!ok(k)) "" else AnyPlayLive.info().toString()
 
 	/** 124: керування трансляцією з меню гри: start (arg «1» — зі звуком гри), stop, audio, chat */
 	@JavascriptInterface
-	fun liveDo(name: String, arg: String) = activity.runOnUiThread {
+	fun liveDo(k: String?, name: String, arg: String) = ui(k) {
 		if(!alive())
-			return@runOnUiThread
+			return@ui
 		when(name)
 		{
 			"start" -> AnyPlayLive.start(activity, arg != "0")
@@ -372,72 +403,84 @@ class AnyPlayBridge(private val activity: Activity, private val web: WebView, pr
 
 	/** Якість картинки: {auto, level, name, levels} */
 	@JavascriptInterface
-	fun quality(): String = AnyPlayQuality.json(activity).toString()
+	fun quality(k: String?): String = if(!ok(k)) "" else AnyPlayQuality.json(activity).toString()
 
 	/** Кольори картинки: {brightness, contrast, saturation, warmth}, кожне -50..50 */
 	@JavascriptInterface
-	fun picture(): String = AnyPlayPicture.json(activity).toString()
+	fun picture(k: String?): String = if(!ok(k)) "" else AnyPlayPicture.json(activity).toString()
 
 	/** Змінити кольори (JSON з тими самими ключами; порожній об'єкт — без змін). Повертає нові значення. */
 	@JavascriptInterface
-	fun setPicture(json: String): String
+	fun setPicture(k: String?, json: String): String
 	{
+		if(!ok(k))
+			return ""
 		val o = try { JSONObject(json) } catch(e: Exception) { JSONObject() }
 		AnyPlayPicture.set(activity, o)
 		activity.runOnUiThread { if(alive()) host?.pictureChanged() }
-		return picture()
+		return picture(k)
 	}
 
 	/** Кольори до типових (усе на нулі) */
 	@JavascriptInterface
-	fun resetPicture(): String
+	fun resetPicture(k: String?): String
 	{
+		if(!ok(k))
+			return ""
 		AnyPlayPicture.reset(activity)
 		activity.runOnUiThread { if(alive()) host?.pictureChanged() }
-		return picture()
+		return picture(k)
 	}
 
 	/** 125: вібрація {rumble 0..3, buttons 0..2, analog, amp} */
 	@JavascriptInterface
-	fun feel(): String = AnyPlayHaptics.json(activity).toString()
+	fun feel(k: String?): String = if(!ok(k)) "" else AnyPlayHaptics.json(activity).toString()
 
 	@JavascriptInterface
-	fun setFeel(json: String): String
+	fun setFeel(k: String?, json: String): String
 	{
+		if(!ok(k))
+			return ""
 		val o = try { JSONObject(json) } catch(e: Exception) { JSONObject() }
 		AnyPlayHaptics.set(activity, o)
-		return feel()
+		return feel(k)
 	}
 
 	/** «Спробувати»: rumble | buttons | trigger */
 	@JavascriptInterface
-	fun feelTest(what: String) = activity.runOnUiThread { if(alive()) AnyPlayHaptics.demo(activity, what) }
+	fun feelTest(k: String?, what: String) = ui(k) { if(alive()) AnyPlayHaptics.demo(activity, what) }
 
 	/** 125: статистика під час гри: 0 вимкнено, 1 коротко, 2 докладно */
 	@JavascriptInterface
-	fun hud(): Int = AnyPlayStatsHud.mode(activity)
+	fun hud(k: String?): Int = if(!ok(k)) 0 else AnyPlayStatsHud.mode(activity)
 
 	@JavascriptInterface
-	fun setHud(mode: Int): Int
+	fun setHud(k: String?, mode: Int): Int
 	{
+		if(!ok(k))
+			return 0
 		AnyPlayStatsHud.setMode(activity, mode)
-		return hud()
+		return hud(k)
 	}
 
 	/** 13.12: сторінка відкрила (true) чи закрила оплату, баланс, бронювання чи PSN — адміну тоді не знімаємо меню */
 	@JavascriptInterface
-	fun privateScreen(on: Boolean)
+	fun privateScreen(k: String?, on: Boolean)
 	{
+		if(!ok(k))
+			return
 		AnyPlayScreenShot.privateScreen = on
 	}
 
 	/** choice: -1 — «Авто», 0..3 — сталий рівень. Повертає нову якість. */
 	@JavascriptInterface
-	fun setQuality(choice: Int): String
+	fun setQuality(k: String?, choice: Int): String
 	{
+		if(!ok(k))
+			return ""
 		if(AnyPlayQuality.select(activity, choice))
 			activity.runOnUiThread { if(alive()) host?.qualityChanged() }
-		return quality()
+		return quality(k)
 	}
 }
 
@@ -455,7 +498,8 @@ class AnyPlayWebDialog(private val activity: Activity, private val page: String,
 	{
 		super.onCreate(savedInstanceState)
 		web = anyplayWebView(activity, overGame)
-		web.addJavascriptInterface(AnyPlayBridge(activity, web, { isShowing }, host) { dismiss() }, "AnyPlay")
+		val bridge = AnyPlayBridge(activity, web, { isShowing }, host) { dismiss() }
+		web.addJavascriptInterface(bridge, "AnyPlay")
 		setContentView(anyplayFrame(activity, web, if(overGame) null else AnyPlayStyle.background()),
 			ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 		window?.let { w ->
@@ -482,7 +526,7 @@ class AnyPlayWebDialog(private val activity: Activity, private val page: String,
 				w.navigationBarColor = Color.TRANSPARENT
 			}
 		}
-		web.loadUrl("$ANYPLAY_PAGE#$page")
+		web.loadUrl(bridge.pageUrl(page))
 		if(overGame)
 			AnyPlayScreenShot.setMenu(this)   // 13.12: меню поверх гри теж видно в «Екрані програми» для адміна
 		setOnDismissListener {

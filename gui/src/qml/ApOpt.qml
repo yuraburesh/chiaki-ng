@@ -9,6 +9,7 @@ Item {
     property string sub: ""
     property bool checked: false
     property bool radio: true
+    property bool dense: false                  // 196: низьке вікно: рядок нижчий
     property real textSize: ap.fsBody
     property real subSize: ap.fsSub
     property url icon: ""                       // квадратний логотип зліва (розкладки ігор)
@@ -18,7 +19,7 @@ Item {
 
     Layout.fillWidth: true
     implicitWidth: 240
-    implicitHeight: Math.max(52, Math.max(col.implicitHeight, logo.visible ? 44 : 0) + 24)
+    implicitHeight: Math.max(dense ? 38 : 52, Math.max(col.implicitHeight, logo.visible ? 44 : 0) + (dense ? 12 : 24))
     opacity: enabled ? 1 : 0.45
     activeFocusOnTab: true
     Keys.onReturnPressed: clicked()
@@ -42,7 +43,7 @@ Item {
     }
     Rectangle {   // смужка заходу сонця біля обраного
         visible: o.checked
-        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 10; bottomMargin: 10 }
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: o.dense ? 7 : 10; bottomMargin: o.dense ? 7 : 10 }
         width: 3; radius: 1.5
         gradient: Gradient { GradientStop { position: 0; color: ap.accentA } GradientStop { position: 1; color: ap.accentB } }
     }

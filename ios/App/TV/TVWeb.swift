@@ -594,6 +594,7 @@ final class TVWebController: UIViewController, WKScriptMessageHandler, WKNavigat
 	// ── повідомлення від сторінки ──
 	func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage)
 	{
+		// Чужа рамка (карта gta6map.io) сюди не дістане: FakeWebKit ставить міст лише в головну рамку, frameInfo в нього немає
 		guard let m = message.body as? [String: Any], let t = m["t"] as? String else { return }
 		if message.name == "anyplaytv"
 		{

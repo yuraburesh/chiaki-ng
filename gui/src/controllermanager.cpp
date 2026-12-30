@@ -736,6 +736,38 @@ bool Controller::IsPS()
 #endif
 }
 
+APPadStyle Controller::PadStyle(bool by_position)
+{
+#ifdef CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER
+	if(!controller || is_dualsense || is_dualsense_edge || is_steam_virtual_unmasked)   // віртуальний геймпад Steam: справжнього не видно
+		return APPadStyle::Same;
+	if(SDL_GameControllerGetVendor(controller) == 0x28de)
+		return APPadStyle::Deck;
+	switch(SDL_GameControllerGetType(controller))
+	{
+		case SDL_CONTROLLER_TYPE_XBOX360:
+		case SDL_CONTROLLER_TYPE_XBOXONE:
+			return APPadStyle::Xbox;
+		case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+		case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+#endif
+			return by_position ? APPadStyle::NintendoPos : APPadStyle::Nintendo;
+#if SDL_VERSION_ATLEAST(2, 0, 16)
+		case SDL_CONTROLLER_TYPE_AMAZON_LUNA:
+			return APPadStyle::Xbox;
+		case SDL_CONTROLLER_TYPE_GOOGLE_STADIA:
+			return APPadStyle::Deck;
+#endif
+		default:   // PlayStation або невідомий: краще без підпису, ніж з хибним
+			return APPadStyle::Same;
+	}
+#else
+	Q_UNUSED(by_position);
+	return APPadStyle::Same;
+#endif
+}
+
 QString Controller::GetGUIDString()
 {
 #ifdef CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER

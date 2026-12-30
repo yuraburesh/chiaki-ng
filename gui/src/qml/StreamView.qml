@@ -162,6 +162,7 @@ Item {
         z: 40
         anchors.rightMargin: view.sideW
         hidden: menuController.open || menuController.closing || view.sessionLoading || view.sessionError
+        watchCinema: Chiaki.cloud.showStats === true
     }
 
     // AnyPlay 189: перекладач GTA VI (окрема програма на Mac власника) не перекладає написи інших ігор: на приставці
@@ -468,6 +469,8 @@ Item {
         hidden: view.anyplayHudHidden
         // текст режиму з C++: «🚗 Транспорт. F — назад «🚶 Пішки»» → ярлик «РЕЖИМ», «Транспорт», «F — пішки»
         function showMode() {
+            if (Chiaki.window.gtaCinema)   // 196 «Режим кіно»: у кіносцені режим не цікавий
+                return;
             const raw = Chiaki.session ? Chiaki.session.controlProfile : "";
             if (raw === "")
                 return;
@@ -519,7 +522,7 @@ Item {
         edge: "top"; align: "left"
         fits: view.anyplayHudFits
         k: view.anyplayHudK
-        hidden: view.anyplayHudHidden
+        hidden: view.anyplayHudHidden || Chiaki.window.gtaCinema   // 196 «Режим кіно»
         active: Chiaki.cloud.showStats && !!Chiaki.session && Chiaki.window.hasVideo && !sessionLoading && !sessionError
         readonly property int level: Chiaki.cloud.qualityLevel
         readonly property int target: level === 0 ? 30 : 60
@@ -1714,6 +1717,20 @@ Item {
             const key = view.anyplayMenuKey;
             show(qsTr("Меню"), key.charAt(0).toUpperCase() + key.slice(1), 12000,
                 Chiaki.cloud.admin || Chiaki.cloud.guest === true ? qsTr("Там клавіші, якість і вихід") : qsTr("Там клавіші, продовження і вихід"));
+            // 196: перша гра в GTA VI: раз підказуємо, де найкращі налаштування самої гри
+            if (Chiaki.cloud.gta6 === true && Chiaki.settings.anyplayOption("gta_settings_told") !== true)
+                anyplaySettingsTip.restart();
+        }
+    }
+    Timer {
+        id: anyplaySettingsTip
+        interval: 14000   // після підказки про меню
+        onTriggered: {
+            if (!Chiaki.session || !Chiaki.session.connected || Chiaki.cloud.gta6 !== true || !view.anyplayTips())
+                return;
+            if (view.anyplayHudHidden || Chiaki.window.gtaCinema) { restart(); return; }   // відкрите меню чи кіносцена: трохи згодом
+            Chiaki.settings.setAnyplayOption("gta_settings_told", true);
+            anyplayStartHint.show("GTA VI", qsTr("Є найкращі налаштування гри"), 12000, qsTr("Меню, «Приставка»"));
         }
     }
 

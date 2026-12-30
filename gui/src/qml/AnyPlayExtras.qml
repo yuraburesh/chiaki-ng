@@ -21,16 +21,21 @@ FocusScope {
     property bool demo: false
     property Item navLeft: null
     property real maxW: 1180
+    property bool low: false                 // 196: низьке головне вікно (1280x720): щільніше, щоб без прокрутки
     property bool showKeyHints: true         // підказки клавіш у грі (180, anyplaykeyhints.h)
     readonly property Item firstControl: ex
     // 189: у меню гри фішки GTA VI (підказки клавіш, переклад) показуємо лише тоді, коли на приставці GTA VI
     // (Chiaki.cloud.gta6; поки гра невідома — за обраною грою). У головному вікні — завжди, щоб налаштувати наперед.
+    // 196: перекладач стоїть лише на Mac власника, тож решті клієнтів цей розділ не показуємо
+    property bool trHere: Chiaki.cloud.admin === true
     readonly property bool gtaHere: demo || !inGame || Chiaki.cloud.gta6 === true
     AnyPlayStyle { id: ap }
 
     implicitHeight: col.implicitHeight
     readonly property real w: Math.min(width, maxW)
     readonly property bool twoCol: !inGame && w >= 900
+    // 196: три розділи поруч, коли вистачає ширини: усе на одному екрані без прокрутки
+    readonly property int cols: !twoCol ? 1 : (w >= 1100 && tabModel.length === 3 ? 3 : 2)
     // 191: у меню гри (і у вузькому вікні) розділи — вкладками-блоками, щоб кожен влазив на один екран без прокрутки
     readonly property bool tabbed: inGame || !twoCol
     property int section: 0
@@ -90,6 +95,7 @@ FocusScope {
         function refresh() {
             const s = Chiaki.settings.anyplayTranslator();
             available = s.available === true;
+            if (available && !ex.trHere) ex.trHere = true;
             running = s.running === true;
             if (waiting && (running === want || ++waitTicks > 30)) {   // до хвилини: модель перекладу вантажиться довго
                 failed = running !== want;
@@ -144,10 +150,14 @@ FocusScope {
             { name: "show_stats", t: qsTr("Показники в куті"),
               d: qsTr("Кадри за секунду, швидкість зв'язку й втрати вгорі ліворуч.") },
             { name: "key_hints", t: qsTr("Підказки клавіш у грі"), hidden: !showKeyHints || !gtaHere,
-              d: qsTr("Коли гра показує кнопку геймпада (наприклад, △ або L2), поруч з'являється клавіша з твоєї розкладки. Лише коли граєш на клавіатурі й миші.") }
+              d: qsTr("Коли гра показує кнопку геймпада (наприклад, △ або L2), поруч з'являється клавіша з твоєї розкладки. Лише коли граєш на клавіатурі й миші.") },
+            { name: "pad_hints", t: qsTr("Кнопки свого геймпада"), hidden: !showKeyHints || !gtaHere,
+              d: qsTr("Граєш на геймпаді Xbox чи Nintendo? У GTA VI поруч із △ буде Y, поруч із □ буде X.") },
+            { name: "cinema", t: qsTr("Режим кіно"), hidden: !gtaHere,
+              d: qsTr("У кіносценах GTA VI написи AnyPlay самі ховаються, а коли гра триває далі, повертаються.") }
           ] },
         { cap: qsTr("Переклад гри"), tab: qsTr("Переклад"),
-          hint: "", hidden: !gtaHere,
+          hint: "", hidden: !gtaHere || !(demo || trHere),
           rows: [
             { name: "translator", t: qsTr("Переклад гри українською"), translator: true, d: "" }
           ] }
@@ -231,7 +241,7 @@ FocusScope {
     ColumnLayout {
         id: col
         width: ex.w
-        spacing: ex.inGame ? 12 : 16
+        spacing: ex.inGame || ex.low ? 10 : 16
 
         ColumnLayout {   // заголовок лише в головному вікні (у меню паузи назва — пункт ліворуч)
             visible: !ex.inGame
@@ -256,9 +266,9 @@ FocusScope {
 
         GridLayout {
             Layout.fillWidth: true
-            columns: ex.twoCol ? 2 : 1
+            columns: ex.cols
             columnSpacing: 28
-            rowSpacing: ex.inGame ? 14 : 22
+            rowSpacing: ex.inGame || ex.low ? 14 : 22
             Repeater {
                 id: groupsRep
                 model: ex.groups
@@ -267,7 +277,7 @@ FocusScope {
                     required property var modelData
                     property alias rowRep: rowRep
                     Layout.fillWidth: true
-                    Layout.preferredWidth: ex.twoCol ? (ex.w - 28) / 2 : ex.w
+                    Layout.preferredWidth: (ex.w - 28 * (ex.cols - 1)) / ex.cols
                     Layout.alignment: Qt.AlignTop
                     required property int index
                     visible: !grp.modelData.hidden && (!ex.tabbed || grp.index === ex.section)
@@ -311,7 +321,7 @@ FocusScope {
         property bool on: false
         property bool main: false
         signal toggle(bool v)
-        implicitHeight: Math.max(sw.height, txt.implicitHeight) + (ex.inGame ? 20 : 24)
+        implicitHeight: Math.max(sw.height, txt.implicitHeight) + (ex.inGame ? 20 : ex.low ? 10 : 24)
         opacity: enabled ? 1 : 0.45
         activeFocusOnTab: true
         Keys.onReturnPressed: r.toggle(!r.on)

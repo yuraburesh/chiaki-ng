@@ -84,7 +84,7 @@ final class PadHaptics
 
 	private func play(mean: [Float], peak: [Float], hz: Float, gain: Float)
 	{
-		guard gain > 0, ensureEngines() else { return }
+		guard gain > 0, !silent, ensureEngines() else { return }
 		lastFrameAt = ProcessInfo.processInfo.systemUptime
 		startIdleTimer()
 		// −1..1: низьке гудіння м'якше, високе різкіше
@@ -217,6 +217,10 @@ final class PadHaptics
 		sides = []
 		controller = nil
 	}
+
+	/** 196: людина вийшла з гри на головну чи згорнула програму: пакети з приставки йдуть далі, але не граємо їх */
+	var quiet = false { didSet { let q = quiet; queue.async { self.silent = q } } }
+	private var silent = false          // те саме, для черги вібрації
 
 	func stop()
 	{

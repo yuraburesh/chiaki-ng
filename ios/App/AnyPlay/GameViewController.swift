@@ -64,6 +64,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		GameViewController.parked = self
 		pad.releaseAll(); touchState = PadState(); KeyLayout.shared.releaseAll()
 		sendController()
+		Haptics.shared.quiet = true
 		Log.add(2, tr("Вийшли на головну, гра триває"))
 		presentingViewController?.dismiss(animated: true) { [onFinish] in onFinish?() }
 	}
@@ -73,6 +74,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	{
 		parkedAway = false
 		if GameViewController.parked === self { GameViewController.parked = nil }
+		Haptics.shared.quiet = backgrounded
 		videoView.resume()
 		session?.requestIDR()
 		becomeFirstResponder()
@@ -416,6 +418,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		Log.add(2, tr("Курсор захоплено: {0}", view.window?.windowScene?.pointerLockState?.isLocked == true ? "так" : "ні"))
 		Log.add(2, tr("Кнопки на екрані: показ {0}, ховати {1}, сховані {2}, прозорість {3}, розмір {4}; клавіатура {5}, розкладка {6}", Prefs.controls, Prefs.autoHide, Prefs.padHidden.sorted(), Prefs.padAlpha, Prefs.padScale, GamepadInput.shared.keyboardConnected, KeyLayout.shared.layout))
 		setLoading(nil)
+		Haptics.shared.quiet = parkedAway || backgrounded
 		Haptics.shared.resetTriggers()
 		heartbeat()
 	}
@@ -644,6 +647,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 			else
 			{
 				let quiet = now.timeIntervalSince(watchAt)
+				if quiet > 1.5 { Haptics.shared.stopMotors() }   // 196: зв'язок завмер посеред вібрації
 				if quiet > 5 && !watchShown && menu == nil && switchView == nil { watchShown = true; setLoading(tr("Немає картинки від приставки. Чекаємо…")) }
 				// інша мережа (Wi-Fi ↔ мобільний): старе з'єднання вже не оживе, чекати нічого
 				let moved = Quality.networkChangedAt > connectedAt && quiet > 3
@@ -938,7 +942,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		touchState = PadState()
 		GamepadInput.shared.reset()
 		sendController()
-		Haptics.shared.stopRumble()
+		Haptics.shared.quiet = true
 		Log.add(2, tr("Програму згорнуто: з'єднання з приставкою тримаємо до 10 хв"))
 		bgTimer?.invalidate()
 		bgTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: false) { [weak self] _ in self?.stopInBackground() }
@@ -960,6 +964,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 	{
 		guard !ended, backgrounded else { return }
 		backgrounded = false
+		Haptics.shared.quiet = parkedAway
 		bgTimer?.invalidate(); bgTimer = nil
 		GamepadInput.shared.reset()
 		GamepadInput.shared.claimAll()
@@ -1021,6 +1026,7 @@ final class GameViewController: UIViewController, SessionDelegate, WebHost
 		session?.close()
 		session = nil
 		Haptics.shared.stopRumble()
+		Haptics.shared.quiet = false
 		GamepadInput.shared.onChange = nil
 		GamepadInput.shared.onMenuKey = nil
 		GamepadInput.shared.onConnect = nil

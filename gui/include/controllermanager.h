@@ -3,6 +3,8 @@
 #ifndef CHIAKI_CONTROLLERMANAGER_H
 #define CHIAKI_CONTROLLERMANAGER_H
 
+#include "anyplaypadlabels.h"
+
 #include <chiaki/controller.h>
 
 #include <QObject>
@@ -127,6 +129,8 @@ class Controller : public QObject
 		QString GetVIDPIDString();
 		QString GetType();
 		bool IsPS();
+		// AnyPlay 196: як підписані кнопки цього геймпада (by_position: налаштування «Кнопки за розташуванням»)
+		APPadStyle PadStyle(bool by_position);
 		QString GetGUIDString();
 		ChiakiControllerState GetState();
 		void SetRumble(uint8_t left, uint8_t right);

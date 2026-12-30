@@ -30,6 +30,8 @@ set(SOURCE_FILES
 	src/anyplayinput.cpp
 	include/anyplaykeyhints.h
 	src/anyplaykeyhints.cpp
+	include/anyplaycinema.h
+	src/anyplaycinema.cpp
 	include/anyplaybthaptics.h
 	src/anyplaybthaptics.cpp
 	include/anyplaymaplocator.h

@@ -1332,7 +1332,7 @@ void AnyPlayLive::goLive()
 	paused_ = false;
 	m->fwd.setVideoOn(videoWanted());
 	requestKeyframe(again ? "republished" : "start");
-	if(mic_on_ && !m->mic_dev)
+	if(micAllowed() && !m->mic_dev)
 		openMic();
 	poll_timer_.start();
 	stats_timer_.start();
@@ -1342,7 +1342,7 @@ void AnyPlayLive::goLive()
 	m->cast.requestKey();
 	QJsonObject st;
 	st["paused"] = false;
-	st["muted"] = !mic_on_;
+	st["muted"] = !micAllowed();
 	pushState(st);
 	poll();
 	// голоси: після нового з'єднання підписки на голоси глядачів треба зробити знову
@@ -1420,6 +1420,10 @@ void AnyPlayLive::requestKeyframe(const char *why)
 	const qint64 now = nowMs();
 	if(last_key_ms_ && now - last_key_ms_ < kKeyMinGapMs)
 	{
+		// 196: увімкнули відео гри для адміна (admin-game), і пересилання одразу просить те саме (resume). Ключовий кадр уже
+		// замовлено: другий за 3 с лише давав зайвий сплеск у грі клієнта й ривок в адміна (журнал 29.12)
+		if(key_admin_ && now - last_key_ms_ < 500 && qstrcmp(why, "resume") == 0)
+			return;
 		if(!key_pending_)
 		{
 			key_pending_ = true;
@@ -1434,6 +1438,7 @@ void AnyPlayLive::requestKeyframe(const char *why)
 		return;
 	}
 	last_key_ms_ = now;
+	key_admin_ = qstrcmp(why, "admin-game") == 0;
 	key_requests_++;
 	beat_.keys++;
 	qInfo().noquote() << "[anyplay-live] key frame request:" << why;
@@ -2672,7 +2677,7 @@ void AnyPlayLive::setPaused(bool on)
 	paused_ = on;
 	QJsonObject st;
 	st["paused"] = on;
-	st["muted"] = on || !mic_on_;
+	st["muted"] = !micAllowed();
 	pushState(st);
 #ifdef ANYPLAY_HAVE_LIVE
 	if(media_)
@@ -2890,7 +2895,7 @@ void AnyPlayLive::setMicOn(bool on)
 		else
 			closeMic();
 		QJsonObject st;
-		st["muted"] = !mic_on_;
+		st["muted"] = !micAllowed();
 		pushState(st);
 	}
 	emit changed();
@@ -2978,7 +2983,9 @@ void AnyPlayLive::checkCamera()
 void AnyPlayLive::openMic()
 {
 #ifdef ANYPLAY_HAVE_LIVE
-	if(!media_ || media_->mic_dev)
+	// 196: під час прихованого перегляду (адмін дивиться гру) і на паузі мікрофон гравця не вмикається ніколи,
+	// навіть якщо він лишився ввімкненим з минулого ефіру. Перевірка саме тут: сюди ведуть усі шляхи
+	if(!media_ || media_->mic_dev || !micAllowed())
 		return;
 #ifdef Q_OS_MACOS
 	static bool asked = false;

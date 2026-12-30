@@ -138,6 +138,8 @@ Rectangle {
     readonly property real padX: Math.max(pageW < 1100 ? 20 : 32, (pageW - 1520) / 2)   // дизайн 112: ширший вміст, без порожніх полів
     readonly property real cw: pageW - 2 * padX                      // ширина вмісту
     readonly property bool twoCol: cw >= 840
+    readonly property int mineMax: low ? 2 : 4   // скільки броней на головній, решта на вкладці «Бронювання»
+    readonly property bool low: height < 860   // 196: низьке вікно (1280x720, ноутбук 13"): щільніші рядки, щоб сторінка вміщалась без прокрутки
     readonly property real colGap: cw > 1000 ? 28 : 20
     readonly property real leftW: twoCol ? Math.floor((cw - colGap) * 1.2 / 2.2) : cw
     readonly property real rightW: twoCol ? cw - colGap - leftW : cw
@@ -532,6 +534,12 @@ Rectangle {
     readonly property bool popupOpen: extendPopup.opened || confirmPopup.opened || giftPopup.opened || updateDialog.visible || gamePicker.visible
     Keys.onReturnPressed: if (!popupOpen) primaryAction()
     Keys.onEnterPressed: if (!popupOpen) primaryAction()
+    // 196: Options на геймпаді (клавіша Menu): налаштування AnyPlay і назад. Поверх гри цю кнопку обробляє меню гри
+    Keys.onMenuPressed: (event) => {
+        if (home.overGame) { event.accepted = false; return; }
+        if (!popupOpen && !home.gated)
+            home.view = home.view === "extras" ? "home" : "extras";
+    }
     Keys.onEscapePressed: {
         if (updateDialog.visible)
             updateDialog.closeByEscape();
@@ -625,7 +633,7 @@ Rectangle {
         Item {
             id: topBar
             x: home.padX
-            y: 16
+            y: home.low ? 10 : 16
             width: home.cw
             height: barCol.implicitHeight
             // вкладки в один рядок з назвою: звичайні, а якщо не влазять (вкладка й фішка балансу) — трохи щільніші
@@ -1184,7 +1192,8 @@ Rectangle {
                         Layout.alignment: Qt.AlignTop
                         Layout.topMargin: 0   // картки в парі: верх на одному рівні
                         spacing: 0
-                        ApText { role: "cap"; text: qsTr("Мої броні"); Layout.bottomMargin: 6 }
+                        padding: home.low ? 16 : 22
+                        ApText { role: "cap"; text: qsTr("Мої броні"); Layout.bottomMargin: home.low ? 2 : 6 }
                         ApText {
                             visible: home.mine.length === 0
                             role: "hint"
@@ -1192,11 +1201,12 @@ Rectangle {
                             text: qsTr("Поки порожньо.")
                         }
                         Repeater {
-                            model: home.mine.slice(0, 4)
+                            model: home.mine.slice(0, home.mineMax)
                             ApRow {
                                 id: mineRow
                                 required property var modelData
                                 readonly property var chip: home.bookingChip(modelData)
+                                dense: home.low
                                 title: home.rangeTitle(modelData.start, modelData.end)
                                 subtitle: modelData.title || ""
                                 clickable: true
@@ -1205,21 +1215,23 @@ Rectangle {
                             }
                         }
                         ApText {
-                            visible: home.mine.length > 4
+                            visible: home.mine.length > home.mineMax
                             role: "small"; topPadding: 6
                             text: qsTr("Усі броні — на вкладці «Бронювання».")
                         }
                         ApRow {
                             visible: home.walletOn
-                            Layout.topMargin: 10
+                            Layout.topMargin: home.low ? 4 : 10
+                            dense: home.low
                             title: qsTr("Баланс")
                             subtitle: qsTr("плати за гру одним натиском, без щоразових переказів")
                             clickable: true
                             onClicked: home.view = "wallet"
                             ApChip { text: wallet.primaryText }
                         }
-                        ApText { role: "cap"; text: qsTr("Налаштування гри"); Layout.topMargin: 22; Layout.bottomMargin: 6 }
+                        ApText { role: "cap"; text: qsTr("Налаштування гри"); Layout.topMargin: home.low ? 12 : 22; Layout.bottomMargin: home.low ? 2 : 6 }
                         ApRow {
+                            dense: home.low
                             title: qsTr("Клавіші")
                             subtitle: Chiaki.controllers.length ? qsTr("геймпад підключено; розкладку під гру можна змінити навіть під час гри")
                                                                 : qsTr("розкладка під гру, можна змінити навіть під час гри")
@@ -1228,20 +1240,23 @@ Rectangle {
                             ApChip { text: home.layout.name || ""; icon: home.gameLogo(home.layout.id) }
                         }
                         ApRow {
+                            dense: home.low
                             title: qsTr("Зображення")
                             subtitle: home.cloud.autoQuality ? qsTr("якість сама підлаштовується під інтернет; кольори, обробка") : qsTr("якість стала, обрана вручну; кольори, обробка")
                             clickable: true
                             onClicked: home.view = "quality"
                             ApChip { text: home.cloud.autoQuality ? qsTr("Авто") : home.levelName() }
                         }
-                        ApRow {   // 180: занурення, підказки, переклад гри — усе з перемикачами
+                        ApRow {   // 180: занурення, керування, підказки — усе з перемикачами
+                            dense: home.low
                             title: qsTr("Налаштування")
-                            subtitle: qsTr("занурення, підказки під час гри, переклад гри українською")
+                            subtitle: qsTr("занурення, керування, підказки під час гри")
                             clickable: true
                             onClicked: home.view = "extras"
                             ApChip { text: qsTr("відкрити") }
                         }
                         ApRow {
+                            dense: home.low
                             title: qsTr("Акаунт PSN")
                             subtitle: qsTr("на якому акаунті грати")
                             clickable: true
@@ -1556,6 +1571,7 @@ Rectangle {
                 visible: !home.gated && !home.isAdmin && home.view === "book"
                 BookPanel {
                     width: home.cw
+                    low: home.height < 1000   // сторінка довша за інші: щільніше вже на 1440x900
                     visible: home.view === "book" && !home.gated && !home.isAdmin
                     onWalletRequested: home.view = "wallet"
                     canGift: home.canGift
@@ -1582,6 +1598,7 @@ Rectangle {
                 visible: !home.gated && home.view === "quality"
                 AnyPlayImage {
                     width: home.cw
+                    low: home.low
                     maxW: 1600
                     onQualityPicked: (level) => { if (level !== -2) toast.show(qsTr("Якість: %1").arg(home.qualityName())); }
                 }
@@ -1592,6 +1609,7 @@ Rectangle {
                 visible: !home.gated && home.view === "extras"
                 AnyPlayExtras {
                     width: home.cw
+                    low: home.low
                     maxW: 1600
                 }
             }
@@ -1816,21 +1834,33 @@ Rectangle {
                 ColumnLayout {
                     width: home.cw
                     spacing: 16
-                    RowLayout {   // 117: заголовок і підказка в один рядок, щоб усі плитки влізли без прокрутки
+                    RowLayout {   // 196: заголовок і вкладки, пояснення під ними на всю ширину
                         Layout.fillWidth: true
                         spacing: 28
-                        ApText { role: "h2"; text: qsTr("Як керувати приставкою") }
-                        ApText {
-                            Layout.fillWidth: true
-                            role: "hint"
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                            text: Chiaki.controllers.length ? qsTr("Підключено геймпад, тому тут показано його кнопки. Клавіатура й миша теж працюють. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
-                                                            : qsTr("Праворуч на плитці — клавіша на клавіатурі. Працює в будь-якій грі й у меню PS5. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
+                        ApText { role: "h2"; text: homeGuide.topic === "settings" ? qsTr("Найкращі налаштування GTA VI") : qsTr("Як керувати приставкою") }
+                        Item { Layout.fillWidth: true }
+                        ApTabs {   // 196: ще й найкращі налаштування самої GTA VI
+                            visible: homeGuide.gta6
+                            compact: true
+                            model: homeGuide.topicModel
+                            current: homeGuide.topic
+                            onActivated: (id) => homeGuide.topic = id
                         }
                     }
-                    AnyPlayGuide {
+                    ApText {
                         Layout.fillWidth: true
+                        role: "hint"
+                        Layout.topMargin: -6
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        text: homeGuide.topic === "settings" ? homeGuide.settingsHint
+                            : Chiaki.controllers.length ? qsTr("Підключено геймпад, тому тут показано його кнопки. Клавіатура й миша теж працюють. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
+                                                        : qsTr("Праворуч на плитці — клавіша на клавіатурі. Працює в будь-якій грі й у меню PS5. Під час гри ця довідка є в меню AnyPlay (` під Esc).")
+                    }
+                    AnyPlayGuide {
+                        id: homeGuide
+                        Layout.fillWidth: true
+                        onGta6Changed: if (!gta6) topic = "console"
                         columns: home.cw >= 1100 ? 3 : home.twoCol ? 2 : 1
                         menuKey: home.menuKeyText
                     }
@@ -2590,7 +2620,7 @@ Rectangle {
         anchors.fill: parent
         clip: true
         contentWidth: width
-        contentHeight: pgInner.childrenRect.height + 48
+        contentHeight: pgInner.childrenRect.height + pgInner.y + (home.low ? 14 : 26)
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
         onVisibleChanged: if (visible) contentY = 0
@@ -2601,7 +2631,7 @@ Rectangle {
         Item {
             id: pgInner
             x: home.padX
-            y: 22
+            y: home.low ? 12 : 22
             width: home.cw
             height: childrenRect.height
         }

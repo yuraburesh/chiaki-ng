@@ -11,6 +11,7 @@ Item {
     property bool clickable: false
     property bool hairline: true
     property bool rich: false
+    property bool dense: false             // 196: низьке вікно (1280x720): рядок нижчий, щоб усе вміщалось без прокрутки
     property color titleColor: ap.ink
     property color subColor: ap.faint      // підпис під назвою; у довідках світліший, щоб читався
     property real titleSize: ap.fsBody
@@ -21,7 +22,7 @@ Item {
 
     Layout.fillWidth: true
     implicitWidth: 320
-    implicitHeight: Math.max(ap.rowHeight, Math.max(texts.implicitHeight, trail.implicitHeight) + 20)
+    implicitHeight: Math.max(dense ? 48 : ap.rowHeight, Math.max(texts.implicitHeight, trail.implicitHeight) + (dense ? 15 : 20))
 
     Rectangle {   // підкладка під наведенням / фокусом (лише для рядків, що натискаються)
         anchors { fill: parent; leftMargin: -10; rightMargin: -10; topMargin: 2; bottomMargin: 2 }
@@ -41,7 +42,7 @@ Item {
         id: texts
         transform: Translate { x: r.clickable && mouse.containsMouse ? 3 : 0; Behavior on x { NumberAnimation { duration: ap.tHover } } }
         anchors { left: parent.left; right: trail.left; rightMargin: trail.width > 0 ? 14 : 0; verticalCenter: parent.verticalCenter }
-        spacing: 3
+        spacing: r.dense ? 2 : 3
         Text {
             width: parent.width
             text: r.title

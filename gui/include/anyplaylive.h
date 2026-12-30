@@ -262,6 +262,7 @@ private:
 	void say(const QString &text) { if(!hidden_) emit message(text); }
 	void prepareStart();
 	bool hidden_ = false;
+	bool micAllowed() const { return mic_on_ && !hidden_ && !paused_; }   // 196: чи можна зараз слухати мікрофон гравця
 	bool admin_talk_ = false;
 	bool screen_track_ = false;                         // 192: трек «screen» є в цьому ефірі (сервер його приймає)
 	bool admin_screen_ = false, admin_game_ = true;    // 192: що дивиться адмін: вікно з меню, лише гру чи обидва
@@ -387,6 +388,7 @@ private:
 	QList<qint64> overflow_times_;
 	qint64 last_key_ms_ = 0;
 	bool key_pending_ = false;
+	bool key_admin_ = false;     // останній запит був «admin-game»
 	int key_requests_ = 0;
 
 	QString token_;            // токен учасника-гравця (з /api/live/start)
